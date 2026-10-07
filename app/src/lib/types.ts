@@ -20,6 +20,8 @@ export type Neighborhood = {
   name: string;
   borough: 'Manhattan' | 'Brooklyn' | 'Queens' | 'Bronx' | 'Staten Island';
   center: LatLng;
+  /** The bigger neighborhood it's part of (East Village for Alphabet City); its own name if none. */
+  area: string;
 };
 
 export type Place = {

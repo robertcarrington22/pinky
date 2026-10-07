@@ -3,13 +3,14 @@
 // from NYC's 2020 NTAs + OpenStreetMap neighbourhood names. Works offline. The
 // database tags places from the same shapes (supabase/seed/neighborhoods.sql).
 
+import type { BubbleTier } from './bubbles.ts';
 import { distanceM } from './geo.ts';
 import { NEIGHBORHOOD_ROWS } from './neighborhoods.data.ts';
 import type { LatLng, Neighborhood } from './types.ts';
 
 type Cell = Neighborhood & { rings: number[][]; bbox: [number, number, number, number] };
 
-const CELLS: Cell[] = NEIGHBORHOOD_ROWS.map(([id, name, borough, lat, lng, rings]) => {
+const CELLS: Cell[] = NEIGHBORHOOD_ROWS.map(([id, name, borough, lat, lng, rings, area]) => {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -27,6 +28,7 @@ const CELLS: Cell[] = NEIGHBORHOOD_ROWS.map(([id, name, borough, lat, lng, rings
     name,
     borough: borough as Neighborhood['borough'],
     center: { latitude: lat, longitude: lng },
+    area,
     rings,
     bbox: [minX, minY, maxX, maxY],
   };
@@ -38,6 +40,20 @@ const BY_ID = new Map(CELLS.map((c) => [c.id, c]));
 
 export function neighborhoodById(id: string): Neighborhood | undefined {
   return BY_ID.get(id);
+}
+
+/**
+ * Which bubble a place in this neighborhood joins at a zoom tier, what that bubble is
+ * called, and the tier above it (which names a fold of overlapping siblings).
+ */
+export function bubbleGroup(neighborhoodId: string, tier: BubbleTier): { group: string; name: string; parent?: string } {
+  const n = BY_ID.get(neighborhoodId);
+  if (!n) return { group: 'unknown', name: 'New York' };
+  if (tier === 'borough') return { group: n.borough, name: n.borough };
+  // No parent for areas: a fold of downtown neighborhoods called "Manhattan" would read as
+  // the borough tier. "East Village +2" is clearer.
+  if (tier === 'area') return { group: `${n.borough}:${n.area}`, name: n.area };
+  return { group: n.id, name: n.name, parent: n.area };
 }
 
 /** Ray casting on a flat [lng, lat, lng, lat, ...] ring. */

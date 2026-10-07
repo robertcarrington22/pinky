@@ -1,11 +1,10 @@
-// Zoomed out: one frosted bubble per neighborhood with your count and the
-// category icons that define it there.
+// Zoomed out: one frosted bubble per borough, neighborhood or micro-neighborhood
+// (by zoom) with your count and the category icons that define it there.
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { CategoryGlyph } from '@/components/Glyph';
 import { bubbleSize, type MergedBubble as Bubble } from '@/lib/bubbles';
-import { neighborhoodById } from '@/lib/neighborhoods';
 import { categoryColor, fonts, type Palette } from '@/theme';
 
 export const BUBBLE_BOX = 150;
@@ -24,8 +23,7 @@ export const NeighborhoodBubble = memo(function NeighborhoodBubble({
   palette: Palette;
 }) {
   const size = bubbleSize(bubble.count);
-  const base = neighborhoodById(bubble.neighborhoodId)?.name ?? '';
-  const name = bubble.absorbed.length > 0 ? `${base} +${bubble.absorbed.length}` : base;
+  const name = bubble.label;
   const icons = bubble.topCategories;
   return (
     <View style={styles.root} pointerEvents="box-none">

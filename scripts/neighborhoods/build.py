@@ -12,8 +12,12 @@ names in that borough by nearest point (a Voronoi diagram clipped to the borough
 names never cross a river or borough line. Parks, airports and cemeteries keep their
 own cleaned-up NTA names.
 
+Each name also gets a parent area for the zoomed-out map (Alphabet City and East Village
+-> "East Village"; Nolita, SoHo, Little Italy -> "SoHo"): the residential NTA it mostly
+sits in, named the way people say it (see area_name and AREA_NAME).
+
 Outputs:
-  - app/src/lib/neighborhoods.data.ts  simplified polygons for offline lookup in the app
+  - app/src/lib/neighborhoods.data.ts  simplified polygons + parent area for the app
   - supabase/seed/neighborhoods.sql    full-detail polygons for the `neighborhoods` table
   - scripts/neighborhoods/out/neighborhoods.geojson  the same, for upload.py
 
@@ -51,6 +55,14 @@ DROP = {
 }
 # OSM points that sit off-center and hand their streets to a neighbor: (lat, lng)
 MOVE = {"Carroll Gardens": (40.6795, -73.9991)}
+# Area names for NTAs whose first name isn't how people say the bigger area.
+AREA_NAME = {
+    "Chelsea-Hudson Yards": "Chelsea",
+    "East Midtown-Turtle Bay": "Midtown East",
+    "Murray Hill-Kips Bay": "Murray Hill",
+    "Manhattanville-West Harlem": "West Harlem",
+    "Downtown Brooklyn-DUMBO-Boerum Hill": "Downtown Brooklyn",
+}
 # How people say it.
 DISPLAY = {
     "Bedford-Stuyvesant": "Bed-Stuy",
@@ -83,6 +95,19 @@ def clean_nta_name(n: str) -> str:
     return display(n)
 
 
+def area_name(nta_name: str, names: set[str]) -> str:
+    """The bigger area an NTA belongs to: "SoHo-Little Italy-Hudson Square" -> "SoHo",
+    "Upper East Side-Yorkville" -> "Upper East Side", "Bedford-Stuyvesant (West)" -> "Bed-Stuy".
+    The whole name if it's a neighborhood, else its first hyphenated part that is."""
+    if nta_name in AREA_NAME:
+        return AREA_NAME[nta_name]
+    base = re.sub(r"\s*\(.*?\)", "", nta_name)
+    for part in [base, *base.split("-")]:
+        if display(part.strip()) in names:
+            return display(part.strip())
+    return display(base.split("-")[0].strip())
+
+
 def main() -> None:
     nta_path, osm_path = RAW / "nta2020.geojson", RAW / "osm_neighbourhoods.json"
     fetch(nta_path, NTA_URL)
@@ -93,23 +118,31 @@ def main() -> None:
         p = f["properties"]
         ntas.append({"code": p["nta2020"], "name": p["ntaname"], "borough": p["boroname"], "type": p["ntatype"], "geom": shape(f["geometry"]).buffer(0)})
 
-    points, seen = [], set()
+    points: list[tuple[str, Point]] = []
+
+    # The same name can be two places (Chelsea in Manhattan and on Staten Island, Murray
+    # Hill in Manhattan and Queens): only a repeat within ~1.5 km is a duplicate.
+    def dup(name: str, pt: Point) -> bool:
+        return any(n == name and p.distance(pt) < 0.015 for n, p in points)
+
     for e in json.load(io.open(osm_path, encoding="utf-8"))["elements"]:
         name = (e.get("tags") or {}).get("name")
-        if not name or name in BOROUGHS or name in DROP or name in seen:
+        if not name or name in BOROUGHS or name in DROP:
             continue
-        seen.add(name)
         lat, lng = MOVE.get(name, (e["lat"], e["lon"]))
-        points.append((name, Point(lng, lat)))
+        if not dup(name, Point(lng, lat)):
+            points.append((name, Point(lng, lat)))
     for name, lat, lng in EXTRA:
-        if name not in seen:
+        if not dup(name, Point(lng, lat)):
             points.append((name, Point(lng, lat)))
 
-    cells = []  # (name, borough, center Point, geometry)
-    # Parks, airports, cemeteries and the like keep their own names ("Central Park").
+    cells = []  # (name, borough, center Point, geometry, area or None until assigned)
+    # Parks, airports, cemeteries and the like keep their own names ("Central Park") and
+    # are their own area.
     for nta in ntas:
         if nta["type"] != "0":
-            cells.append((clean_nta_name(nta["name"]), nta["borough"], nta["geom"].representative_point(), nta["geom"]))
+            name = clean_nta_name(nta["name"])
+            cells.append((name, nta["borough"], nta["geom"].representative_point(), nta["geom"], name))
 
     # Everywhere else, each borough's land is split among the names in it by nearest
     # point. Splitting per borough (not per NTA) means a name point sitting just over an
@@ -127,16 +160,40 @@ def main() -> None:
                 continue
             part = region.intersection(land)
             if not part.is_empty and part.area > 1e-8:
-                cells.append((display(owner[0]), borough, owner[1], part))
+                cells.append((display(owner[0]), borough, owner[1], part, None))
 
     # A name can only appear once; if two NTAs produced it, merge the pieces.
     merged: dict[str, list] = {}
-    for name, borough, center, geom in cells:
+    for name, borough, center, geom, area in cells:
         key = f"{slug(name)}-{slug(borough)}"
         if key in merged:
             merged[key][3] = unary_union([merged[key][3], geom])
         else:
-            merged[key] = [name, borough, center, geom]
+            merged[key] = [name, borough, center, geom, area]
+
+    # Parent areas: residential NTAs grouped by the name people use for them, then each
+    # neighborhood joins the area it mostly overlaps.
+    names_by_borough: dict[str, set[str]] = {}
+    for name, borough, *_ in merged.values():
+        names_by_borough.setdefault(borough, set()).add(name)
+    groups: dict[tuple[str, str], list] = {}
+    for nta in ntas:
+        if nta["type"] == "0":
+            key = (nta["borough"], area_name(nta["name"], names_by_borough.get(nta["borough"], set())))
+            groups.setdefault(key, []).append(nta["geom"])
+    area_geoms = {k: unary_union(v) for k, v in groups.items()}
+    for row in merged.values():
+        if row[4] is None and (row[1], row[0]) in area_geoms:
+            row[4] = row[0]  # Clinton Hill belongs to Clinton Hill, wherever its edges wander
+        elif row[4] is None:
+            mine = [(k, g) for k, g in area_geoms.items() if k[0] == row[1]]
+            row[4] = max(mine, key=lambda kg: kg[1].intersection(row[3]).area)[0][1]
+    by_area: dict[str, list[str]] = {}
+    for name, borough, _c, _g, area in merged.values():
+        by_area.setdefault(f"{area} ({borough})", []).append(name)
+    for a, ns in sorted(by_area.items()):
+        if len(ns) > 1:
+            print(f"  {a}: {', '.join(sorted(ns))}")
 
     write_app(merged)
     write_sql(merged)
@@ -157,17 +214,18 @@ def rings_of(geom) -> list:
 
 def write_app(merged: dict) -> None:
     rows = []
-    for key, (name, borough, center, geom) in sorted(merged.items()):
+    for key, (name, borough, center, geom, area) in sorted(merged.items()):
         simple = geom.simplify(0.00012, preserve_topology=True)
-        rows.append([key, name, borough, round(center.y, 5), round(center.x, 5), rings_of(simple)])
+        rows.append([key, name, borough, round(center.y, 5), round(center.x, 5), rings_of(simple), area])
     body = json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
     out = ROOT / "app" / "src" / "lib" / "neighborhoods.data.ts"
     io.open(out, "w", encoding="utf-8", newline="\n").write(
         "// Generated by scripts/neighborhoods/build.py. Do not edit by hand.\n"
         "// Sources: NYC 2020 NTAs (NYC Planning, public domain) and OpenStreetMap neighbourhood\n"
-        "// names (© OpenStreetMap contributors, ODbL). Rows: [id, name, borough, lat, lng, rings]\n"
-        "// where each ring is a flat [lng, lat, lng, lat, ...] list.\n"
-        "export const NEIGHBORHOOD_ROWS: [string, string, string, number, number, number[][]][] = "
+        "// names (© OpenStreetMap contributors, ODbL). Rows: [id, name, borough, lat, lng, rings, area]\n"
+        "// where each ring is a flat [lng, lat, lng, lat, ...] list and area is the bigger\n"
+        "// neighborhood it belongs to (East Village for Alphabet City).\n"
+        "export const NEIGHBORHOOD_ROWS: [string, string, string, number, number, number[][], string][] = "
         + body
         + ";\n"
     )
@@ -181,7 +239,7 @@ def write_sql(merged: dict) -> None:
         f.write("-- Generated by scripts/neighborhoods/build.py. Re-runnable.\n")
         f.write("insert into neighborhoods (nta_code, name, borough, geom) values\n")
         vals = []
-        for key, (name, borough, _center, geom) in sorted(merged.items()):
+        for key, (name, borough, _center, geom, _area) in sorted(merged.items()):
             gj = json.dumps(mapping(geom.buffer(0)))
             vals.append(
                 "  (%s, %s, %s, st_multi(st_setsrid(st_geomfromgeojson(%s), 4326))::geography)"
@@ -198,7 +256,7 @@ def write_geojson(merged: dict) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     feats = [
         {"type": "Feature", "properties": {"id": key, "name": name, "borough": borough}, "geometry": mapping(geom.buffer(0))}
-        for key, (name, borough, _c, geom) in sorted(merged.items())
+        for key, (name, borough, _c, geom, _a) in sorted(merged.items())
     ]
     io.open(out, "w", encoding="utf-8").write(json.dumps({"type": "FeatureCollection", "features": feats}))
 

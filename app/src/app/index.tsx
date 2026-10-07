@@ -3,7 +3,7 @@ import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from '@/components/Glass';
@@ -24,7 +24,8 @@ import { MapControls, NeighborhoodTitle } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
 import { FriendsPanel, NycPanel, PersonPanel, SearchResults, YouPanel } from '@/features/sheet/panels';
-import type { Bubble } from '@/lib/bubbles';
+import { nextTierZoom, type MergedBubble } from '@/lib/bubbles';
+import { BUBBLE_ZOOM, boundsCenter, zoomToFit } from '@/lib/geo';
 import { itemsForLens } from '@/lib/lens';
 import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { mergeNearby, type Poi } from '@/lib/poi';
@@ -82,7 +83,8 @@ export default function MapScreen() {
   const lensItems = useMemo(() => itemsForLens(lens, { meId, places, visits, ranking }), [lens, meId, places, visits, ranking]);
   // While your list is open, the map shows only what's on it.
   const items = useMemo(() => (listFrom ? lensItems.filter((i) => i.role === 'want') : lensItems), [lensItems, listFrom]);
-  const { layer } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
+  const { layer, tier } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
+  const screen = useWindowDimensions();
 
   // "What's here?": name the real places around the press so you can pick one.
   useEffect(() => {
@@ -186,11 +188,18 @@ export default function MapScreen() {
     map.current?.flyTo(coord, { zoom: Math.max(zoom, 17.4), offsetY: 270 });
   }, [zoom, startDraft]);
 
-  const onPressBubble = useCallback((b: Bubble) => {
-    const coords = b.memberIds.map((id) => places.get(id)?.coord).filter((c): c is LatLng => !!c);
-    if (coords.length === 1) map.current?.flyTo(coords[0], { zoom: 15.5 });
-    else map.current?.fitTo(coords, { bottomInset: peek });
-  }, [places, peek]);
+  // Tapping a bubble opens it: fit its places, but always land at least one tier down
+  // (Brooklyn -> its neighborhoods -> Williamsburg's micro-neighborhoods -> places).
+  const onPressBubble = useCallback(
+    (b: MergedBubble) => {
+      const coords = b.memberIds.map((id) => places.get(id)?.coord).filter((c): c is LatLng => !!c);
+      if (!coords.length) return;
+      const fit = zoomToFit(coords, screen.width, screen.height - peek - 140);
+      const zoomTo = Math.min(Math.max(fit, nextTierZoom(tier, BUBBLE_ZOOM)), 16);
+      map.current?.flyTo(boundsCenter(coords), { zoom: zoomTo, offsetY: peek / 2 - 40 });
+    },
+    [places, peek, tier, screen.width, screen.height],
+  );
 
   const closeCard = useCallback(() => {
     setSelectedId(null);

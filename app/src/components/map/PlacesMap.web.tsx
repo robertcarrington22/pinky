@@ -203,7 +203,7 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
 
       if (entry.kind === 'bubble') {
         const a = bubbleAnchor(entry.bubble);
-        const key = `${palette.scheme}|${entry.bubble.count}|${entry.bubble.highlightCount}|${entry.bubble.topCategories.join()}|${entry.bubble.absorbed.length}`;
+        const key = `${palette.scheme}|${entry.bubble.count}|${entry.bubble.highlightCount}|${entry.bubble.topCategories.join()}|${entry.bubble.label}`;
         m.el.style.zIndex = '5';
         if (key !== m.renderKey) {
           m.renderKey = key;

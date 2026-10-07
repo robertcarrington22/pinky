@@ -21,8 +21,32 @@ export function longitudeDeltaForZoom(zoom: number, widthPx = 390): number {
   return (360 * (widthPx / 256)) / 2 ** zoom;
 }
 
-/** Below this zoom, places collapse into one bubble per neighborhood. */
-export const BUBBLE_ZOOM = 13.6;
+/**
+ * Below this zoom, places collapse into bubbles (boroughs, neighborhoods, then
+ * micro-neighborhoods; see bubbles.ts). High enough that Alphabet City and the East
+ * Village get their own bubbles before the pins take over.
+ */
+export const BUBBLE_ZOOM = 14.3;
+
+/** The zoom that fits these points in a `widthPx` x `heightPx` view with `padPx` to spare. */
+export function zoomToFit(coords: LatLng[], widthPx: number, heightPx: number, padPx = 60): number {
+  if (coords.length < 2) return 16;
+  const lats = coords.map((c) => c.latitude);
+  const lngs = coords.map((c) => c.longitude);
+  const y = (lat: number) => Math.log(Math.tan(Math.PI / 4 + rad(lat) / 2)); // web mercator
+  const dLng = Math.max(Math.max(...lngs) - Math.min(...lngs), 1e-6);
+  const dY = Math.max(y(Math.max(...lats)) - y(Math.min(...lats)), 1e-9);
+  const zx = Math.log2(((widthPx - 2 * padPx) / 256) * (360 / dLng));
+  const zy = Math.log2(((heightPx - 2 * padPx) / 256) * ((2 * Math.PI) / dY));
+  return Math.min(zx, zy);
+}
+
+/** Middle of the box around these points. */
+export function boundsCenter(coords: LatLng[]): LatLng {
+  const lats = coords.map((c) => c.latitude);
+  const lngs = coords.map((c) => c.longitude);
+  return { latitude: (Math.min(...lats) + Math.max(...lats)) / 2, longitude: (Math.min(...lngs) + Math.max(...lngs)) / 2 };
+}
 
 export function centroid(coords: LatLng[]): LatLng {
   const n = coords.length || 1;

@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToWatch } from './arrivals.ts';
-import { bubbleSize, bubblesByNeighborhood, mergeOverlapping } from './bubbles.ts';
-import { distanceM, longitudeDeltaForZoom, zoomFromLongitudeDelta } from './geo.ts';
+import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
+import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, luminance } from './heat.ts';
 import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
-import { neighborhoodAt } from './neighborhoods.ts';
+import { bubbleGroup, neighborhoodAt } from './neighborhoods.ts';
 import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, labelPriority, scoreWord } from './score.ts';
@@ -127,15 +127,16 @@ describe('geo + neighborhoods', () => {
 });
 
 describe('bubbles', () => {
-  const at = (id: string, n: string, category: Place['category'], highlight = false) => ({
+  const at = (id: string, group: string, category: Place['category'], highlight = false) => ({
     id,
-    neighborhoodId: n,
+    group,
+    name: group,
     category,
     coord: { latitude: 40.7, longitude: -73.9 },
     highlight,
   });
-  it('groups by neighborhood with dominant category icons', () => {
-    const b = bubblesByNeighborhood([
+  it('groups with dominant category icons', () => {
+    const b = bubblesBy([
       at('1', 'gp', 'coffee'),
       at('2', 'gp', 'coffee', true),
       at('3', 'gp', 'bar'),
@@ -143,7 +144,7 @@ describe('bubbles', () => {
       at('5', 'gp', 'park'),
       at('6', 'les', 'bar'),
     ]);
-    assert.equal(b[0].neighborhoodId, 'gp');
+    assert.equal(b[0].key, 'gp');
     assert.equal(b[0].count, 5);
     assert.equal(b[0].highlightCount, 1);
     assert.deepEqual(b[0].topCategories, ['coffee', 'bar', 'food']);
@@ -153,26 +154,53 @@ describe('bubbles', () => {
     assert.equal(bubbleSize(1), 36);
     assert.ok(bubbleSize(25) < 2 * bubbleSize(1));
   });
-  it('folds overlapping neighborhoods into the biggest at city zoom, splits them when zoomed in', () => {
-    const near = (id: string, n: string, lat: number, lng: number) => ({
-      id,
-      neighborhoodId: n,
-      category: 'bar' as const,
-      coord: { latitude: lat, longitude: lng },
-    });
+  it('tiers by zoom: boroughs, then neighborhoods, then micro-neighborhoods', () => {
+    assert.equal(bubbleTier(10.5), 'borough');
+    assert.equal(bubbleTier(12.4), 'area');
+    assert.equal(bubbleTier(13.8), 'hood');
+    assert.ok(nextTierZoom('area', BUBBLE_ZOOM) > AREA_ZOOM && nextTierZoom('hood', BUBBLE_ZOOM) > BUBBLE_ZOOM);
+    assert.ok(BOROUGH_ZOOM < AREA_ZOOM && AREA_ZOOM < BUBBLE_ZOOM);
+  });
+  it('knows the East Village holds Alphabet City', () => {
+    const av = neighborhoodAt({ latitude: 40.7255, longitude: -73.9787 })!; // Avenue B & 7th
+    assert.equal(av.name, 'Alphabet City');
+    assert.deepEqual(bubbleGroup(av.id, 'area'), { group: 'Manhattan:East Village', name: 'East Village' });
+    assert.equal(bubbleGroup(av.id, 'borough').name, 'Manhattan');
+    assert.equal(neighborhoodAt({ latitude: 40.7465, longitude: -74.0014 })?.name, 'Chelsea'); // 9th Ave & 23rd
+  });
+  const near = (id: string, group: string, parent: string, lat: number, lng: number) => ({
+    id,
+    group,
+    name: group,
+    parent,
+    category: 'bar' as const,
+    coord: { latitude: lat, longitude: lng },
+  });
+  it('folds overlapping bubbles when zoomed out and splits them when zoomed in', () => {
     const items = [
-      near('1', 'ev', 40.7268, -73.9838),
-      near('2', 'ev', 40.7268, -73.9838),
-      near('3', 'les', 40.7183, -73.9878),
-      near('4', 'astoria', 40.768, -73.92),
+      near('1', 'East Village', 'Manhattan', 40.7268, -73.9838),
+      near('2', 'East Village', 'Manhattan', 40.7268, -73.9838),
+      near('3', 'Lower East Side', 'Manhattan', 40.7183, -73.9878),
+      near('4', 'Astoria', 'Queens', 40.768, -73.92),
     ];
-    const city = mergeOverlapping(bubblesByNeighborhood(items), 11.5);
+    const city = mergeOverlapping(bubblesBy(items), 11.5);
     assert.equal(city.length, 2);
-    assert.equal(city[0].neighborhoodId, 'ev');
+    assert.equal(city[0].key, 'East Village');
     assert.equal(city[0].count, 3);
-    assert.deepEqual(city[0].absorbed, ['les']);
-    const close = mergeOverlapping(bubblesByNeighborhood(items), 14.5);
+    assert.deepEqual(city[0].absorbed, ['Lower East Side']);
+    const close = mergeOverlapping(bubblesBy(items), 14.5);
     assert.equal(close.length, 3);
+    assert.equal(close[0].label, 'East Village');
+  });
+  it('a fold of siblings takes their parent name, not "+1"', () => {
+    const items = [
+      near('1', 'Alphabet City', 'East Village', 40.7255, -73.9787),
+      near('2', 'Alphabet City', 'East Village', 40.7255, -73.9787),
+      near('3', 'East Village', 'East Village', 40.7275, -73.9850),
+    ];
+    assert.equal(mergeOverlapping(bubblesBy(items), 13.2)[0].label, 'East Village');
+    const mixed = [...items, near('4', 'Nolita', 'SoHo', 40.7236, -73.9822)];
+    assert.match(mergeOverlapping(bubblesBy(mixed), 12)[0].label, /\+\d$/);
   });
 });
 
@@ -396,5 +424,21 @@ describe('kinds', () => {
   });
   it('ids fit the database check', () => {
     for (const k of KIND_IDS) assert.match(k, /^[a-z]{2,20}$/);
+  });
+});
+
+describe('zoom to fit', () => {
+  it('fits a neighborhood closer than a borough', () => {
+    const ev = [
+      { latitude: 40.7225, longitude: -73.99 },
+      { latitude: 40.731, longitude: -73.976 },
+    ];
+    const bk = [
+      { latitude: 40.58, longitude: -74.03 },
+      { latitude: 40.73, longitude: -73.86 },
+    ];
+    const z = zoomToFit(ev, 390, 600);
+    assert.ok(z > 14 && z < 16, String(z));
+    assert.ok(zoomToFit(bk, 390, 600) < 11.5);
   });
 });
