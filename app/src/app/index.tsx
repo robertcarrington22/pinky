@@ -3,7 +3,7 @@ import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from '@/components/Glass';
@@ -12,8 +12,10 @@ import { SheetInput } from '@/components/SheetInput';
 import { PlacesMap } from '@/components/map/PlacesMap';
 import type { CameraState, PlacesMapHandle } from '@/components/map/types';
 import { fetchDirectoryPois } from '@/data/nearby';
-import { getState, mockRanking, useStore, type State } from '@/data/store';
+import { api, getState, mockRanking, useStore, type State } from '@/data/store';
 import { AddPlace } from '@/features/add/AddPlace';
+import { processDueArrivals, refreshRegions } from '@/features/autopin/autopin';
+import * as Notifications from 'expo-notifications';
 import { ListPanel } from '@/features/list/ListPanel';
 import { FaceRow, lensKey } from '@/features/lens/FaceRow';
 import { MapControls, NeighborhoodTitle } from '@/features/map/Overlay';
@@ -123,6 +125,42 @@ export default function MapScreen() {
     },
     [places, zoom, startDraft],
   );
+
+  // Auto check-in: on open, count list places you've been at long enough; keep the
+  // watched regions to the nearest list places as your list changes.
+  useEffect(() => {
+    const wake = () => {
+      const due = processDueArrivals();
+      if (due[0]) select(due[0]);
+      refreshRegions(cameraCenter.current).catch(() => undefined);
+    };
+    wake();
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') wake();
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const listSize = visits.filter((v) => v.userId === meId && v.status === 'want').length;
+  useEffect(() => {
+    refreshRegions(cameraCenter.current).catch(() => undefined);
+  }, [listSize]);
+
+  // Tapping "At Lucali? How is it?" opens the place (pinning it if the timer hadn't yet),
+  // including when the tap is what launched the app.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const open = (r: Notifications.NotificationResponse | null) => {
+      const placeId = r?.notification.request.content.data?.placeId;
+      if (typeof placeId !== 'string') return;
+      api.arrive(placeId);
+      select(placeId);
+    };
+    Notifications.getLastNotificationResponseAsync().then(open).catch(() => undefined);
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onLongPress = useCallback((coord: LatLng) => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);

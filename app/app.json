@@ -52,7 +52,15 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Places centers the map on you. Your location is never saved; only the places you choose to add."
+          "locationWhenInUsePermission": "Places centers the map on you. Your location is never saved; only the places you choose to add.",
+          "locationAlwaysAndWhenInUsePermission": "With auto check-in on, Places notices when you spend time at a place on your list and pins it for you. Only that visit is saved, never your route.",
+          "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#FF2D6F"
         }
       ]
     ],

@@ -55,8 +55,16 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
   let borderStyle: 'solid' | 'dashed' = 'solid';
   switch (item.role) {
     case 'mine': {
+      if (item.myScore === null) {
+        // Auto-pinned, waiting for your score.
+        fill = palette.glassStrong;
+        glyph = palette.accent;
+        border = palette.accent;
+        borderWidth = 2.5;
+        break;
+      }
       // Your map: color is your score as temperature (lib/heat.ts); the glyph still says the category.
-      const h = heat(item.myScore ?? 5);
+      const h = heat(item.myScore);
       fill = h.fill;
       glyph = h.ink;
       // Pale (cold) markers get a tinted edge so they stay findable on a light map.
@@ -89,7 +97,9 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
       ? `${item.myScore}·${item.theirScore}`
       : item.role === 'theirs'
         ? (item.theirScore ?? '')
-        : (item.myScore ?? '');
+        : item.role === 'mine' && item.myScore === null
+          ? '?'
+          : (item.myScore ?? '');
 
   return (
     <View style={[styles.root, { height: size + LABEL_H }]} pointerEvents="box-none">

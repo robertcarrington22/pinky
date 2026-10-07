@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToWatch } from './arrivals.ts';
 import { bubbleSize, bubblesByNeighborhood, mergeOverlapping } from './bubbles.ts';
 import { distanceM, longitudeDeltaForZoom, zoomFromLongitudeDelta } from './geo.ts';
 import { contrast, heat, luminance } from './heat.ts';
@@ -242,6 +243,31 @@ describe("what's here", () => {
     assert.equal(formatDistance(5), 'right here');
     assert.equal(formatDistance(14), '50 ft');
     assert.equal(formatDistance(30), '100 ft');
+  });
+});
+
+describe('auto check-in', () => {
+  const p = (id: string, lat: number): Place => ({ id, name: id, category: 'food', coord: { latitude: lat, longitude: -73.99 }, neighborhoodId: 'x' });
+  it('watches the nearest 20 list places', () => {
+    const many = Array.from({ length: 30 }, (_, i) => p(`p${i}`, 40.7 + i * 0.001));
+    const r = regionsToWatch(many, { latitude: 40.729, longitude: -73.99 });
+    assert.equal(r.length, MAX_REGIONS);
+    assert.equal(r[0].identifier, 'p29');
+    assert.ok(r.every((x) => x.radius === REGION_M && x.notifyOnEnter && x.notifyOnExit));
+  });
+  it('a walk past the door does not count; staying does', () => {
+    const t0 = 1_000_000;
+    const start = onRegionEvent('enter', 'lucali', undefined, t0);
+    assert.equal(start.kind, 'start');
+    const pending = start.kind === 'start' ? start.pending : undefined;
+    assert.equal(onRegionEvent('exit', 'lucali', pending, t0 + 3 * 60_000).kind, 'cancel');
+    assert.deepEqual(onRegionEvent('exit', 'lucali', pending, t0 + DWELL_MS), { kind: 'arrive', placeId: 'lucali' });
+    assert.equal(onRegionEvent('enter', 'lucali', pending, t0 + 60_000).kind, 'ignore');
+    assert.equal(onRegionEvent('exit', 'lucali', undefined, t0).kind, 'ignore');
+  });
+  it('opening the app counts places you have been at long enough', () => {
+    const now = 5_000_000;
+    assert.deepEqual(dueArrivals([{ placeId: 'a', enteredAt: now - DWELL_MS - 1 }, { placeId: 'b', enteredAt: now - 1000 }], now), ['a']);
   });
 });
 

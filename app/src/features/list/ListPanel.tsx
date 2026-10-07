@@ -2,11 +2,12 @@
 // the row; it joins your map and moves down to "Checked off".
 import * as Haptics from 'expo-haptics';
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { ScoreRow } from '@/components/ScoreRow';
 import { api, type State } from '@/data/store';
+import { disableAutopin, enableAutopin, isAutopinOn } from '@/features/autopin/autopin';
 import { shortDate } from '@/lib/dates';
 import { heat } from '@/lib/heat';
 import { formatMiles, listView, type ListEntry, type ListSort } from '@/lib/list';
@@ -22,6 +23,18 @@ export function ListPanel({ s, from, onSelect, onClose }: Props) {
   const p = usePalette();
   const [sort, setSort] = useState<ListSort>('nearest');
   const [checking, setChecking] = useState<string | null>(null);
+  const [autoOn, setAutoOn] = useState(isAutopinOn);
+  const [autoBlocked, setAutoBlocked] = useState(false);
+  const toggleAuto = async (on: boolean) => {
+    if (!on) {
+      setAutoOn(false);
+      await disableAutopin();
+      return;
+    }
+    const ok = await enableAutopin(from);
+    setAutoOn(ok);
+    setAutoBlocked(!ok);
+  };
   const { toTry, done } = useMemo(
     () => listView({ meId: s.meId, visits: s.visits, places: s.places, sort, from }),
     [s.meId, s.visits, s.places, sort, from],
@@ -60,6 +73,32 @@ export function ListPanel({ s, from, onSelect, onClose }: Props) {
             <Text style={[styles.sortText, { color: sort === k ? p.bg : p.ink }]}>{k === 'nearest' ? 'Nearest' : 'Recently added'}</Text>
           </Pressable>
         ))}
+      </View>
+
+      <View style={[styles.auto, { backgroundColor: p.fill, borderColor: p.hairline }]}>
+        <Icon name="map-marker-radius" size={22} color={autoOn ? p.accent : p.ink2} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.autoTitle, { color: p.ink }]}>Auto check-in</Text>
+          <Text style={[styles.autoSub, { color: p.ink2 }]}>
+            {Platform.OS === 'web'
+              ? 'On your iPhone: spend 10 minutes at a place on your list and it pins itself.'
+              : autoBlocked
+                ? 'Needs “Always” location for Places.'
+                : 'Spend 10 minutes at a place on your list and it pins itself. Only the visit is saved, never your route.'}
+          </Text>
+          {autoBlocked && (
+            <Pressable onPress={() => Linking.openSettings()} hitSlop={8}>
+              <Text style={[styles.autoLink, { color: p.accent }]}>Open Settings</Text>
+            </Pressable>
+          )}
+        </View>
+        <Switch
+          value={autoOn}
+          onValueChange={toggleAuto}
+          disabled={Platform.OS === 'web'}
+          trackColor={{ true: p.accent, false: p.ink3 }}
+          accessibilityLabel="Auto check-in"
+        />
       </View>
 
       {toTry.length === 0 && (
@@ -110,7 +149,7 @@ function Row({ entry, checked, onSelect, onCheck }: { entry: ListEntry; checked:
         accessibilityLabel={checked ? `${place.name}, checked off` : `Check off ${place.name}`}
         style={[
           styles.box,
-          checked && h ? { backgroundColor: h.fill, borderColor: h.fill } : { borderColor: p.ink3 },
+          checked ? (h ? { backgroundColor: h.fill, borderColor: h.fill } : { backgroundColor: p.accent, borderColor: p.accent }) : { borderColor: p.ink3 },
         ]}
       >
         {checked && <Icon name="check-bold" size={15} color={h?.ink ?? p.bg} />}
@@ -128,6 +167,11 @@ function Row({ entry, checked, onSelect, onCheck }: { entry: ListEntry; checked:
           </Text>
         </View>
         {checked && visit.score !== null && <Text style={[styles.score, { color: h?.edge ?? p.ink }]}>{visit.score}</Text>}
+        {checked && visit.score === null && (
+          <View style={[styles.scoreIt, { backgroundColor: p.accent }]}>
+            <Text style={[styles.scoreItText, { color: p.accentInk }]}>Score it</Text>
+          </View>
+        )}
       </Pressable>
     </View>
   );
@@ -138,6 +182,10 @@ const styles = StyleSheet.create({
   back: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.8 },
   subtitle: { fontSize: 14.5, marginTop: 1 },
+  auto: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 8, marginBottom: 6, padding: 12, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  autoTitle: { fontSize: 15.5, fontWeight: '800' },
+  autoSub: { fontSize: 13, marginTop: 2, lineHeight: 18 },
+  autoLink: { fontSize: 13.5, fontWeight: '700', marginTop: 4 },
   sorts: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 14, marginBottom: 6 },
   sort: { height: 32, paddingHorizontal: 14, borderRadius: radius.pill, justifyContent: 'center' },
   sortText: { fontSize: 13.5, fontWeight: '700' },
@@ -148,6 +196,8 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: '700' },
   meta: { fontSize: 13, marginTop: 1 },
   score: { fontFamily: fonts.display, fontSize: 22 },
+  scoreIt: { height: 28, paddingHorizontal: 12, borderRadius: radius.pill, justifyContent: 'center' },
+  scoreItText: { fontSize: 13, fontWeight: '800' },
   checkIn: { marginLeft: 54, marginRight: 16, marginBottom: 8, padding: 12, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, gap: 10 },
   checkInTitle: { fontSize: 15, fontWeight: '700' },
   remove: { fontSize: 13.5, fontWeight: '600', textDecorationLine: 'underline' },

@@ -60,9 +60,18 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         </Pressable>
       </View>
 
+      {mine?.status === 'been' && mine.score === null && (
+        <View style={[styles.arrived, { backgroundColor: p.accent + '18', borderColor: p.accent }]}>
+          <Icon name="map-marker-check" size={20} color={p.accent} />
+          <Text style={[styles.arrivedText, { color: p.ink }]}>
+            You were here{mine.firstVisitedOn ? ` ${shortDate(mine.firstVisitedOn)}` : ''}. How was it?
+          </Text>
+        </View>
+      )}
+
       <View style={styles.block}>
         <ScoreRow
-          value={mine?.status === 'been' ? mine.score : mine?.status === 'want' ? null : undefined}
+          value={mine?.status === 'been' ? (mine.score ?? undefined) : mine?.status === 'want' ? null : undefined}
           allowNotYet={mine?.status !== 'been'}
           onChange={(v) => {
             if (v === null) api.wantToGo(placeId);
@@ -162,6 +171,8 @@ const styles = StyleSheet.create({
   sub: { fontSize: 14, marginTop: 2 },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   block: { paddingHorizontal: 16, marginTop: 16 },
+  arrived: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 14, padding: 12, borderRadius: radius.md, borderWidth: 1.5 },
+  arrivedText: { flex: 1, fontSize: 15.5, fontWeight: '700' },
   visits: { marginTop: 8, fontSize: 13.5 },
   actions: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 14 },
   compose: {

@@ -157,6 +157,29 @@ export const api = {
     });
   },
 
+  /**
+   * You turned up at a place on your list and stayed (auto check-in). It's pinned and
+   * checked off now; the score waits for you. No-op unless it's on your list.
+   */
+  arrive(placeId: string): boolean {
+    const s = state;
+    const prev = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
+    if (!prev || prev.status !== 'want') return false;
+    commit({
+      ...s,
+      visits: upsertVisit(s.visits, {
+        ...prev,
+        status: 'been',
+        score: null,
+        visitCount: 1,
+        firstVisitedOn: today(),
+        checkedOffOn: today(),
+        updatedAt: new Date().toISOString(),
+      }),
+    });
+    return true;
+  },
+
   beenAgain(placeId: string) {
     const s = state;
     const prev = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);

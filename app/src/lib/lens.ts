@@ -50,7 +50,8 @@ export function itemsForLens(lens: Lens, input: LensInput): MapItem[] {
         myScore: v.score,
         theirScore: null,
         friendIds: [],
-        priority: labelPriority({ score: want ? null : v.score }),
+        // Auto-pinned but not scored yet: keep its name up so you notice it.
+        priority: !want && v.score === null ? 75 : labelPriority({ score: want ? null : v.score }),
       });
     }
     return out;
