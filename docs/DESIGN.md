@@ -330,3 +330,16 @@ Backend migrations, RLS and pgTAP tests are written but not yet run (no Docker o
 **Never:** ads on the map, selling location data, pay-to-rank for businesses. The leaderboard's credibility is the product.
 
 **Precedents:** Corner and Beli both grew free first; Beli monetizes with a paid NYC dining club rather than gating friends. Mapstr Plus gates power features (tags, export), not friends.
+
+---
+
+## 14. Score as temperature (supersedes "score is a number, not a color" in §3)
+
+**Robert, Oct 7:** markers on your map show your score as hot and cold. Deeper red = better; lighter blue = worse.
+
+- **Scale (`app/src/lib/heat.ts`):** 0 is the palest ice blue, blues deepen through 4, 5 is neutral gray, reds deepen from a soft 6 to a near-maroon 10. The number stays beside the name.
+- **Why this one works where red/amber/green didn't:** blue vs red stays distinct for red-green colorblind people, and lightness carries the order too. Pale (bad) places fade into the map; places you love burn. The old "low scores recede" rule now comes from color, not just size.
+- **Guardrails, unit-tested:** reds darken monotonically with score, blues lighten as scores fall, and the category glyph keeps ≥ 3:1 contrast on every step.
+- **Scope:** your own map only. On a friend's map, color means whose place it is (shared / theirs / yours). Want-to-go stays hollow and neutral: no temperature until you've been. The category is still the glyph.
+- **The score row** lights the picked number in its map color, so scoring teaches the map without a legend.
+- **Open:** in dark mode, pale-blue markers are bright rather than faint. If that reads wrong on device, dim cold markers in dark mode.

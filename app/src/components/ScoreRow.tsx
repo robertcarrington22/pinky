@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
+import { heat } from '@/lib/heat';
 import { scoreWord } from '@/lib/score';
 import { fonts, radius, usePalette } from '@/theme';
 
@@ -54,11 +55,13 @@ export function ScoreRow({ value, onChange, allowNotYet = false, compact = false
     .onEnd((e) => pick(e.x, true));
 
   const showNumber = value !== null && value !== undefined;
+  // The picked number lights up in its map color (lib/heat.ts), so scoring teaches the map.
+  const h = showNumber ? heat(value) : null;
   return (
     <View>
       {!compact && (
         <View style={styles.readout}>
-          <Text style={[styles.big, { color: showNumber ? p.ink : p.ink3 }]}>{showNumber ? value : '–'}</Text>
+          <Text style={[styles.big, { color: h && value != null ? (value >= 6 || value === 4 ? h.fill : h.edge) : p.ink3 }]}>{showNumber ? value : '–'}</Text>
           <Text style={[styles.word, { color: showNumber ? p.ink2 : p.ink3 }]}>{value === undefined ? 'how was it?' : value === null ? 'not yet · save for later' : scoreWord(value)}</Text>
         </View>
       )}
@@ -76,14 +79,14 @@ export function ScoreRow({ value, onChange, allowNotYet = false, compact = false
                 style={[
                   styles.cell,
                   { flex: c === null ? notYetUnits : 1 },
-                  filled && { backgroundColor: p.accent + (active ? 'FF' : '22') },
+                  filled && h && { backgroundColor: active ? h.fill : h.fill + '40' },
                   active && c === null && { backgroundColor: p.ink },
                 ]}
               >
                 <Text
                   style={[
                     c === null ? styles.notYet : styles.digit,
-                    { color: active ? (c === null ? p.bg : p.accentInk) : filled ? p.accent : p.ink2 },
+                    { color: active ? (c === null ? p.bg : (h?.ink ?? p.accentInk)) : p.ink2 },
                   ]}
                 >
                   {c === null ? 'Not yet' : c}

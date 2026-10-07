@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { CategoryGlyph } from '@/components/Glyph';
 import type { MapItem } from '@/lib/lens';
+import { heat } from '@/lib/heat';
 import { categoryColor, fonts, personColors, type Palette } from '@/theme';
 
 export const MARKER_WIDTH = 132;
@@ -19,8 +20,11 @@ export function markerSize(item: MapItem, selected = false): number {
         return 14;
       case 'rank':
         return 30;
-      default:
-        return (item.myScore ?? 0) >= 9 ? 31 : 27;
+      default: {
+        // Loved places run a little bigger; the ones you didn't like shrink back.
+        const sc = item.myScore ?? 6;
+        return sc >= 9 ? 31 : sc <= 3 ? 23 : 27;
+      }
     }
   })();
   return selected ? Math.round(base * 1.22) : base;
@@ -43,7 +47,6 @@ type Props = {
 export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel, selected, ownerColor }: Props) {
   const size = markerSize(item, selected);
   const cat = categoryColor[item.place.category];
-  const favorite = item.role === 'mine' && (item.myScore ?? 0) >= 9;
 
   let fill = cat;
   let glyph = '#FFFFFF';
@@ -51,10 +54,20 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
   let borderWidth = 2;
   let borderStyle: 'solid' | 'dashed' = 'solid';
   switch (item.role) {
+    case 'mine': {
+      // Your map: color is your score as temperature (lib/heat.ts); the glyph still says the category.
+      const h = heat(item.myScore ?? 5);
+      fill = h.fill;
+      glyph = h.ink;
+      // Pale (cold) markers get a tinted edge so they stay findable on a light map.
+      border = (item.myScore ?? 5) <= 5 ? h.edge : palette.halo;
+      break;
+    }
     case 'want':
+      // No temperature yet: hollow and neutral.
       fill = palette.glassStrong;
-      glyph = cat;
-      border = cat;
+      glyph = palette.ink2;
+      border = palette.ink2;
       borderStyle = 'dashed';
       break;
     case 'both':
@@ -71,11 +84,6 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
       borderWidth = 1.5;
       break;
   }
-  if (favorite) {
-    border = palette.gold;
-    borderWidth = 2.5;
-  }
-
   const score =
     item.role === 'both' && item.myScore !== null && item.theirScore !== null
       ? `${item.myScore}·${item.theirScore}`

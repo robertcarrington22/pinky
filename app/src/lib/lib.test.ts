@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 
 import { bubbleSize, bubblesByNeighborhood, mergeOverlapping } from './bubbles.ts';
 import { distanceM, longitudeDeltaForZoom, zoomFromLongitudeDelta } from './geo.ts';
+import { contrast, heat, luminance } from './heat.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { neighborhoodAt } from './neighborhoods.ts';
@@ -27,6 +28,20 @@ describe('score', () => {
     assert.ok(labelPriority({ score: 5, shared: true }) > labelPriority({ score: 10 }));
     assert.equal(applePriority(labelPriority({ score: 10 })), 'required');
     assert.equal(applePriority(labelPriority({ score: 2 })), 'low');
+  });
+});
+
+describe('heat scale', () => {
+  it('reds get darker as scores rise; blues get lighter as scores fall', () => {
+    for (let s = 7; s <= 10; s++) assert.ok(luminance(heat(s).fill) < luminance(heat(s - 1).fill), `red ${s}`);
+    for (let s = 0; s < 4; s++) assert.ok(luminance(heat(s).fill) > luminance(heat(s + 1).fill), `blue ${s}`);
+  });
+  it('keeps the category glyph readable on every step', () => {
+    for (let s = 0; s <= 10; s++) assert.ok(contrast(heat(s).fill, heat(s).ink) >= 3, `score ${s}: ${contrast(heat(s).fill, heat(s).ink)}`);
+  });
+  it('clamps out-of-range scores', () => {
+    assert.deepEqual(heat(14), heat(10));
+    assert.deepEqual(heat(-2), heat(0));
   });
 });
 
