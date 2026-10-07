@@ -1,9 +1,8 @@
 // What the sheet shows for each lens when nothing is selected.
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ScrollView } from 'react-native-gesture-handler';
 
-import { CategoryGlyph } from '@/components/Glyph';
+import { Icon } from '@/components/Glyph';
 import { PlaceRow } from '@/components/PlaceRow';
 import { MOVED_IN } from '@/data/seed';
 import type { State } from '@/data/store';
@@ -20,11 +19,12 @@ import { Empty, SectionLabel, SheetTitle } from './ui';
 
 type Select = (placeId: string) => void;
 
-export function YouPanel({ s, onSelect }: { s: State; onSelect: Select }) {
+export function YouPanel({ s, onSelect, onOpenList }: { s: State; onSelect: Select; onOpenList: () => void }) {
   const p = usePalette();
   const mine = s.visits.filter((v) => v.userId === s.meId);
   const been = mine.filter((v) => v.status === 'been');
-  const want = mine.filter((v) => v.status === 'want');
+  const want = mine.filter((v) => v.status === 'want').sort((a, b) => (b.listedOn ?? '').localeCompare(a.listedOn ?? ''));
+  const checkedOff = mine.filter((v) => v.status === 'been' && v.checkedOffOn).length;
   const hoods = new Set(been.map((v) => s.places.get(v.placeId)?.neighborhoodId).filter(Boolean));
   const thoughts = s.thoughts
     .filter((t) => t.userId === s.meId)
@@ -37,24 +37,25 @@ export function YouPanel({ s, onSelect }: { s: State; onSelect: Select }) {
         title="Your New York"
         subtitle={`${been.length} places · ${hoods.size} neighborhoods · since ${monthName(MOVED_IN)}`}
       />
-      {want.length > 0 && (
-        <>
-          <SectionLabel>Want to go · {want.length}</SectionLabel>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {want.map((v) => {
-              const place = s.places.get(v.placeId);
-              if (!place) return null;
-              const c = categoryColor[place.category];
-              return (
-                <Pressable key={v.placeId} onPress={() => onSelect(v.placeId)} style={[styles.chip, { borderColor: c }]}>
-                  <CategoryGlyph category={place.category} size={15} color={c} />
-                  <Text style={[styles.chipText, { color: p.ink }]}>{place.name}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </>
-      )}
+      <Pressable
+        onPress={onOpenList}
+        style={({ pressed }) => [styles.listButton, { backgroundColor: p.fill, borderColor: p.hairline, opacity: pressed ? 0.7 : 1 }]}
+        accessibilityRole="button"
+        accessibilityLabel={`Your list, ${want.length} to try`}
+      >
+        <View style={[styles.listIcon, { backgroundColor: p.ink }]}>
+          <Icon name="format-list-checks" size={20} color={p.bg} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.listTitle, { color: p.ink }]}>Your list</Text>
+          <Text style={[styles.listSub, { color: p.ink2 }]} numberOfLines={1}>
+            {want.length} to try
+            {checkedOff > 0 ? ` · ${checkedOff} checked off` : ''}
+            {want.length > 0 ? ` · ${want.slice(0, 2).map((v) => s.places.get(v.placeId)?.name).filter(Boolean).join(', ')}` : ''}
+          </Text>
+        </View>
+        <Icon name="chevron-right" size={22} color={p.ink3} />
+      </Pressable>
       <SectionLabel>What you thought</SectionLabel>
       {thoughts.length === 0 && <Empty>Press and hold anywhere on the map to add the first place you loved.</Empty>}
       {thoughts.map((t) => {
@@ -200,18 +201,19 @@ export function SearchResults({ s, query, onSelect }: { s: State; query: string;
 }
 
 const styles = StyleSheet.create({
-  chips: { paddingHorizontal: 16, gap: 8 },
-  chip: {
+  listButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
+    gap: 12,
+    marginHorizontal: 16,
+    marginTop: 8,
+    padding: 12,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  chipText: { fontSize: 14, fontWeight: '700' },
+  listIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  listTitle: { fontSize: 17, fontWeight: '800' },
+  listSub: { fontSize: 13.5, marginTop: 1 },
   thought: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
   quoteBar: { width: 3, borderRadius: 2 },
   quote: { fontFamily: fonts.displayMedium, fontSize: 16.5, lineHeight: 22, letterSpacing: -0.2 },

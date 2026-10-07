@@ -343,3 +343,15 @@ Backend migrations, RLS and pgTAP tests are written but not yet run (no Docker o
 - **Scope:** your own map only. On a friend's map, color means whose place it is (shared / theirs / yours). Want-to-go stays hollow and neutral: no temperature until you've been. The category is still the glyph.
 - **The score row** lights the picked number in its map color, so scoring teaches the map without a legend.
 - **Open:** in dark mode, pale-blue markers are bright rather than faint. If that reads wrong on device, dim cold markers in dark mode.
+
+---
+
+## 15. Neighborhoods and Your list (Oct 7)
+
+**Neighborhoods, named the way New Yorkers say them.** Robert opened Da Gennaro (129 Mulberry St) and the title said "Chinatown": the demo used ~50 hand-placed centers. Now 358 neighborhoods come from `scripts/neighborhoods/build.py`: each borough's land is split among 345 colloquial names from OpenStreetMap (Little Italy, Nolita, Two Bridges, NoMad...) by nearest point, clipped per borough using NYC's 2020 NTAs so a name never crosses a river. Parks, airports and cemeteries keep their own names (Central Park). A short drop list removes labels that aren't how people name a block (NYU housing complexes, "Lower Manhattan"). The app does the lookup offline (263 KB of simplified shapes); the database tags places from the same shapes. 14 real addresses are unit tests. Known limit: borders follow nearest-name, not streets, so MoMA reads "Midtown East" (it's west of 5th). Street-aligned borders would need hand-drawn polygons for the busiest neighborhoods.
+
+**Your list** (Robert: "users can go to their list and check off places they've wanted to try"). The want-to-go places are now a checklist:
+- **Your list · 8 to try** on the home sheet opens it; the map shows only list places while it's open.
+- Sort by **Nearest** (to where the map is looking) or **Recently added**. Rows show neighborhood, distance in miles, and when you added it.
+- Tap the circle → "You went! How was it?" → pick a score: it's checked off (✓ in its temperature color), lands on your map, and moves to **Checked off** with the date. "Remove from list" is in the same spot.
+- The database keeps `listed_on` and `checked_off_on`, set only by a trigger so they can't be faked; "checked off this month" can become a share card later.

@@ -1,0 +1,154 @@
+// Your list: everything you've saved to try. Check one off by scoring it, right in
+// the row; it joins your map and moves down to "Checked off".
+import * as Haptics from 'expo-haptics';
+import { useMemo, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { CategoryGlyph, Icon } from '@/components/Glyph';
+import { ScoreRow } from '@/components/ScoreRow';
+import { api, type State } from '@/data/store';
+import { shortDate } from '@/lib/dates';
+import { heat } from '@/lib/heat';
+import { formatMiles, listView, type ListEntry, type ListSort } from '@/lib/list';
+import { neighborhoodById } from '@/lib/neighborhoods';
+import type { LatLng } from '@/lib/types';
+import { categoryColor, fonts, radius, usePalette } from '@/theme';
+
+import { Empty, SectionLabel } from '../sheet/ui';
+
+type Props = { s: State; from: LatLng; onSelect: (placeId: string) => void; onClose: () => void };
+
+export function ListPanel({ s, from, onSelect, onClose }: Props) {
+  const p = usePalette();
+  const [sort, setSort] = useState<ListSort>('nearest');
+  const [checking, setChecking] = useState<string | null>(null);
+  const { toTry, done } = useMemo(
+    () => listView({ meId: s.meId, visits: s.visits, places: s.places, sort, from }),
+    [s.meId, s.visits, s.places, sort, from],
+  );
+
+  const checkOff = (placeId: string, score: number | null) => {
+    if (score === null) return;
+    api.rescore(placeId, score);
+    setChecking(null);
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  };
+
+  return (
+    <View>
+      <View style={styles.header}>
+        <Pressable onPress={onClose} hitSlop={12} style={[styles.back, { backgroundColor: p.fill }]} accessibilityLabel="Back">
+          <Icon name="chevron-left" size={22} color={p.ink} />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: p.ink }]}>Your list</Text>
+          <Text style={[styles.subtitle, { color: p.ink2 }]}>
+            {toTry.length} to try{done.length > 0 ? ` · ${done.length} checked off` : ''}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.sorts}>
+        {(['nearest', 'recent'] as const).map((k) => (
+          <Pressable
+            key={k}
+            onPress={() => setSort(k)}
+            style={[styles.sort, { backgroundColor: sort === k ? p.ink : p.fill }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: sort === k }}
+          >
+            <Text style={[styles.sortText, { color: sort === k ? p.bg : p.ink }]}>{k === 'nearest' ? 'Nearest' : 'Recently added'}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {toTry.length === 0 && (
+        <Empty>Nothing to try yet. When you add a place, tap “Not yet”, or tap “Want to go” on a friend’s place.</Empty>
+      )}
+      {toTry.map((e) => (
+        <View key={e.place.id}>
+          <Row entry={e} onSelect={onSelect} checked={false} onCheck={() => setChecking(checking === e.place.id ? null : e.place.id)} />
+          {checking === e.place.id && (
+            <View style={[styles.checkIn, { backgroundColor: p.fill, borderColor: p.hairline }]}>
+              <Text style={[styles.checkInTitle, { color: p.ink }]}>You went! How was it?</Text>
+              <ScoreRow value={undefined} compact onChange={(v) => checkOff(e.place.id, v)} />
+              <Pressable onPress={() => api.removePlace(e.place.id)} hitSlop={8} style={{ alignSelf: 'flex-start' }}>
+                <Text style={[styles.remove, { color: p.ink2 }]}>Remove from list</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      ))}
+
+      {done.length > 0 && <SectionLabel>Checked off · {done.length}</SectionLabel>}
+      {done.map((e) => (
+        <Row key={e.place.id} entry={e} onSelect={onSelect} checked />
+      ))}
+    </View>
+  );
+}
+
+function Row({ entry, checked, onSelect, onCheck }: { entry: ListEntry; checked: boolean; onSelect: (id: string) => void; onCheck?: () => void }) {
+  const p = usePalette();
+  const { place, visit, distanceM } = entry;
+  const h = visit.score !== null ? heat(visit.score) : null;
+  const meta = [
+    neighborhoodById(place.neighborhoodId)?.name,
+    !checked && distanceM !== null ? formatMiles(distanceM) : null,
+    checked && visit.checkedOffOn ? `checked off ${shortDate(visit.checkedOffOn)}` : visit.listedOn ? `added ${shortDate(visit.listedOn)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <View style={styles.row}>
+      <Pressable
+        onPress={onCheck}
+        disabled={checked}
+        hitSlop={10}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked }}
+        accessibilityLabel={checked ? `${place.name}, checked off` : `Check off ${place.name}`}
+        style={[
+          styles.box,
+          checked && h ? { backgroundColor: h.fill, borderColor: h.fill } : { borderColor: p.ink3 },
+        ]}
+      >
+        {checked && <Icon name="check-bold" size={15} color={h?.ink ?? p.bg} />}
+      </Pressable>
+      <Pressable onPress={() => onSelect(place.id)} style={({ pressed }) => [styles.rowBody, pressed && { opacity: 0.6 }]}>
+        <View style={[styles.glyph, { borderColor: categoryColor[place.category] }]}>
+          <CategoryGlyph category={place.category} size={14} color={categoryColor[place.category]} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={[styles.name, { color: checked ? p.ink2 : p.ink }]}>
+            {place.name}
+          </Text>
+          <Text numberOfLines={1} style={[styles.meta, { color: p.ink2 }]}>
+            {meta}
+          </Text>
+        </View>
+        {checked && visit.score !== null && <Text style={[styles.score, { color: h?.edge ?? p.ink }]}>{visit.score}</Text>}
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 4 },
+  back: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.8 },
+  subtitle: { fontSize: 14.5, marginTop: 1 },
+  sorts: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 14, marginBottom: 6 },
+  sort: { height: 32, paddingHorizontal: 14, borderRadius: radius.pill, justifyContent: 'center' },
+  sortText: { fontSize: 13.5, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 12, minHeight: 56 },
+  box: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  glyph: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 16, fontWeight: '700' },
+  meta: { fontSize: 13, marginTop: 1 },
+  score: { fontFamily: fonts.display, fontSize: 22 },
+  checkIn: { marginLeft: 54, marginRight: 16, marginBottom: 8, padding: 12, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, gap: 10 },
+  checkInTitle: { fontSize: 15, fontWeight: '700' },
+  remove: { fontSize: 13.5, fontWeight: '600', textDecorationLine: 'underline' },
+});

@@ -154,16 +154,30 @@ const VISITS: Record<string, VisitRow[]> = {
   ],
 };
 
+// Jess's list history: when things went on it, and the ones she's checked off since.
+const LISTED_ON: Record<string, string> = {
+  lucali: '2026-06-11', viacarota: '2026-06-30', deathco: '2026-07-14', tatiana: '2026-08-03',
+  difara: '2026-08-21', nanxiang: '2026-09-02', bemelmans: '2026-09-18', smalls: '2026-10-01',
+  lilia: '2026-06-16', dhamaka: '2026-07-09', thaidiner: '2026-07-20', gantry: '2026-08-28', kyclades: '2026-09-05',
+};
+
 export const SEED_VISITS: Visit[] = Object.entries(VISITS).flatMap(([userId, rows]) =>
-  rows.map(([placeId, score, count, first]): Visit => ({
-    userId,
-    placeId,
-    status: score === null ? 'want' : 'been',
-    score,
-    visitCount: score === null ? 0 : (count ?? 1),
-    firstVisitedOn: first ?? null,
-    updatedAt: first ?? '2026-09-01',
-  })),
+  rows.map(([placeId, score, count, first]): Visit => {
+    const mine = userId === ME;
+    const listedOn = mine ? (LISTED_ON[placeId] ?? null) : null;
+    return {
+      userId,
+      placeId,
+      status: score === null ? 'want' : 'been',
+      score,
+      visitCount: score === null ? 0 : (count ?? 1),
+      firstVisitedOn: first ?? null,
+      updatedAt: first ?? '2026-09-01',
+      listedOn,
+      // Been, and it was on the list first: checked off on the first visit.
+      checkedOffOn: listedOn && score !== null ? (first ?? null) : null,
+    };
+  }),
 );
 
 // Jess's journal. Dated, private by default.

@@ -39,7 +39,14 @@ function initial(): State {
     const s = JSON.parse(saved) as { places: Place[]; visits: Visit[]; thoughts: Thought[] };
     // Neighborhood ids come from the current shapes, so re-tag on load (ids change when the map is rebuilt).
     const places = s.places.map((p) => ({ ...p, neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
-    return { ...base, places: new Map(places.map((p) => [p.id, p])), visits: s.visits, thoughts: s.thoughts };
+    // Saves from before the list existed have no list dates: borrow them from the seed.
+    const seeded = new Map(SEED_VISITS.map((v) => [`${v.userId}:${v.placeId}`, v]));
+    const visits = s.visits.map((v) => {
+      if (v.listedOn !== undefined) return v;
+      const seed = seeded.get(`${v.userId}:${v.placeId}`);
+      return { ...v, listedOn: seed?.listedOn ?? null, checkedOffOn: seed?.checkedOffOn ?? null };
+    });
+    return { ...base, places: new Map(places.map((p) => [p.id, p])), visits, thoughts: s.thoughts };
   } catch {
     return base;
   }
@@ -119,6 +126,8 @@ export const api = {
       visitCount: been ? Math.max(1, prev?.visitCount ?? 0) : 0,
       firstVisitedOn: been ? (prev?.firstVisitedOn ?? today()) : null,
       updatedAt: new Date().toISOString(),
+      listedOn: been ? (prev?.listedOn ?? null) : (prev?.listedOn ?? today()),
+      checkedOffOn: been && prev?.status === 'want' ? today() : (prev?.checkedOffOn ?? null),
     });
     const body = input.thought?.trim();
     const thoughts = body
@@ -141,6 +150,9 @@ export const api = {
         visitCount: Math.max(1, prev?.visitCount ?? 0),
         firstVisitedOn: prev?.firstVisitedOn ?? today(),
         updatedAt: new Date().toISOString(),
+        listedOn: prev?.listedOn ?? null,
+        // Scoring something on your list is checking it off.
+        checkedOffOn: prev?.status === 'want' ? today() : (prev?.checkedOffOn ?? null),
       }),
     });
   },
@@ -159,7 +171,7 @@ export const api = {
       ...s,
       visits: [
         ...s.visits,
-        { userId: s.meId, placeId, status: 'want', score: null, visitCount: 0, firstVisitedOn: null, updatedAt: new Date().toISOString() },
+        { userId: s.meId, placeId, status: 'want', score: null, visitCount: 0, firstVisitedOn: null, updatedAt: new Date().toISOString(), listedOn: today() },
       ],
     });
   },

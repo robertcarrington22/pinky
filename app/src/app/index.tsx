@@ -14,6 +14,7 @@ import type { CameraState, PlacesMapHandle } from '@/components/map/types';
 import { fetchDirectoryPois } from '@/data/nearby';
 import { getState, mockRanking, useStore, type State } from '@/data/store';
 import { AddPlace } from '@/features/add/AddPlace';
+import { ListPanel } from '@/features/list/ListPanel';
 import { FaceRow, lensKey } from '@/features/lens/FaceRow';
 import { MapControls, NeighborhoodTitle } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
@@ -57,11 +58,15 @@ export default function MapScreen() {
   const [zoom, setZoom] = useState(FALLBACK.zoom);
   const [hoodId, setHoodId] = useState<string | null>(neighborhoodAt(FALLBACK.center)?.id ?? null);
   const [is3d, setIs3d] = useState(false);
+  // Your list: open state and where the map was looking when it opened (for "Nearest").
+  const [listFrom, setListFrom] = useState<LatLng | null>(null);
 
   const me = people.find((x) => x.id === meId)!;
   const friends = people.filter((x) => x.id !== meId);
   const ranking = useMemo(() => mockRanking(s), [s]);
-  const items = useMemo(() => itemsForLens(lens, { meId, places, visits, ranking }), [lens, meId, places, visits, ranking]);
+  const lensItems = useMemo(() => itemsForLens(lens, { meId, places, visits, ranking }), [lens, meId, places, visits, ranking]);
+  // While your list is open, the map shows only what's on it.
+  const items = useMemo(() => (listFrom ? lensItems.filter((i) => i.role === 'want') : lensItems), [lensItems, listFrom]);
   const { layer } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
 
   // "What's here?": name the real places around the press so you can pick one.
@@ -172,7 +177,7 @@ export default function MapScreen() {
   const hoodCount = focusHoodId ? items.filter((i) => i.role !== 'context' && inTitle(i.place.neighborhoodId)).length : 0;
   const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : lens.kind === 'nyc' ? 'top places' : 'places on this map';
 
-  const mode = draft ? 'add' : selectedId ? 'place' : query.trim() ? 'search' : 'lens';
+  const mode = draft ? 'add' : selectedId ? 'place' : listFrom ? 'list' : query.trim() ? 'search' : 'lens';
   const person = lens.kind === 'person' ? people.find((x) => x.id === lens.id) : undefined;
 
   return (
@@ -296,7 +301,27 @@ export default function MapScreen() {
           )}
           {mode === 'place' && selectedId && <PlaceCard s={s} placeId={selectedId} onClose={closeCard} />}
           {mode === 'search' && <SearchResults s={s} query={query} onSelect={select} />}
-          {mode === 'lens' && lens.kind === 'me' && <YouPanel s={s} onSelect={select} />}
+          {mode === 'lens' && lens.kind === 'me' && (
+            <YouPanel
+              s={s}
+              onSelect={select}
+              onOpenList={() => {
+                setListFrom(cameraCenter.current);
+                sheet.current?.snapToIndex(2);
+              }}
+            />
+          )}
+          {mode === 'list' && listFrom && (
+            <ListPanel
+              s={s}
+              from={listFrom}
+              onSelect={select}
+              onClose={() => {
+                setListFrom(null);
+                sheet.current?.snapToIndex(1);
+              }}
+            />
+          )}
           {mode === 'lens' && lens.kind === 'friends' && <FriendsPanel s={s} items={items} onSelect={select} />}
           {mode === 'lens' && lens.kind === 'nyc' && <NycPanel items={items} neighborhoodId={hoodId} onSelect={select} />}
           {mode === 'lens' && person && <PersonPanel s={s} person={person} items={items} onSelect={select} onFitShared={fitShared} />}

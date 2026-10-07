@@ -49,6 +49,10 @@ export type Visit = {
   /** ISO date (day precision). Private to the owner. */
   firstVisitedOn: string | null;
   updatedAt: string;
+  /** ISO date it went on your list (want to go). */
+  listedOn?: string | null;
+  /** ISO date you checked it off your list (want -> been). */
+  checkedOffOn?: string | null;
 };
 
 /** A dated line in someone's journal for a place. Private unless shared. */

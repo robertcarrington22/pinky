@@ -7,6 +7,7 @@ import { distanceM, longitudeDeltaForZoom, zoomFromLongitudeDelta } from './geo.
 import { contrast, heat, luminance } from './heat.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
+import { formatMiles, listView } from './list.ts';
 import { neighborhoodAt } from './neighborhoods.ts';
 import { categoryFromOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
@@ -241,6 +242,33 @@ describe("what's here", () => {
     assert.equal(formatDistance(5), 'right here');
     assert.equal(formatDistance(14), '50 ft');
     assert.equal(formatDistance(30), '100 ft');
+  });
+});
+
+describe('your list', () => {
+  const pl = (id: string, lat: number): Place => ({ id, name: id, category: 'food', coord: { latitude: lat, longitude: -73.99 }, neighborhoodId: 'x' });
+  const places = new Map([pl('near', 40.72), pl('far', 40.78), pl('done', 40.73), pl('plain', 40.74)].map((p) => [p.id, p]));
+  const base = { userId: 'me', visitCount: 0, firstVisitedOn: null, updatedAt: '' };
+  const visits: Visit[] = [
+    { ...base, placeId: 'far', status: 'want', score: null, listedOn: '2026-10-01' },
+    { ...base, placeId: 'near', status: 'want', score: null, listedOn: '2026-06-01' },
+    { ...base, placeId: 'done', status: 'been', score: 9, listedOn: '2026-06-02', checkedOffOn: '2026-09-12' },
+    { ...base, placeId: 'plain', status: 'been', score: 7 }, // never on the list
+    { ...base, userId: 'mo', placeId: 'near', status: 'want', score: null },
+  ];
+  it('nearest sorts by distance from where the map is looking', () => {
+    const { toTry } = listView({ meId: 'me', visits, places, sort: 'nearest', from: { latitude: 40.719, longitude: -73.99 } });
+    assert.deepEqual(toTry.map((e) => e.place.id), ['near', 'far']);
+  });
+  it('recent sorts by when it went on the list', () => {
+    assert.deepEqual(listView({ meId: 'me', visits, places, sort: 'recent' }).toTry.map((e) => e.place.id), ['far', 'near']);
+  });
+  it('checked off = been and came from the list; other places stay out', () => {
+    assert.deepEqual(listView({ meId: 'me', visits, places, sort: 'recent' }).done.map((e) => e.place.id), ['done']);
+  });
+  it('formats miles', () => {
+    assert.equal(formatMiles(100), 'nearby');
+    assert.equal(formatMiles(1609.34 * 0.42), '0.4 mi');
   });
 });
 
