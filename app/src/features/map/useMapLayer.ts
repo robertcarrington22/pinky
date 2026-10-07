@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import type { LayerEntry } from '@/components/map/types';
-import { bubblesBy, bubbleTier, mergeOverlapping, quietLabels, type BubbleTier, type MergedBubble } from '@/lib/bubbles';
+import { bubblesBy, bubbleTier, declutterLabels, mergeOverlapping, quietLabels, type BubbleTier, type MergedBubble } from '@/lib/bubbles';
 import { BUBBLE_ZOOM, lerp, longitudeDeltaForZoom } from '@/lib/geo';
 import type { MapItem } from '@/lib/lens';
 import { bubbleGroup, tierLandmarks } from '@/lib/neighborhoods';
@@ -35,12 +35,14 @@ export function useMapLayer(opts: {
   zoom: number;
   /** Map center, coarse: which unvisited neighborhoods are on screen to name. */
   center: LatLng;
+  /** The map title: no bubble or label repeats it. */
+  titleName: string;
   selectedId: string | null;
   people: Person[];
   /** Bump to replay the pop-in when the lens changes. */
   lensKey: string;
 }): { layer: LayerEntry[]; bubbles: MergedBubble[]; mode: 'bubbles' | 'places'; tier: BubbleTier } {
-  const { items, zoom, center, selectedId, people, lensKey } = opts;
+  const { items, zoom, center, titleName, selectedId, people, lensKey } = opts;
   const target: 'bubbles' | 'places' = zoom < BUBBLE_ZOOM ? 'bubbles' : 'places';
 
   // Bubbles count places that matter under this lens (context markers excluded), grouped
@@ -64,15 +66,28 @@ export function useMapLayer(opts: {
       ),
     [items, tier],
   );
-  const bubbles = useMemo(() => mergeOverlapping(grouped, zoomBucket), [grouped, zoomBucket]);
+  // Borough bubbles sit in the middle of their borough, not on your places there: your
+  // Brooklyn is mostly Williamsburg, which would crowd Manhattan's.
+  const placed = useMemo(() => {
+    if (tier !== 'borough') return grouped;
+    const at = new Map(tierLandmarks('borough').map((l) => [l.group, l.center]));
+    return grouped.map((b) => ({ ...b, center: at.get(b.key) ?? b.center }));
+  }, [grouped, tier]);
+  // Each name shows once: a bubble that would repeat the title (the East Village bubble
+  // under an "East Village" title) keeps its count and drops the name.
+  const bubbles = useMemo(
+    () => declutterLabels(mergeOverlapping(placed, zoomBucket).map((b) => (b.label === titleName ? { ...b, label: '' } : b)), zoomBucket),
+    [placed, zoomBucket, titleName],
+  );
 
   // Neighborhoods you haven't been to yet still get their name on the map, quietly. On
   // iPhone, Apple Maps already prints those names in its own style, so we don't double them.
   const quiet = useMemo(() => {
     if (target === 'places' || Platform.OS === 'ios') return [];
     const halfLng = longitudeDeltaForZoom(zoomBucket) / 2;
-    return quietLabels(tierLandmarks(tier), bubbles, zoomBucket, { center, halfLng: halfLng * 1.1, halfLat: halfLng * 1.6 });
-  }, [target, tier, bubbles, zoomBucket, center]);
+    const landmarks = tierLandmarks(tier).filter((l) => l.name !== titleName);
+    return quietLabels(landmarks, bubbles, zoomBucket, { center, halfLng: halfLng * 1.1, halfLat: halfLng * 1.6 });
+  }, [target, tier, bubbles, zoomBucket, center, titleName]);
 
   // Tier change: each new bubble springs from the old bubble that held most of its places
   // (East Village splitting into Alphabet City, or Alphabet City folding back in).

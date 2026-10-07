@@ -114,5 +114,12 @@ export function useMyLocation() {
     }
   }, []);
 
-  return { status, canAskAgain, here: here?.coord ?? null, accuracyM: here?.accuracyM ?? null, request, fix };
+  /** Instantly, where the phone last knew you were (to open the map there without waiting). */
+  const glance = useCallback(async (): Promise<LatLng | null> => {
+    if (latest.current) return latest.current.coord;
+    const known = await Location.getLastKnownPositionAsync().catch(() => null);
+    return known ? toFix(known).coord : null;
+  }, []);
+
+  return { status, canAskAgain, here: here?.coord ?? null, accuracyM: here?.accuracyM ?? null, request, fix, glance };
 }

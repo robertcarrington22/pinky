@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToWatch } from './arrivals.ts';
-import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
+import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, declutterLabels, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, luminance } from './heat.ts';
 import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
-import { bubbleGroup, neighborhoodAt } from './neighborhoods.ts';
+import { bubbleGroup, neighborhoodAt, scopeFor } from './neighborhoods.ts';
 import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, labelPriority, scoreWord } from './score.ts';
@@ -458,5 +458,33 @@ describe('people search', () => {
   });
   it('first names first', () => {
     assert.deepEqual(searchPeople('mo', people, 'me').map((p) => p.id), ['mo', 'zoe']);
+  });
+});
+
+describe('map title', () => {
+  const alphabetCity = { latitude: 40.7255, longitude: -73.9787 };
+  it('names the city when the whole city is in view, never a neighborhood', () => {
+    assert.equal(scopeFor(10.4, { latitude: 40.7, longitude: -73.92 }).name, 'New York City'); // near Bushwick
+    assert.equal(scopeFor(10.4, { latitude: 40.7, longitude: -73.92 }).has('anything'), true);
+  });
+  it('then the borough, the neighborhood, the micro-neighborhood', () => {
+    assert.equal(scopeFor(12.2, alphabetCity).name, 'Manhattan');
+    assert.equal(scopeFor(13.6, alphabetCity).name, 'East Village');
+    assert.equal(scopeFor(15, alphabetCity).name, 'Alphabet City');
+  });
+  it('off the edge of the city, still New York City', () => {
+    assert.equal(scopeFor(14, { latitude: 40.0, longitude: -75.0 }).name, 'New York City');
+  });
+});
+
+describe('label declutter', () => {
+  const b = (key: string, count: number, lat: number, lng: number) => ({
+    key, name: key, label: key, center: { latitude: lat, longitude: lng }, count, highlightCount: 0, topCategories: [], memberIds: [], absorbed: [],
+  });
+  it('the smaller of two colliding names steps aside, far ones both stay', () => {
+    const out = declutterLabels([b('SoHo', 3, 40.7233, -74.0003), b('Lower East Side', 4, 40.7226, -73.9921), b('Astoria', 2, 40.77, -73.92)], 13.7);
+    assert.equal(out.find((x) => x.key === 'Lower East Side')!.label, 'Lower East Side');
+    assert.equal(out.find((x) => x.key === 'SoHo')!.label, '');
+    assert.equal(out.find((x) => x.key === 'Astoria')!.label, 'Astoria');
   });
 });

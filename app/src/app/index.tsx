@@ -27,9 +27,9 @@ import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
 import { FriendsPanel, NycPanel, PersonPanel, SearchResults, YouPanel } from '@/features/sheet/panels';
 import { nextTierZoom, type MergedBubble } from '@/lib/bubbles';
-import { BUBBLE_ZOOM, boundsCenter, zoomToFit } from '@/lib/geo';
+import { BUBBLE_ZOOM, boundsCenter, distanceM, zoomToFit } from '@/lib/geo';
 import { itemsForLens } from '@/lib/lens';
-import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
+import { neighborhoodAt, neighborhoodById, scopeFor, scopeOfNeighborhood } from '@/lib/neighborhoods';
 import { mergeNearby, type Poi } from '@/lib/poi';
 import type { LatLng, Lens } from '@/lib/types';
 import { radius, usePalette } from '@/theme';
@@ -95,7 +95,12 @@ export default function MapScreen() {
   const lensItems = useMemo(() => itemsForLens(lens, { meId, places, visits, ranking }), [lens, meId, places, visits, ranking]);
   // While your list is open, the map shows only what's on it.
   const items = useMemo(() => (listFrom ? lensItems.filter((i) => i.role === 'want') : lensItems), [lensItems, listFrom]);
-  const { layer, tier } = useMapLayer({ items, zoom, center: viewCenter, selectedId, people, lensKey: lensKey(lens) });
+  // The title names what holds the view, one level above the bubbles: New York City,
+  // then the borough, then the neighborhood, then the micro-neighborhood. While adding or
+  // viewing a place, it names that place's neighborhood. The map never repeats it.
+  const focusHoodId = draft ? neighborhoodAt(draft)?.id : selectedId ? places.get(selectedId)?.neighborhoodId : undefined;
+  const scope = (focusHoodId && scopeOfNeighborhood(focusHoodId)) || scopeFor(zoom, viewCenter);
+  const { layer, tier } = useMapLayer({ items, zoom, center: viewCenter, titleName: scope.name, selectedId, people, lensKey: lensKey(lens) });
   const screen = useWindowDimensions();
 
   // "What's here?": name the real places around the press so you can pick one.
@@ -133,19 +138,20 @@ export default function MapScreen() {
     setHoodId((prev) => (prev === n ? prev : n));
   }, []);
 
-  // Open where you are, close enough to see the places around you. Only in New York:
-  // anywhere else, the map stays on the city.
+  // Open on you, close enough to see the places around you: straight to where the phone
+  // last knew you were, then onto a fresh fix if you've moved since.
   const flewHome = useRef(false);
-  const { status: locStatus, fix: locFix } = loc;
+  const { status: locStatus, fix: locFix, glance: locGlance } = loc;
   useEffect(() => {
     if (locStatus !== 'granted' || flewHome.current) return;
     flewHome.current = true;
-    locFix()
-      .then((f) => {
-        if (f && neighborhoodAt(f.coord)) map.current?.flyTo(f.coord, { zoom: 15.4 });
-      })
-      .catch(() => undefined);
-  }, [locStatus, locFix]);
+    (async () => {
+      const first = await locGlance();
+      if (first) map.current?.flyTo(first, { zoom: 15.4 });
+      const f = await locFix();
+      if (f && (!first || distanceM(first, f.coord) > 60)) map.current?.flyTo(f.coord, { zoom: 15.4 });
+    })().catch(() => undefined);
+  }, [locStatus, locFix, locGlance]);
 
   const select = useCallback(
     (placeId: string) => {
@@ -287,14 +293,8 @@ export default function MapScreen() {
   const showIntro = !introDismissed && loc.status === 'undetermined';
   const locCard: 'ask' | 'off' | null = offCard ? 'off' : askCard || showIntro ? 'ask' : null;
 
-  // Zoomed out, the title names the borough instead ("BROOKLYN · 31 of your places").
-  // While adding or viewing a place, the title names that place's neighborhood.
-  const focusHoodId = draft ? (neighborhoodAt(draft)?.id ?? hoodId) : selectedId ? (places.get(selectedId)?.neighborhoodId ?? hoodId) : hoodId;
-  const titleNeighborhood = focusHoodId ? neighborhoodById(focusHoodId) : undefined;
-  const boroughScale = zoom < BOROUGH_ZOOM && !!titleNeighborhood;
-  const inTitle = (placeHood: string) =>
-    boroughScale ? neighborhoodById(placeHood)?.borough === titleNeighborhood?.borough : placeHood === focusHoodId;
-  const hoodCount = focusHoodId ? items.filter((i) => i.role !== 'context' && inTitle(i.place.neighborhoodId)).length : 0;
+  const titleNeighborhood = neighborhoodById(focusHoodId ?? hoodId ?? '');
+  const hoodCount = items.filter((i) => i.role !== 'context' && scope.has(i.place.neighborhoodId)).length;
   const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : lens.kind === 'nyc' ? 'top places' : 'places on this map';
 
   const mode = draft ? 'add' : selectedId ? 'place' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : 'lens';
@@ -358,8 +358,8 @@ export default function MapScreen() {
       />
 
       <NeighborhoodTitle
-        name={(boroughScale ? titleNeighborhood?.borough : titleNeighborhood?.name) ?? null}
-        borough={titleNeighborhood?.borough}
+        name={scope.name}
+        borough={scope.borough}
         count={hoodCount}
         noun={noun}
       />

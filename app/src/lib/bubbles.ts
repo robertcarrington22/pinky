@@ -170,3 +170,39 @@ export function quietLabels(
   }
   return out;
 }
+
+/**
+ * Like map labels: when two bubbles' names would collide on screen, the bigger bubble
+ * keeps its name and the smaller one shows just its count. Bubbles themselves stay put.
+ */
+export function declutterLabels(bubbles: MergedBubble[], zoom: number): MergedBubble[] {
+  if (bubbles.length < 2) return bubbles;
+  const lat0 = bubbles[0].center.latitude;
+  const lng0 = bubbles[0].center.longitude;
+  const mpp = (156543.03 * Math.cos((lat0 * Math.PI) / 180)) / 2 ** zoom;
+  const px = (c: LatLng) => ({
+    x: ((c.longitude - lng0) * 111_320 * Math.cos((lat0 * Math.PI) / 180)) / mpp,
+    y: -((c.latitude - lat0) * 110_540) / mpp,
+  });
+  // Name sits under the circle: a box centered below it.
+  type Rect = { x: number; y: number; w: number; h: number };
+  const hit = (a: Rect, b: Rect) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
+  const circles: Rect[] = bubbles.map((b) => {
+    const s = bubbleSize(b.count);
+    return { ...px(b.center), w: s, h: s + 14 };
+  });
+  const kept: Rect[] = [];
+  const order = bubbles.map((b, i) => i).sort((i, j) => bubbles[j].count - bubbles[i].count);
+  const out = bubbles.slice();
+  for (const i of order) {
+    const b = bubbles[i];
+    if (!b.label) continue;
+    const c = px(b.center);
+    const s = bubbleSize(b.count);
+    const rect = { x: c.x, y: c.y + s / 2 + 12, w: b.label.length * 7.5 + 8, h: 16 };
+    const clashes = kept.some((k) => hit(rect, k)) || circles.some((k, j) => j !== i && hit(rect, k));
+    if (clashes) out[i] = { ...b, label: '' };
+    else kept.push(rect);
+  }
+  return out;
+}

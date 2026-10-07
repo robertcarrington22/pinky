@@ -3,8 +3,8 @@
 // from NYC's 2020 NTAs + OpenStreetMap neighbourhood names. Works offline. The
 // database tags places from the same shapes (supabase/seed/neighborhoods.sql).
 
-import type { BubbleTier } from './bubbles.ts';
-import { distanceM } from './geo.ts';
+import { AREA_ZOOM, BOROUGH_ZOOM, type BubbleTier } from './bubbles.ts';
+import { BUBBLE_ZOOM, distanceM } from './geo.ts';
 import { NEIGHBORHOOD_ROWS } from './neighborhoods.data.ts';
 import type { LatLng, Neighborhood } from './types.ts';
 
@@ -144,4 +144,47 @@ export function tierLandmarks(tier: BubbleTier): { group: string; name: string; 
   }
   LANDMARKS.set(tier, out);
   return out;
+}
+
+/** What the map title names, and which of your places count toward it. */
+export type Scope = {
+  kind: 'city' | 'borough' | 'area' | 'hood';
+  name: string;
+  /** Shown under the name when there's nothing to count. */
+  borough?: string;
+  has: (neighborhoodId: string) => boolean;
+};
+
+const CITY: Scope = { kind: 'city', name: 'New York City', has: () => true };
+
+/**
+ * The title names the place that holds what you're looking at, one level above the
+ * bubbles on screen: the whole city while the bubbles are boroughs, the borough while
+ * they're neighborhoods, the neighborhood (East Village) while they're micro-
+ * neighborhoods, and the micro-neighborhood (Alphabet City) once places show.
+ * Off the edge of the city it's just New York City.
+ */
+export function scopeFor(zoom: number, center: LatLng): Scope {
+  if (zoom < BOROUGH_ZOOM) return CITY;
+  const n = neighborhoodAt(center, zoom < AREA_ZOOM ? 6000 : 1500);
+  if (!n) return CITY;
+  if (zoom < AREA_ZOOM) return { kind: 'borough', name: n.borough, has: (id) => BY_ID.get(id)?.borough === n.borough };
+  if (zoom < BUBBLE_ZOOM) {
+    return {
+      kind: 'area',
+      name: n.area,
+      borough: n.borough,
+      has: (id) => {
+        const m = BY_ID.get(id);
+        return m?.borough === n.borough && m.area === n.area;
+      },
+    };
+  }
+  return scopeOfNeighborhood(n.id) ?? CITY;
+}
+
+/** A single neighborhood's scope: the title while you add or look at a place there. */
+export function scopeOfNeighborhood(id: string): Scope | undefined {
+  const n = BY_ID.get(id);
+  return n && { kind: 'hood', name: n.name, borough: n.borough, has: (other) => other === id };
 }

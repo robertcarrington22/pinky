@@ -32,9 +32,16 @@ type Mounted = { marker: maplibregl.Marker; root: Root; el: HTMLDivElement; rend
 
 const toLngLat = (c: LatLng): [number, number] => [c.longitude, c.latitude];
 
+// The base map draws streets, water and the towns across the river. Places names the
+// city itself: its own neighborhood labels and title, so no name ever shows twice.
 function hidePois(map: maplibregl.Map) {
   for (const layer of map.getStyle().layers ?? []) {
-    if (/poi|housenum/i.test(layer.id)) map.setLayoutProperty(layer.id, 'visibility', 'none');
+    if (/poi|housenum/i.test(layer.id) || layer.id === 'label_other') map.setLayoutProperty(layer.id, 'visibility', 'none');
+    // "New York" over Lower Manhattan repeats the title; keep Hoboken and Jersey City.
+    const filter = map.getFilter(layer.id);
+    if (layer.id === 'label_city' && filter && !JSON.stringify(filter).includes('New York')) {
+      map.setFilter(layer.id, ['all', filter, ['!=', ['get', 'name'], 'New York']] as unknown as maplibregl.FilterSpecification);
+    }
   }
 }
 
