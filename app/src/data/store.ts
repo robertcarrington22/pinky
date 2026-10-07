@@ -37,7 +37,9 @@ function initial(): State {
   if (!saved) return base;
   try {
     const s = JSON.parse(saved) as { places: Place[]; visits: Visit[]; thoughts: Thought[] };
-    return { ...base, places: new Map(s.places.map((p) => [p.id, p])), visits: s.visits, thoughts: s.thoughts };
+    // Neighborhood ids come from the current shapes, so re-tag on load (ids change when the map is rebuilt).
+    const places = s.places.map((p) => ({ ...p, neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
+    return { ...base, places: new Map(places.map((p) => [p.id, p])), visits: s.visits, thoughts: s.thoughts };
   } catch {
     return base;
   }

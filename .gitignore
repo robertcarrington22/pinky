@@ -3,3 +3,6 @@ scripts/fsq/.env
 scripts/fsq/out/
 .env.eas-simulator
 scripts/fsq/.loader_secret
+scripts/neighborhoods/raw/
+scripts/neighborhoods/out/
+scripts/neighborhoods/.loader_secret

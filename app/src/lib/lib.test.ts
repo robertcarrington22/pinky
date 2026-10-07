@@ -94,19 +94,31 @@ describe('geo + neighborhoods', () => {
   it('round-trips zoom', () => {
     assert.ok(Math.abs(zoomFromLongitudeDelta(longitudeDeltaForZoom(14)) - 14) < 1e-9);
   });
-  it('finds neighborhoods across boroughs', () => {
-    const cases: [number, number, string][] = [
-      [40.7163, -73.9645, 'Williamsburg'], // Devoción
-      [40.7223, -73.9874, 'Lower East Side'], // Katz's
-      [40.6818, -74.0001, 'Carroll Gardens'], // Lucali
-      [40.7742, -73.9083, 'Astoria'],
-      [40.855, -73.8879, 'Belmont'], // Arthur Ave
-      [40.6436, -74.0773, 'St. George'],
+  it('names real places the way New Yorkers do', () => {
+    const cases: [string, number, number, string][] = [
+      ['Da Gennaro, 129 Mulberry St', 40.7189, -73.9976, 'Little Italy'],
+      ['Nom Wah, 13 Doyers St', 40.7144, -73.9981, 'Chinatown'],
+      ['Prince Street Pizza', 40.7231, -73.9945, 'Nolita'],
+      ['Lucali, 575 Henry St', 40.68182, -74.00035, 'Carroll Gardens'],
+      ['Bemelmans, 35 E 76th St', 40.7741, -73.9634, 'Upper East Side'],
+      ["Katz's, 205 E Houston St", 40.7223, -73.9874, 'Lower East Side'],
+      ['Via Carota, 51 Grove St', 40.7334, -74.0035, 'West Village'],
+      ["Joe's Pizza, 7 Carmine St", 40.7305, -74.0021, 'West Village'], // just west of 6th Ave
+      ['Devoción, 69 Grand St', 40.716, -73.9647, 'Williamsburg'],
+      ["Juliana's, 19 Old Fulton St", 40.7026, -73.9934, 'DUMBO'],
+      ['Taverna Kyclades, Ditmars Blvd', 40.7742, -73.9083, 'Astoria'],
+      ["Mike's Deli, Arthur Ave", 40.855, -73.8879, 'Belmont'],
+      ['Enoteca Maria, Hyatt St', 40.6436, -74.0773, 'St. George'],
+      ['Sheep Meadow', 40.7716, -73.975, 'Central Park'],
     ];
-    for (const [latitude, longitude, name] of cases) {
-      assert.equal(neighborhoodAt({ latitude, longitude })?.name, name);
+    for (const [label, latitude, longitude, name] of cases) {
+      assert.equal(neighborhoodAt({ latitude, longitude })?.name, name, label);
     }
     assert.equal(neighborhoodAt({ latitude: 40.5, longitude: -73.5 }), undefined); // ocean
+  });
+  it('never crosses the East River', () => {
+    assert.equal(neighborhoodAt({ latitude: 40.7146, longitude: -73.968 })?.borough, 'Brooklyn'); // Domino Park
+    assert.equal(neighborhoodAt({ latitude: 40.7139, longitude: -73.9762 })?.borough, 'Manhattan'); // East River Park
   });
 });
 

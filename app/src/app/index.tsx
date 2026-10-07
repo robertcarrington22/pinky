@@ -92,7 +92,7 @@ export default function MapScreen() {
   const onCamera = useCallback((c: CameraState) => {
     cameraCenter.current = c.center;
     setZoom((z) => (Math.abs(z - c.zoom) > 0.04 ? Math.round(c.zoom * 20) / 20 : z));
-    const n = c.zoom >= 10 ? (neighborhoodAt(c.center, c.zoom < BOROUGH_ZOOM ? 6000 : 2600)?.id ?? null) : null;
+    const n = c.zoom >= 10 ? (neighborhoodAt(c.center, c.zoom < BOROUGH_ZOOM ? 6000 : 400)?.id ?? null) : null;
     setHoodId((prev) => (prev === n ? prev : n));
   }, []);
 
