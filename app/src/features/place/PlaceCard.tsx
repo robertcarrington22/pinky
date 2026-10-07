@@ -94,12 +94,12 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         <PillButton icon="directions" label="Directions" onPress={directions} />
       </View>
 
-      <SectionLabel>Your thoughts</SectionLabel>
+      <SectionLabel>Comments</SectionLabel>
       <View style={[styles.compose, { backgroundColor: p.fill, borderColor: p.hairline }]}>
         <SheetInput
           value={draft}
           onChangeText={setDraft}
-          placeholder={thoughts.length ? 'Add today’s thought…' : 'What did you think?'}
+          placeholder={thoughts.length ? 'Add a comment…' : 'What did you think?'}
           placeholderTextColor={p.ink3}
           style={[styles.input, { color: p.ink }]}
           multiline

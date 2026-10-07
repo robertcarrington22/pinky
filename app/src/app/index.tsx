@@ -3,7 +3,7 @@ import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from '@/components/Glass';
@@ -35,6 +35,8 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const map = useRef<PlacesMapHandle>(null);
   const sheet = useRef<BottomSheet>(null);
+  const cameraCenter = useRef<LatLng>(FALLBACK.center);
+  const [sheetIndex, setSheetIndex] = useState(0);
 
   const meId = useStore((s) => s.meId);
   const people = useStore((s) => s.people);
@@ -88,6 +90,7 @@ export default function MapScreen() {
   const halfOffset = 150; // keep flown-to places above the half-height sheet
 
   const onCamera = useCallback((c: CameraState) => {
+    cameraCenter.current = c.center;
     setZoom((z) => (Math.abs(z - c.zoom) > 0.04 ? Math.round(c.zoom * 20) / 20 : z));
     const n = c.zoom >= 10 ? (neighborhoodAt(c.center, c.zoom < BOROUGH_ZOOM ? 6000 : 2600)?.id ?? null) : null;
     setHoodId((prev) => (prev === n ? prev : n));
@@ -200,6 +203,21 @@ export default function MapScreen() {
         count={hoodCount}
         noun={noun}
       />
+      {/* Drop a pin at the center of the screen; press-and-hold anywhere does the same at your finger. */}
+      {sheetIndex === 0 && !draft && !selectedId && (
+        <Pressable
+          onPress={() => onLongPress(cameraCenter.current)}
+          accessibilityRole="button"
+          accessibilityLabel="Drop a pin"
+          style={({ pressed }) => [
+            styles.dropPin,
+            { bottom: peek + 14, backgroundColor: p.accent, shadowColor: p.accent, transform: [{ scale: pressed ? 0.95 : 1 }] },
+          ]}
+        >
+          <Icon name="map-marker-plus" size={20} color={p.accentInk} />
+          <Text style={[styles.dropPinText, { color: p.accentInk }]}>Drop a pin</Text>
+        </Pressable>
+      )}
       <MapControls
         is3d={is3d}
         onLocate={locate}
@@ -213,6 +231,7 @@ export default function MapScreen() {
         ref={sheet}
         index={0}
         snapPoints={snapPoints}
+        onChange={setSheetIndex}
         enableDynamicSizing={false}
         animateOnMount={false}
         keyboardBehavior="extend"
@@ -301,4 +320,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   searchInput: { flex: 1, fontSize: 16.5, height: 44 },
+  dropPin: {
+    position: 'absolute',
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 46,
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  dropPinText: { fontSize: 15.5, fontWeight: '800' },
 });

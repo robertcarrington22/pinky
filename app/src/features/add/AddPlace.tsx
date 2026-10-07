@@ -65,7 +65,9 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
   // Picking a place (here or on the map) names it; typing something else un-picks it.
   const name = picked ? picked.name : typed;
   const category = chosenCategory ?? picked?.category ?? guessCategory(name);
-  const canSave = name.trim().length > 0 && scored;
+  // A name is enough to save; without a score it lands on the want-to-go list.
+  const canSave = name.trim().length > 0;
+  const wantToGo = !scored || score === null;
   const goers = (id?: string) => (id ? s.visits.filter((v) => v.placeId === id && v.status === 'been' && v.userId !== s.meId).length : 0);
   const mine = (id?: string) => !!id && s.visits.some((v) => v.placeId === id && v.userId === s.meId);
 
@@ -76,7 +78,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
       category,
       coord: at,
       address: picked?.address ?? address,
-      score,
+      score: scored ? score : null,
       thought,
       existingPlaceId: picked?.placeId,
     });
@@ -98,89 +100,105 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
         </Pressable>
       </View>
 
-      <SectionLabel>What&apos;s here?</SectionLabel>
-      {nearby === null && (
-        <View style={styles.looking}>
-          <ActivityIndicator color={p.ink3} />
-          <Text style={[styles.lookingText, { color: p.ink3 }]}>Looking around…</Text>
-        </View>
-      )}
-      {nearby?.length === 0 && !lookFailed && (
-        <Text style={[styles.lookingText, styles.none, { color: p.ink3 }]}>Nothing named right here. Name it yourself.</Text>
-      )}
-      {nearby !== null && lookFailed && (
-        <Pressable onPress={onRetryLook} style={styles.none} accessibilityRole="button">
-          <Text style={[styles.lookingText, { color: p.ink3 }]}>
-            Couldn&apos;t look around just now. <Text style={{ color: p.accent, fontWeight: '700' }}>Try again</Text>
-          </Text>
-        </Pressable>
-      )}
-      {nearby?.map((poi) => {
-        const on = picked?.id === poi.id;
-        const c = categoryColor[poi.category];
-        const friends = goers(poi.placeId);
-        return (
-          <Pressable
-            key={poi.id}
-            onPress={() => {
-              onPick(on ? null : poi);
-              setChosenCategory(null);
-            }}
-            style={({ pressed }) => [
-              styles.poi,
-              { backgroundColor: on ? p.accent + '1A' : pressed ? p.fill : 'transparent', borderColor: on ? p.accent : 'transparent' },
-            ]}
-          >
-            <View style={[styles.poiGlyph, { backgroundColor: on ? p.accent : c }]}>
-              <CategoryGlyph category={poi.category} size={15} color="#FFFFFF" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.poiName, { color: on ? p.accent : p.ink }]} numberOfLines={1}>
-                {poi.name}
-              </Text>
-              <Text style={[styles.poiMeta, { color: p.ink2 }]} numberOfLines={1}>
-                {[
-                  formatDistance(poi.distanceM),
-                  categoryLabel[poi.category],
-                  mine(poi.placeId) ? 'already on your map' : friends > 0 ? `${friends} friend${friends > 1 ? 's' : ''} went` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-            </View>
-            {on && <Icon name="check-circle" size={20} color={p.accent} />}
+      {picked ? (
+        // Picked: the list collapses to the one place, so score and comments sit right under it.
+        <View style={[styles.picked, { backgroundColor: p.accent + '14', borderColor: p.accent }]}>
+          <View style={[styles.poiGlyph, { backgroundColor: p.accent }]}>
+            <CategoryGlyph category={picked.category} size={15} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.pickedName, { color: p.ink }]} numberOfLines={1}>
+              {picked.name}
+            </Text>
+            <Text style={[styles.poiMeta, { color: p.ink2 }]} numberOfLines={1}>
+              {[formatDistance(picked.distanceM), categoryLabel[picked.category], picked.address].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          <Pressable onPress={() => onPick(null)} hitSlop={10} accessibilityRole="button">
+            <Text style={[styles.change, { color: p.accent }]}>Change</Text>
           </Pressable>
-        );
-      })}
-
-      <SheetInput
-        value={name}
-        onChangeText={(t) => {
-          setTyped(t);
-          if (picked && t !== picked.name) onPick(null);
-        }}
-        placeholder={nearby && nearby.length > 0 ? 'Or name it yourself' : 'Name it'}
-        placeholderTextColor={p.ink3}
-        style={[styles.name, { color: p.ink }]}
-        returnKeyType="done"
-        maxLength={80}
-      />
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cats} keyboardShouldPersistTaps="handled">
-        {CATEGORIES.map((c) => {
-          const on = c === category;
-          return (
-            <Pressable
-              key={c}
-              onPress={() => setChosenCategory(c)}
-              style={[styles.cat, { backgroundColor: on ? categoryColor[c] : p.fill }]}
-            >
-              <CategoryGlyph category={c} size={15} color={on ? '#FFFFFF' : categoryColor[c]} />
-              <Text style={[styles.catText, { color: on ? '#FFFFFF' : p.ink }]}>{categoryLabel[c]}</Text>
+        </View>
+      ) : (
+        <>
+          <SectionLabel>What&apos;s here?</SectionLabel>
+          {nearby === null && (
+            <View style={styles.looking}>
+              <ActivityIndicator color={p.ink3} />
+              <Text style={[styles.lookingText, { color: p.ink3 }]}>Looking around…</Text>
+            </View>
+          )}
+          {nearby?.length === 0 && !lookFailed && (
+            <Text style={[styles.lookingText, styles.none, { color: p.ink3 }]}>Nothing named right here. Name it yourself.</Text>
+          )}
+          {nearby !== null && lookFailed && (
+            <Pressable onPress={onRetryLook} style={styles.none} accessibilityRole="button">
+              <Text style={[styles.lookingText, { color: p.ink3 }]}>
+                Couldn&apos;t look around just now. <Text style={{ color: p.accent, fontWeight: '700' }}>Try again</Text>
+              </Text>
             </Pressable>
-          );
-        })}
-      </ScrollView>
+          )}
+          {nearby?.map((poi) => {
+            const c = categoryColor[poi.category];
+            const friends = goers(poi.placeId);
+            return (
+              <Pressable
+                key={poi.id}
+                onPress={() => {
+                  onPick(poi);
+                  setChosenCategory(null);
+                }}
+                style={({ pressed }) => [styles.poi, { backgroundColor: pressed ? p.fill : 'transparent' }]}
+              >
+                <View style={[styles.poiGlyph, { backgroundColor: c }]}>
+                  <CategoryGlyph category={poi.category} size={15} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.poiName, { color: p.ink }]} numberOfLines={1}>
+                    {poi.name}
+                  </Text>
+                  <Text style={[styles.poiMeta, { color: p.ink2 }]} numberOfLines={1}>
+                    {[
+                      formatDistance(poi.distanceM),
+                      categoryLabel[poi.category],
+                      mine(poi.placeId) ? 'already on your map' : friends > 0 ? `${friends} friend${friends > 1 ? 's' : ''} went` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+
+          <SheetInput
+            value={typed}
+            onChangeText={setTyped}
+            placeholder={nearby && nearby.length > 0 ? 'Or name it yourself' : 'Name it'}
+            placeholderTextColor={p.ink3}
+            style={[styles.name, { color: p.ink }]}
+            returnKeyType="done"
+            maxLength={80}
+          />
+
+          {typed.trim().length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cats} keyboardShouldPersistTaps="handled">
+              {CATEGORIES.map((c) => {
+                const on = c === category;
+                return (
+                  <Pressable
+                    key={c}
+                    onPress={() => setChosenCategory(c)}
+                    style={[styles.cat, { backgroundColor: on ? categoryColor[c] : p.fill }]}
+                  >
+                    <CategoryGlyph category={c} size={15} color={on ? '#FFFFFF' : categoryColor[c]} />
+                    <Text style={[styles.catText, { color: on ? '#FFFFFF' : p.ink }]}>{categoryLabel[c]}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+        </>
+      )}
 
       <View style={styles.block}>
         <ScoreRow
@@ -193,11 +211,12 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
         />
       </View>
 
+      <SectionLabel>Comments</SectionLabel>
       <View style={[styles.thoughtBox, { backgroundColor: p.fill, borderColor: p.hairline }]}>
         <SheetInput
           value={thought}
           onChangeText={setThought}
-          placeholder={score === null && scored ? 'Why do you want to go?' : prompt}
+          placeholder={scored && score === null ? 'Why do you want to go?' : prompt}
           placeholderTextColor={p.ink3}
           style={[styles.thought, { color: p.ink }]}
           multiline
@@ -207,10 +226,11 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
 
       <View style={styles.footer}>
         <Text style={[styles.private, { color: p.ink3 }]}>
-          <Icon name="lock" size={12} color={p.ink3} /> Thoughts are private unless you share them
+          <Icon name="lock" size={12} color={p.ink3} />{' '}
+          {wantToGo ? 'No score yet: saves to your want-to-go list. ' : ''}Comments are private unless you share them.
         </Text>
         <View style={{ opacity: canSave ? 1 : 0.4 }}>
-          <PillButton icon="check" label={scored && score === null ? 'Save for later' : 'Save'} tone="accent" onPress={save} />
+          <PillButton icon="map-marker-check" label={wantToGo ? 'Save for later' : 'Save'} tone="accent" onPress={save} />
         </View>
       </View>
     </View>
@@ -233,11 +253,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 7,
     borderRadius: radius.md,
-    borderWidth: 1.5,
   },
   poiGlyph: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   poiName: { fontSize: 16, fontWeight: '700' },
   poiMeta: { fontSize: 13, marginTop: 1 },
+  picked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 12,
+    marginTop: 12,
+    padding: 10,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+  },
+  pickedName: { fontFamily: fonts.display, fontSize: 20, letterSpacing: -0.4 },
+  change: { fontSize: 14.5, fontWeight: '700' },
   name: { fontFamily: fonts.display, fontSize: 26, letterSpacing: -0.8, paddingHorizontal: 16, paddingVertical: 10, marginTop: 4 },
   cats: { paddingHorizontal: 16, gap: 8 },
   cat: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: radius.pill },

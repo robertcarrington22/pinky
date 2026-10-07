@@ -310,3 +310,23 @@ So the app is **a memory first, then a social map**. The score is the summary, a
 - NYC "Top in {neighborhood}" lens
 
 Backend migrations, RLS and pgTAP tests are written but not yet run (no Docker on this machine).
+
+---
+
+## 13. Monetization: never paywall your friends
+
+**Decision (Robert, Oct 7):** friends' maps stay free. Charge for reach beyond your own circle, once there's enough of it to be worth paying for.
+
+**Free, always:** your map, thoughts, search, Rewind of your own year, friends' maps, places in common + taste match, dares, the NYC lens's top places citywide. These are the loops that make people open the app and pull friends in (friend curiosity, dares to non-users). A paywall there taxes growth before there is any.
+
+**Places+ (~$4.99/mo or $39/yr), later:**
+- **Tastemaker maps:** follow curated maps from people you don't know (chefs, bartenders, neighborhood regulars, creators). Their places overlay yours the way a friend's do. Tastemakers can earn a share. This is the "see other people's places" that's worth paying for.
+- **For your taste:** places loved by strangers with a high taste match to you ("people who rate like you gave this a 9").
+- **The full leaderboard:** every neighborhood × category ("best coffee in Greenpoint"), trending this week. The free NYC lens keeps the citywide top list.
+- **Your archive:** full export, unlimited Rewind range, shareable year-in-review cards.
+
+**When:** not before ~10k weekly active pinners in NYC; the tastemaker supply and taste-match recommendations are only good with density. Until then everything is free and we measure which of these people use most.
+
+**Never:** ads on the map, selling location data, pay-to-rank for businesses. The leaderboard's credibility is the product.
+
+**Precedents:** Corner and Beli both grew free first; Beli monetizes with a paid NYC dining club rather than gating friends. Mapstr Plus gates power features (tags, export), not friends.
