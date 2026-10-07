@@ -197,6 +197,12 @@ describe("what's here", () => {
     assert.deepEqual(got.map((p) => p.id), ['dhamaka', 'osm:node/2']);
     assert.equal(got[0].placeId, 'dhamaka');
   });
+  it('stays within ~100 ft when three places are that close, widens otherwise', () => {
+    const ring = (id: string, dLat: number) => ({ id, name: id, category: 'food' as const, coord: { latitude: at.latitude + dLat, longitude: at.longitude } });
+    const close = [ring('a', 0.0001), ring('b', 0.0002), ring('c', 0.00025), ring('far', 0.0006)]; // 11, 22, 28, 67 m
+    assert.deepEqual(mergeNearby(at, [], close).map((p) => p.id), ['a', 'b', 'c']);
+    assert.deepEqual(mergeNearby(at, [], [close[0], close[3]]).map((p) => p.id), ['a', 'far']);
+  });
   it('maps OSM tags to categories', () => {
     assert.equal(categoryFromOsm({ amenity: 'cafe' }), 'coffee');
     assert.equal(categoryFromOsm({ shop: 'bakery' }), 'food');
@@ -205,8 +211,9 @@ describe("what's here", () => {
     assert.equal(categoryFromOsm({ amenity: 'bank' }), undefined);
   });
   it('formats distance', () => {
-    assert.equal(formatDistance(8), 'right here');
-    assert.equal(formatDistance(47), '45 m');
+    assert.equal(formatDistance(5), 'right here');
+    assert.equal(formatDistance(14), '50 ft');
+    assert.equal(formatDistance(30), '100 ft');
   });
 });
 

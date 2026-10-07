@@ -57,14 +57,25 @@ const key = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
+
+/** "Within about 100 ft": the first ring searched. */
+export const NEAR_M = 30;
+/** Widened ring when fewer than three places are within NEAR_M (quiet blocks, parks). */
+export const WIDE_M = 80;
 
 /**
  * Merge known places and directory POIs around `at`: nearest first, at most
  * `limit`, and a directory POI that matches a known place by name collapses into it.
+ * Searches ~100 ft first and widens only when that finds fewer than three.
  */
-export function mergeNearby(at: LatLng, known: Place[], directory: Omit<Poi, 'distanceM'>[], radiusM = 120, limit = 6): Poi[] {
+export function mergeNearby(at: LatLng, known: Place[], directory: Omit<Poi, 'distanceM'>[], limit = 8): Poi[] {
+  const near = within(at, known, directory, NEAR_M);
+  return (near.length >= 3 ? near : within(at, known, directory, WIDE_M)).slice(0, limit);
+}
+
+function within(at: LatLng, known: Place[], directory: Omit<Poi, 'distanceM'>[], radiusM: number): Poi[] {
   const out: Poi[] = [];
   const seen = new Set<string>();
   for (const p of known) {
@@ -79,10 +90,12 @@ export function mergeNearby(at: LatLng, known: Place[], directory: Omit<Poi, 'di
     seen.add(key(p.name));
     out.push({ ...p, distanceM: d });
   }
-  return out.sort((a, b) => a.distanceM - b.distanceM).slice(0, limit);
+  return out.sort((a, b) => a.distanceM - b.distanceM);
 }
 
+/** Feet, rounded the way people say them: "right here", "40 ft", "250 ft". */
 export function formatDistance(m: number): string {
-  if (m < 15) return 'right here';
-  return `${Math.round(m / 5) * 5} m`;
+  const ft = m * 3.281;
+  if (ft < 25) return 'right here';
+  return `${Math.round(ft / 10) * 10} ft`;
 }

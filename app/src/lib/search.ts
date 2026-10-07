@@ -14,7 +14,7 @@ const norm = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
+    .replace(/[\u0300-\u036f]/g, '');
 
 export function searchPlaces(query: string, places: Place[], thoughts: Thought[], limit = 20): SearchHit[] {
   const q = norm(query.trim());

@@ -6,7 +6,9 @@
   "build": {
     "base": {
       "env": {
-        "EXPO_PUBLIC_MOCK": "1"
+        "EXPO_PUBLIC_MOCK": "1",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://trtxtjilbucfbscdftej.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_Io_bG6QYCq90s5jDQLvPRg_h4XygEPM"
       },
       "channel": "base"
     },
