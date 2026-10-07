@@ -1,7 +1,8 @@
-// "Search places & thoughts": typing "red booth" finds the bar you wrote it about.
+// "Search places, friends & thoughts": typing "red booth" finds the bar you wrote it
+// about, "pri" finds Priya, "lucali" finds the place Mo gave a 10.
 
 import { KINDS, kindFromName } from './kinds.ts';
-import type { Category, Place, Thought } from './types.ts';
+import type { Category, Person, Place, Thought } from './types.ts';
 
 export type SearchHit = {
   placeId: string;
@@ -69,4 +70,29 @@ export function highlight(name: string, query: string): { before: string; match:
 export function guessCategory(name: string): Category {
   const k = kindFromName(name);
   return k ? KINDS[k].category : 'other';
+}
+
+/**
+ * Friends by name or handle ("pri", "@priyaeats", "mo"), accent-insensitive. First-name
+ * prefixes rank highest, then any word of the name, then the handle, then anywhere.
+ */
+export function searchPeople(query: string, people: Person[], meId: string, limit = 5): Person[] {
+  const q = norm(query.trim()).replace(/^@/, '');
+  if (!q) return [];
+  const rank = (p: Person): number => {
+    const name = norm(p.name);
+    const handle = norm(p.handle);
+    if (name.startsWith(q)) return 4;
+    if (name.split(/\s+/).some((w) => w.startsWith(q))) return 3;
+    if (handle.startsWith(q)) return 2;
+    if (name.includes(q) || handle.includes(q)) return 1;
+    return 0;
+  };
+  return people
+    .filter((p) => p.id !== meId)
+    .map((p) => ({ p, r: rank(p) }))
+    .filter((x) => x.r > 0)
+    .sort((a, b) => b.r - a.r || a.p.name.localeCompare(b.p.name))
+    .slice(0, limit)
+    .map((x) => x.p);
 }

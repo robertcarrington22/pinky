@@ -428,7 +428,7 @@ export default function MapScreen() {
                   if (!query && t) setSearchFrom(cameraCenter.current);
                   setQuery(t);
                 }}
-                placeholder="Search your places & thoughts"
+                placeholder="Search places, friends & thoughts"
                 placeholderTextColor={p.ink3}
                 style={[styles.searchInput, { color: p.ink }]}
                 onFocus={() => sheet.current?.snapToIndex(3)}
@@ -522,6 +522,12 @@ export default function MapScreen() {
               onSelect={(id) => {
                 setQuery('');
                 select(id);
+              }}
+              onSelectPerson={(id) => {
+                Keyboard.dismiss();
+                setQuery('');
+                changeLens({ kind: 'person', id });
+                sheet.current?.snapToIndex(1);
               }}
               onPickCity={(poi) => {
                 // A place from the city search: open the add sheet with it already picked.

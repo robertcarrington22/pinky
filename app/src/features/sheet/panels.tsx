@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Avatar } from '@/components/Avatar';
 import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { PlaceRow } from '@/components/PlaceRow';
 import { MOVED_IN } from '@/data/seed';
@@ -9,7 +10,7 @@ import type { State } from '@/data/store';
 import { monthName, shortDate } from '@/lib/dates';
 import type { MapItem } from '@/lib/lens';
 import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
-import { highlight, searchPlaces } from '@/lib/search';
+import { highlight, searchPeople, searchPlaces } from '@/lib/search';
 import { useCitySearch, withoutMine } from '@/data/citySearch';
 import { heat } from '@/lib/heat';
 import { formatMiles } from '@/lib/list';
@@ -174,6 +175,31 @@ export function NycPanel({ items, neighborhoodId, onSelect }: { items: MapItem[]
   );
 }
 
+/** A friend in search: face, name with what you typed in bold, how your maps meet. */
+function FriendSuggestion({ s, person, query, onPress }: { s: State; person: Person; query: string; onPress: () => void }) {
+  const p = usePalette();
+  const o = useMemo(() => overlap(scoresFor(s.meId, s.visits), scoresFor(person.id, s.visits)), [s.visits, s.meId, person.id]);
+  const been = s.visits.filter((v) => v.userId === person.id && v.status === 'been').length;
+  const h = highlight(person.name, query);
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.suggest, pressed && { backgroundColor: p.fill }]}>
+      <Avatar person={person} size={34} />
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={[styles.suggestName, { color: p.ink2 }]}>
+          {h.before}
+          <Text style={{ color: p.ink, fontWeight: '600' }}>{h.match}</Text>
+          {h.after}
+          {!h.match && <Text style={{ color: p.ink }}>{''}</Text>}
+        </Text>
+        <Text numberOfLines={1} style={[styles.suggestMeta, { color: p.ink3 }]}>
+          {[`@${person.handle}`, `${been} ${been === 1 ? 'place' : 'places'}`, o.inCommon > 0 ? `${o.inCommon} in common` : null].filter(Boolean).join(' · ')}
+        </Text>
+      </View>
+      <Icon name="layers-outline" size={20} color={p.accent} />
+    </Pressable>
+  );
+}
+
 /** A search suggestion: glyph, name with what you typed in bold, where it is. */
 function Suggestion({
   name,
@@ -229,12 +255,15 @@ export function SearchResults({
   near,
   onSelect,
   onPickCity,
+  onSelectPerson,
 }: {
   s: State;
   query: string;
   near: LatLng;
   onSelect: Select;
   onPickCity: (poi: Poi) => void;
+  /** Open a friend's map over yours. */
+  onSelectPerson: (personId: string) => void;
 }) {
   const p = usePalette();
   const known = useMemo(() => {
@@ -246,9 +275,29 @@ export function SearchResults({
   const cityHits = withoutMine(city.results, known);
   const visit = (id: string) => s.visits.find((v) => v.userId === s.meId && v.placeId === id);
   const q = query.trim();
+  const friends = searchPeople(q, s.people, s.meId);
+  // Places your friends have been that you haven't: "lucali" finds the one Mo gave a 10.
+  const theirs = useMemo(() => {
+    const mineIds = new Set(known.map((pl) => pl.id));
+    const best = new Map<string, { score: number; personId: string }>();
+    for (const v of s.visits) {
+      if (v.userId === s.meId || v.status !== 'been' || v.score === null || mineIds.has(v.placeId)) continue;
+      const cur = best.get(v.placeId);
+      if (!cur || v.score > cur.score) best.set(v.placeId, { score: v.score, personId: v.userId });
+    }
+    const places = [...best.keys()].map((id) => s.places.get(id)).filter((pl): pl is Place => !!pl);
+    return { best, places };
+  }, [s.visits, s.places, s.meId, known]);
+  const friendHits = searchPlaces(q, theirs.places, []).slice(0, 4);
+  const personOf = (id: string) => s.people.find((x) => x.id === id);
 
   return (
     <View>
+      {friends.length > 0 && <SectionLabel>Friends</SectionLabel>}
+      {friends.map((f) => (
+        <FriendSuggestion key={f.id} s={s} person={f} query={q} onPress={() => onSelectPerson(f.id)} />
+      ))}
+
       {hits.length > 0 && <SectionLabel>Your places</SectionLabel>}
       {hits.map((h) => {
         const place = s.places.get(h.placeId)!;
@@ -278,6 +327,26 @@ export function SearchResults({
         );
       })}
 
+      {friendHits.length > 0 && <SectionLabel>Friends’ places</SectionLabel>}
+      {friendHits.map((h) => {
+        const place = s.places.get(h.placeId)!;
+        const b = theirs.best.get(h.placeId)!;
+        const who = personOf(b.personId);
+        const hh = heat(b.score);
+        return (
+          <Suggestion
+            key={h.placeId}
+            name={place.name}
+            category={place.category}
+            kind={place.kind}
+            query={q}
+            meta={[who ? `${who.name}’s ${b.score}` : null, neighborhoodById(place.neighborhoodId)?.name].filter(Boolean).join(' · ')}
+            trailing={who ? <Avatar person={who} size={24} /> : <Text style={[styles.suggestScore, { color: hh.fill }]}>{b.score}</Text>}
+            onPress={() => onSelect(h.placeId)}
+          />
+        );
+      })}
+
       {q.length >= 3 && (
         <View style={styles.cityHead}>
           <SectionLabel>In New York</SectionLabel>
@@ -297,8 +366,10 @@ export function SearchResults({
         />
       ))}
 
-      {q.length < 3 && hits.length === 0 && <Empty>Keep typing: your places show first, then every place in New York.</Empty>}
-      {q.length >= 3 && !city.loading && hits.length === 0 && cityHits.length === 0 && (
+      {q.length < 3 && hits.length === 0 && friends.length === 0 && friendHits.length === 0 && (
+        <Empty>Keep typing: friends and your places show first, then every place in New York.</Empty>
+      )}
+      {q.length >= 3 && !city.loading && hits.length === 0 && friends.length === 0 && friendHits.length === 0 && cityHits.length === 0 && (
         <Empty>Nothing for “{q}”. Try fewer letters, or drop a pin where it is.</Empty>
       )}
     </View>

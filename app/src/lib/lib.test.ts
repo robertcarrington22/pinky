@@ -14,7 +14,7 @@ import { bubbleGroup, neighborhoodAt } from './neighborhoods.ts';
 import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, labelPriority, scoreWord } from './score.ts';
-import { guessCategory, highlight, searchPlaces } from './search.ts';
+import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { overlap } from './taste.ts';
 import type { Place, Thought, Visit } from './types.ts';
@@ -440,5 +440,23 @@ describe('zoom to fit', () => {
     const z = zoomToFit(ev, 390, 600);
     assert.ok(z > 14 && z < 16, String(z));
     assert.ok(zoomToFit(bk, 390, 600) < 11.5);
+  });
+});
+
+describe('people search', () => {
+  const people = [
+    { id: 'me', handle: 'jess', name: 'Jess', color: 0 },
+    { id: 'priya', handle: 'priyaeats', name: 'Priya', color: 1 },
+    { id: 'mo', handle: 'mo.k', name: 'Mo', color: 2 },
+    { id: 'zoe', handle: 'zo', name: 'Zoë Moreno', color: 3 },
+  ];
+  it('finds friends by name or handle, never yourself', () => {
+    assert.deepEqual(searchPeople('pri', people, 'me').map((p) => p.id), ['priya']);
+    assert.deepEqual(searchPeople('@priyaeats', people, 'me').map((p) => p.id), ['priya']);
+    assert.deepEqual(searchPeople('jess', people, 'me'), []);
+    assert.deepEqual(searchPeople('zoe', people, 'me').map((p) => p.id), ['zoe']);
+  });
+  it('first names first', () => {
+    assert.deepEqual(searchPeople('mo', people, 'me').map((p) => p.id), ['mo', 'zoe']);
   });
 });
