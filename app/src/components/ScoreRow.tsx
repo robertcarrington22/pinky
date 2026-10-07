@@ -102,8 +102,8 @@ export function ScoreRow({ value, onChange, allowNotYet = false, compact = false
 
 const styles = StyleSheet.create({
   readout: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 8 },
-  big: { fontFamily: fonts.display, fontSize: 44, lineHeight: 48, letterSpacing: -1.5 },
-  word: { fontFamily: fonts.displayMedium, fontSize: 17 },
+  big: { ...fonts.display, fontSize: 44, lineHeight: 48, letterSpacing: -1.5 },
+  word: { ...fonts.displayMedium, fontSize: 17 },
   row: {
     flexDirection: 'row',
     height: 44,
@@ -113,6 +113,6 @@ const styles = StyleSheet.create({
     padding: 3,
   },
   cell: { alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  digit: { fontSize: 15, fontWeight: '700' },
-  notYet: { fontSize: 12.5, fontWeight: '700' },
+  digit: { fontSize: 15, fontWeight: '600' },
+  notYet: { fontSize: 12.5, fontWeight: '600' },
 });

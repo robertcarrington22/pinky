@@ -10,6 +10,7 @@ import { categoryColor, fonts, type Palette } from '@/theme';
 export const BUBBLE_BOX = 150;
 
 export function bubbleAnchor(b: Bubble) {
+  if (b.count === 0) return { x: 0.5, y: 0.5 };
   const s = bubbleSize(b.count);
   const total = s + 14 + 22;
   return { x: 0.5, y: (14 + s / 2) / total };
@@ -25,6 +26,16 @@ export const NeighborhoodBubble = memo(function NeighborhoodBubble({
   const size = bubbleSize(bubble.count);
   const name = bubble.label;
   const icons = bubble.topCategories;
+  // A neighborhood you haven't been to yet: just its name, quietly.
+  if (bubble.count === 0) {
+    return (
+      <View style={styles.root} pointerEvents="box-none">
+        <Text numberOfLines={2} style={[styles.quiet, { color: palette.ink3, textShadowColor: palette.halo }]}>
+          {name}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.root} pointerEvents="box-none">
       <View style={[styles.icons, { width: size }]}>
@@ -93,7 +104,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 4,
   },
-  count: { fontFamily: fonts.display, letterSpacing: -0.5 },
+  count: { ...fonts.display, letterSpacing: -0.5 },
   highlight: {
     position: 'absolute',
     right: -4,
@@ -106,13 +117,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
-  highlightText: { fontSize: 11, fontWeight: '800' },
+  highlightText: { fontSize: 11, fontWeight: '600' },
+  // Neighborhood names in mono caps: the map's signature.
   name: {
+    ...fonts.mono,
     marginTop: 4,
-    height: 18,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.6,
+    height: 16,
+    fontSize: 11,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    textShadowRadius: 3,
+    textShadowOffset: { width: 0, height: 0 },
+  },
+  quiet: {
+    ...fonts.mono,
+    maxWidth: 130,
+    textAlign: 'center',
+    fontSize: 10.5,
+    lineHeight: 13,
+    letterSpacing: 0.3,
     textTransform: 'uppercase',
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 0 },

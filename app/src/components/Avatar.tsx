@@ -29,5 +29,5 @@ export function Avatar({ person, size = 44, ring = false }: { person: Person; si
 const styles = StyleSheet.create({
   ring: { borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
   face: { alignItems: 'center', justifyContent: 'center' },
-  initial: { fontWeight: '800' },
+  initial: { fontWeight: '600' },
 });

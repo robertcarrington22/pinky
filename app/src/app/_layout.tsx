@@ -1,9 +1,10 @@
+import { FragmentMono_400Regular } from '@expo-google-fonts/fragment-mono';
 import {
-  BricolageGrotesque_500Medium,
-  BricolageGrotesque_700Bold,
-  BricolageGrotesque_800ExtraBold,
+  InstrumentSans_500Medium,
+  InstrumentSans_600SemiBold,
+  InstrumentSans_700Bold,
   useFonts,
-} from '@expo-google-fonts/bricolage-grotesque';
+} from '@expo-google-fonts/instrument-sans';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
@@ -28,7 +29,7 @@ if (Platform.OS !== 'web') {
 
 export default function RootLayout() {
   const p = usePalette();
-  const [loaded, error] = useFonts({ BricolageGrotesque_500Medium, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
+  const [loaded, error] = useFonts({ InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold, FragmentMono_400Regular });
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => undefined);

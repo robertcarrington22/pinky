@@ -128,3 +128,45 @@ export function mergeOverlapping(bubbles: Bubble[], zoom: number, gapPx = 18): M
   }
   return out.map(({ parents: _parents, ...b }) => b);
 }
+
+/** Rough on-screen box of a bubble (circle, icons and name) or of a quiet name label. */
+function box(count: number, label: string): { w: number; h: number } {
+  const text = label.length * 7.5 + 12;
+  if (count === 0) return { w: text, h: 22 };
+  const s = bubbleSize(count);
+  return { w: Math.max(s, text), h: s + 36 };
+}
+
+/**
+ * Names for the bubbles you have no places in yet ("Tribeca", "Financial District"),
+ * drawn quietly: count 0, no icons. Only those inside `view` (center ± half-spans in
+ * degrees) and clear of every real bubble and of each other, biggest neighborhoods
+ * first in the order given.
+ */
+export function quietLabels(
+  landmarks: { group: string; name: string; center: LatLng }[],
+  taken: MergedBubble[],
+  zoom: number,
+  view: { center: LatLng; halfLat: number; halfLng: number },
+): MergedBubble[] {
+  const lat0 = view.center.latitude;
+  const mpp = (156543.03 * Math.cos((lat0 * Math.PI) / 180)) / 2 ** zoom;
+  const px = (c: LatLng) => ({
+    x: ((c.longitude - view.center.longitude) * 111_320 * Math.cos((lat0 * Math.PI) / 180)) / mpp,
+    y: ((c.latitude - lat0) * 110_540) / mpp,
+  });
+  const placed: { x: number; y: number; w: number; h: number }[] = taken.map((b) => ({ ...px(b.center), ...box(b.count, b.label) }));
+  const used = new Set(taken.flatMap((b) => [b.key, ...b.absorbed]));
+  const usedNames = new Set(taken.flatMap((b) => [b.name, ...b.absorbed]));
+  const out: MergedBubble[] = [];
+  for (const l of landmarks) {
+    if (used.has(l.group) || usedNames.has(l.name)) continue;
+    if (Math.abs(l.center.latitude - lat0) > view.halfLat || Math.abs(l.center.longitude - view.center.longitude) > view.halfLng) continue;
+    const p = { ...px(l.center), ...box(0, l.name) };
+    const clear = placed.every((q) => Math.abs(p.x - q.x) * 2 > p.w + q.w || Math.abs(p.y - q.y) * 2 > p.h + q.h);
+    if (!clear) continue;
+    placed.push(p);
+    out.push({ key: l.group, name: l.name, label: l.name, center: l.center, count: 0, highlightCount: 0, topCategories: [], memberIds: [], absorbed: [] });
+  }
+  return out;
+}

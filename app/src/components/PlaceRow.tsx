@@ -50,10 +50,10 @@ export function PlaceRow({ place, onPress, trailing, trailingAccent, leading, su
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, paddingHorizontal: 16, gap: 12, borderRadius: 14 },
-  leading: { width: 18, textAlign: 'right', fontFamily: fonts.displayBold, fontSize: 15 },
+  leading: { width: 18, textAlign: 'right', ...fonts.displayBold, fontSize: 15 },
   glyph: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1 },
-  name: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
+  name: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
   sub: { fontSize: 13, marginTop: 1 },
-  trailing: { fontFamily: fonts.display, fontSize: 22, letterSpacing: -0.5, minWidth: 28, textAlign: 'right' },
+  trailing: { ...fonts.display, fontSize: 22, letterSpacing: -0.5, minWidth: 28, textAlign: 'right' },
 });

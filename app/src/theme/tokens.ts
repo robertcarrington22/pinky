@@ -101,10 +101,19 @@ export const CATEGORIES: Category[] = ['food', 'coffee', 'bar', 'music', 'museum
  */
 export const personColors = ['#0072B2', '#E69F00', '#009E73', '#56B4E9', '#D55E00', '#6C5CE7'];
 
+// Type: Instrument Sans for names, titles and numbers (confident, not shouting); Fragment
+// Mono caps for neighborhood names on the map, our signature; everything else is the
+// native system font. Loaded in app/_layout.tsx. Spread into a style:
+// `{ ...fonts.display, fontSize: 28 }`. Custom faces carry their own weight, so don't
+// add fontWeight next to them.
 export const fonts = {
-  display: 'BricolageGrotesque_800ExtraBold',
-  displayBold: 'BricolageGrotesque_700Bold',
-  displayMedium: 'BricolageGrotesque_500Medium',
-};
+  /** Place names, titles, big numbers. */
+  display: { fontFamily: 'InstrumentSans_700Bold' },
+  displayBold: { fontFamily: 'InstrumentSans_600SemiBold' },
+  /** Longer text people wrote (comments, the assistant's reply). */
+  displayMedium: { fontFamily: 'InstrumentSans_500Medium' },
+  /** Neighborhood names and small labels, uppercase. */
+  mono: { fontFamily: 'FragmentMono_400Regular' },
+} as const;
 
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };

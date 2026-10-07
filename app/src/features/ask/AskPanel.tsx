@@ -215,7 +215,7 @@ function PickCard({ s, pick, index, onShow }: { s: State; pick: Pick; index: num
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 4 },
   spark: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: fonts.display, fontSize: 26, lineHeight: 30, letterSpacing: -0.8 },
+  title: { ...fonts.display, fontSize: 26, lineHeight: 30, letterSpacing: -0.8 },
   subtitle: { fontSize: 13.5, marginTop: 1 },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   inputRow: {
@@ -240,13 +240,13 @@ const styles = StyleSheet.create({
   loadingText: { fontSize: 15 },
   error: { marginHorizontal: 16, marginTop: 14, padding: 14, borderRadius: radius.md },
   errorText: { fontSize: 15, lineHeight: 21 },
-  reply: { fontFamily: fonts.displayMedium, fontSize: 20, lineHeight: 27, letterSpacing: -0.3, paddingHorizontal: 16, marginTop: 10, marginBottom: 10 },
+  reply: { ...fonts.displayMedium, fontSize: 20, lineHeight: 27, letterSpacing: -0.3, paddingHorizontal: 16, marginTop: 10, marginBottom: 10 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 12, marginTop: 8, padding: 12, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   pickGlyph: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   pickHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pickName: { flexShrink: 1, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
+  pickName: { flexShrink: 1, fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
   badge: { paddingHorizontal: 8, height: 20, borderRadius: 10, justifyContent: 'center' },
-  badgeText: { fontSize: 11, fontWeight: '800' },
+  badgeText: { fontSize: 11, fontWeight: '600' },
   why: { fontSize: 14, lineHeight: 19, marginTop: 3 },
   save: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

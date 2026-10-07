@@ -3,12 +3,13 @@
 // places fly out of their bubble's centre when you zoom past the threshold, and each
 // tier's bubbles spring out of the bubble that held them a tier up.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 
 import type { LayerEntry } from '@/components/map/types';
-import { bubblesBy, bubbleTier, mergeOverlapping, type BubbleTier, type MergedBubble } from '@/lib/bubbles';
-import { BUBBLE_ZOOM, lerp } from '@/lib/geo';
+import { bubblesBy, bubbleTier, mergeOverlapping, quietLabels, type BubbleTier, type MergedBubble } from '@/lib/bubbles';
+import { BUBBLE_ZOOM, lerp, longitudeDeltaForZoom } from '@/lib/geo';
 import type { MapItem } from '@/lib/lens';
-import { bubbleGroup } from '@/lib/neighborhoods';
+import { bubbleGroup, tierLandmarks } from '@/lib/neighborhoods';
 import type { LatLng, Person } from '@/lib/types';
 import { personColors } from '@/theme';
 
@@ -32,12 +33,14 @@ export function showLabelFor(item: MapItem, zoom: number, selected: boolean): bo
 export function useMapLayer(opts: {
   items: MapItem[];
   zoom: number;
+  /** Map center, coarse: which unvisited neighborhoods are on screen to name. */
+  center: LatLng;
   selectedId: string | null;
   people: Person[];
   /** Bump to replay the pop-in when the lens changes. */
   lensKey: string;
 }): { layer: LayerEntry[]; bubbles: MergedBubble[]; mode: 'bubbles' | 'places'; tier: BubbleTier } {
-  const { items, zoom, selectedId, people, lensKey } = opts;
+  const { items, zoom, center, selectedId, people, lensKey } = opts;
   const target: 'bubbles' | 'places' = zoom < BUBBLE_ZOOM ? 'bubbles' : 'places';
 
   // Bubbles count places that matter under this lens (context markers excluded), grouped
@@ -62,6 +65,14 @@ export function useMapLayer(opts: {
     [items, tier],
   );
   const bubbles = useMemo(() => mergeOverlapping(grouped, zoomBucket), [grouped, zoomBucket]);
+
+  // Neighborhoods you haven't been to yet still get their name on the map, quietly. On
+  // iPhone, Apple Maps already prints those names in its own style, so we don't double them.
+  const quiet = useMemo(() => {
+    if (target === 'places' || Platform.OS === 'ios') return [];
+    const halfLng = longitudeDeltaForZoom(zoomBucket) / 2;
+    return quietLabels(tierLandmarks(tier), bubbles, zoomBucket, { center, halfLng: halfLng * 1.1, halfLat: halfLng * 1.6 });
+  }, [target, tier, bubbles, zoomBucket, center]);
 
   // Tier change: each new bubble springs from the old bubble that held most of its places
   // (East Village splitting into Alphabet City, or Alphabet City folding back in).
@@ -142,10 +153,12 @@ export function useMapLayer(opts: {
     const colorOf = new Map(people.map((p) => [p.id, personColors[p.color % personColors.length]]));
     if (t <= 0.001) {
       const k = easeOutBack(spring.t);
-      return bubbles.map((b) => {
+      const entries = bubbles.map((b): LayerEntry => {
         const from = spring.t < 1 ? spring.from.get(b.key) : undefined;
         return { kind: 'bubble', key: `b:${b.key}`, coord: from ? lerp(from, b.center, k) : b.center, bubble: b };
       });
+      if (spring.t < 1) return entries;
+      return [...entries, ...quiet.map((b): LayerEntry => ({ kind: 'bubble', key: `q:${b.key}`, coord: b.center, bubble: b }))];
     }
     const centerOf = new Map<string, MergedBubble>();
     for (const b of bubbles) for (const id of b.memberIds) centerOf.set(id, b);
@@ -168,7 +181,7 @@ export function useMapLayer(opts: {
         opacity: Math.min(t * 1.6, 1) * popT,
       };
     });
-  }, [t, bubbles, items, selectedId, zoom, people, pop, spring]);
+  }, [t, bubbles, quiet, items, selectedId, zoom, people, pop, spring]);
 
   return { layer, bubbles, mode: target, tier };
 }

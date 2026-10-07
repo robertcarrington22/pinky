@@ -69,6 +69,17 @@ DISPLAY = {
     "Dumbo": "DUMBO",
     "Meatpacking District": "Meatpacking",
     "Prospect-Lefferts Gardens": "Prospect Lefferts Gardens",
+    # City planning names for parks and islands -> what's on the sign.
+    "The Battery-Governors Island-Ellis Island-Liberty Island": "The Battery",
+    "Barren Island-Floyd Bennett Field": "Floyd Bennett Field",
+    "Ferry Point Park-St. Raymond Cemetery": "Ferry Point Park",
+    "Flushing Meadows-Corona Park": "Flushing Meadows",
+    "Highland Park-Cypress Hills Cemeteries": "Highland Park",
+    "Jacob Riis Park-Fort Tilden-Breezy Point Tip": "Jacob Riis Park",
+    "Marine Park-Plumb Island": "Marine Park",
+    "Yankee Stadium-Macombs Dam Park": "Yankee Stadium",
+    "John F. Kennedy International Airport": "JFK Airport",
+    "Columbia Street Waterfront District": "Columbia Waterfront",
 }
 
 

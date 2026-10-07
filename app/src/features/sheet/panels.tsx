@@ -71,7 +71,7 @@ export function YouPanel({ s, onSelect, onOpenList }: { s: State; onSelect: Sele
             <View style={{ flex: 1 }}>
               <Text style={[styles.quote, { color: p.ink }]}>{t.body}</Text>
               <Text style={[styles.meta, { color: p.ink2 }]}>
-                <Text style={{ fontWeight: '700', color: p.ink }}>{place.name}</Text> · {shortDate(t.visitedOn)}
+                <Text style={{ fontWeight: '600', color: p.ink }}>{place.name}</Text> · {shortDate(t.visitedOn)}
               </Text>
             </View>
           </Pressable>
@@ -101,7 +101,7 @@ export function PersonPanel({ s, person, items, onSelect, onFitShared }: {
           title={person.name}
           subtitle={
             <Text>
-              <Text style={{ color: p.accent, fontWeight: '800' }}>{o.inCommon} in common</Text>
+              <Text style={{ color: p.accent, fontWeight: '600' }}>{o.inCommon} in common</Text>
               {' · '}
               {o.match === null ? 'match after 3 shared' : `${o.match}% match`}
             </Text>
@@ -210,9 +210,9 @@ function Suggestion({
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={[styles.suggestName, { color: p.ink2 }]}>
           {h.before}
-          <Text style={{ color: p.ink, fontWeight: '800' }}>{h.match}</Text>
+          <Text style={{ color: p.ink, fontWeight: '600' }}>{h.match}</Text>
           {h.after}
-          {!h.match && <Text style={{ color: p.ink, fontWeight: '800' }} />}
+          {!h.match && <Text style={{ color: p.ink, fontWeight: '600' }} />}
         </Text>
         <Text numberOfLines={1} style={[styles.suggestMeta, { color: p.ink3 }]}>
           {meta}
@@ -270,7 +270,7 @@ export function SearchResults({
             {h.snippet && (
               <Text style={[styles.snippet, { color: p.ink2 }]}>
                 {h.snippet.before}
-                <Text style={{ color: p.ink, fontWeight: '800', backgroundColor: p.accent + '2A' }}>{h.snippet.match}</Text>
+                <Text style={{ color: p.ink, fontWeight: '600', backgroundColor: p.accent + '2A' }}>{h.snippet.match}</Text>
                 {h.snippet.after}
               </Text>
             )}
@@ -317,17 +317,17 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   listIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  listTitle: { fontSize: 17, fontWeight: '800' },
+  listTitle: { fontSize: 17, fontWeight: '600' },
   listSub: { fontSize: 13.5, marginTop: 1 },
   thought: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
   quoteBar: { width: 3, borderRadius: 2 },
-  quote: { fontFamily: fonts.displayMedium, fontSize: 16.5, lineHeight: 22, letterSpacing: -0.2 },
+  quote: { ...fonts.displayMedium, fontSize: 16.5, lineHeight: 22, letterSpacing: -0.2 },
   meta: { marginTop: 5, fontSize: 13 },
   suggest: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 14 },
   suggestGlyph: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   suggestName: { fontSize: 16.5, fontWeight: '600', letterSpacing: -0.2 },
   suggestMeta: { fontSize: 13, marginTop: 1 },
-  suggestScore: { fontFamily: fonts.display, fontSize: 22, minWidth: 26, textAlign: 'right' },
+  suggestScore: { ...fonts.display, fontSize: 22, minWidth: 26, textAlign: 'right' },
   cityHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   snippet: { marginLeft: 64, marginRight: 16, marginTop: -4, marginBottom: 8, fontSize: 13.5, lineHeight: 19 },
 });

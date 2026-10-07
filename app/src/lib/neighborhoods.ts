@@ -93,3 +93,55 @@ export function neighborhoodAt(coord: LatLng, maxM = 400): Neighborhood | undefi
   }
   return bestD <= maxM ? best : undefined;
 }
+
+// Where a borough's name sits when you can see the whole city.
+const BOROUGH_CENTERS: Record<Neighborhood['borough'], LatLng> = {
+  Manhattan: { latitude: 40.7685, longitude: -73.9772 },
+  Brooklyn: { latitude: 40.6501, longitude: -73.9496 },
+  Queens: { latitude: 40.7282, longitude: -73.7949 },
+  Bronx: { latitude: 40.8448, longitude: -73.8648 },
+  'Staten Island': { latitude: 40.5795, longitude: -74.1502 },
+};
+
+/** Bounding-box area, a cheap stand-in for size: bigger neighborhoods claim label space first. */
+const extent = (c: Cell) => (c.bbox[2] - c.bbox[0]) * (c.bbox[3] - c.bbox[1]);
+
+const LANDMARKS = new Map<BubbleTier, { group: string; name: string; center: LatLng }[]>();
+
+/**
+ * Every bubble a tier can show, with or without your places in it: the map names
+ * Tribeca and the Financial District even before you've been. Areas sit on the
+ * neighborhood that shares their name (East Village on East Village), else on the
+ * middle of their parts.
+ */
+export function tierLandmarks(tier: BubbleTier): { group: string; name: string; center: LatLng }[] {
+  const hit = LANDMARKS.get(tier);
+  if (hit) return hit;
+  let out: { group: string; name: string; center: LatLng }[];
+  if (tier === 'borough') {
+    out = Object.entries(BOROUGH_CENTERS).map(([b, center]) => ({ group: b, name: b, center }));
+  } else if (tier === 'area') {
+    const groups = new Map<string, Cell[]>();
+    for (const c of CELLS) {
+      const key = `${c.borough}:${c.area}`;
+      const g = groups.get(key);
+      if (g) g.push(c);
+      else groups.set(key, [c]);
+    }
+    out = [...groups].map(([group, cells]) => {
+      const name = cells[0].area;
+      const own = cells.find((c) => c.name === name);
+      const center = own
+        ? own.center
+        : {
+            latitude: cells.reduce((s, c) => s + c.center.latitude, 0) / cells.length,
+            longitude: cells.reduce((s, c) => s + c.center.longitude, 0) / cells.length,
+          };
+      return { group, name, center, size: cells.reduce((s, c) => s + extent(c), 0) };
+    }).sort((a, b) => b.size - a.size);
+  } else {
+    out = CELLS.map((c) => ({ group: c.id, name: c.name, center: c.center, size: extent(c) })).sort((a, b) => b.size - a.size);
+  }
+  LANDMARKS.set(tier, out);
+  return out;
+}

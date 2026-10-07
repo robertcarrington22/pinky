@@ -135,7 +135,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
           {nearby !== null && lookFailed && (
             <Pressable onPress={onRetryLook} style={styles.none} accessibilityRole="button">
               <Text style={[styles.lookingText, { color: p.ink3 }]}>
-                Couldn&apos;t look around just now. <Text style={{ color: p.accent, fontWeight: '700' }}>Try again</Text>
+                Couldn&apos;t look around just now. <Text style={{ color: p.accent, fontWeight: '600' }}>Try again</Text>
               </Text>
             </Pressable>
           )}
@@ -241,7 +241,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 2 },
-  kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.9, textTransform: 'uppercase' },
+  kicker: { fontSize: 12, fontWeight: '600', letterSpacing: 0.9, textTransform: 'uppercase' },
   where: { fontSize: 14, marginTop: 2 },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   looking: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 },
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   poiGlyph: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  poiName: { fontSize: 16, fontWeight: '700' },
+  poiName: { fontSize: 16, fontWeight: '600' },
   poiMeta: { fontSize: 13, marginTop: 1 },
   picked: {
     flexDirection: 'row',
@@ -269,12 +269,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1.5,
   },
-  pickedName: { fontFamily: fonts.display, fontSize: 20, letterSpacing: -0.4 },
-  change: { fontSize: 14.5, fontWeight: '700' },
-  name: { fontFamily: fonts.display, fontSize: 26, letterSpacing: -0.8, paddingHorizontal: 16, paddingVertical: 10, marginTop: 4 },
+  pickedName: { ...fonts.display, fontSize: 20, letterSpacing: -0.4 },
+  change: { fontSize: 14.5, fontWeight: '600' },
+  name: { ...fonts.display, fontSize: 26, letterSpacing: -0.8, paddingHorizontal: 16, paddingVertical: 10, marginTop: 4 },
   cats: { paddingHorizontal: 16, gap: 8 },
   cat: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: radius.pill },
-  catText: { fontSize: 14, fontWeight: '700' },
+  catText: { fontSize: 14, fontWeight: '600' },
   block: { paddingHorizontal: 16, marginTop: 18 },
   thoughtBox: { marginHorizontal: 16, marginTop: 14, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 8 },
   thought: { fontSize: 16, minHeight: 44, maxHeight: 120 },

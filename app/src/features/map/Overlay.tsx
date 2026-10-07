@@ -55,15 +55,14 @@ export function MapControls({ onLocate, onToggle3d, is3d }: { onLocate: () => vo
 const styles = StyleSheet.create({
   title: { position: 'absolute', left: 18, right: 90 },
   hood: {
-    fontFamily: fonts.display,
-    fontSize: 34,
-    lineHeight: 38,
-    letterSpacing: -1,
-    textTransform: 'uppercase',
+    ...fonts.display,
+    fontSize: 30,
+    lineHeight: 35,
+    letterSpacing: -0.8,
     textShadowRadius: 10,
     textShadowOffset: { width: 0, height: 0 },
   },
-  count: { fontSize: 14, fontWeight: '700', marginTop: 1, textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } },
+  count: { fontSize: 13.5, fontWeight: '400', marginTop: 1, textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } },
   controls: {
     position: 'absolute',
     right: 14,

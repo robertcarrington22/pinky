@@ -158,12 +158,12 @@ const styles = StyleSheet.create({
     marginTop: 3,
     maxWidth: MARKER_WIDTH,
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: -0.1,
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 0 },
   },
-  score: { fontFamily: fonts.displayMedium, fontWeight: '500', fontSize: 12 },
+  score: { ...fonts.displayMedium, fontSize: 12 },
   rank: {
     position: 'absolute',
     top: -5,
@@ -176,5 +176,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  rankText: { fontSize: 10, fontWeight: '800' },
+  rankText: { fontSize: 10, fontWeight: '600' },
 });

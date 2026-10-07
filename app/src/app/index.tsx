@@ -67,6 +67,7 @@ export default function MapScreen() {
   const [lookTry, setLookTry] = useState(0);
   const [query, setQuery] = useState('');
   const [zoom, setZoom] = useState(FALLBACK.zoom);
+  const [viewCenter, setViewCenter] = useState<LatLng>(FALLBACK.center);
   const [hoodId, setHoodId] = useState<string | null>(neighborhoodAt(FALLBACK.center)?.id ?? null);
   const [is3d, setIs3d] = useState(false);
   // Your list: open state and where the map was looking when it opened (for "Nearest").
@@ -83,7 +84,7 @@ export default function MapScreen() {
   const lensItems = useMemo(() => itemsForLens(lens, { meId, places, visits, ranking }), [lens, meId, places, visits, ranking]);
   // While your list is open, the map shows only what's on it.
   const items = useMemo(() => (listFrom ? lensItems.filter((i) => i.role === 'want') : lensItems), [lensItems, listFrom]);
-  const { layer, tier } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
+  const { layer, tier } = useMapLayer({ items, zoom, center: viewCenter, selectedId, people, lensKey: lensKey(lens) });
   const screen = useWindowDimensions();
 
   // "What's here?": name the real places around the press so you can pick one.
@@ -113,6 +114,9 @@ export default function MapScreen() {
 
   const onCamera = useCallback((c: CameraState) => {
     cameraCenter.current = c.center;
+    // Coarse (~100 m) so panning doesn't re-place the neighborhood names every frame.
+    const coarse = { latitude: Math.round(c.center.latitude * 1000) / 1000, longitude: Math.round(c.center.longitude * 1000) / 1000 };
+    setViewCenter((v) => (v.latitude === coarse.latitude && v.longitude === coarse.longitude ? v : coarse));
     setZoom((z) => (Math.abs(z - c.zoom) > 0.04 ? Math.round(c.zoom * 20) / 20 : z));
     const n = c.zoom >= 10 ? (neighborhoodAt(c.center, c.zoom < BOROUGH_ZOOM ? 6000 : 400)?.id ?? null) : null;
     setHoodId((prev) => (prev === n ? prev : n));
@@ -193,7 +197,8 @@ export default function MapScreen() {
   const onPressBubble = useCallback(
     (b: MergedBubble) => {
       const coords = b.memberIds.map((id) => places.get(id)?.coord).filter((c): c is LatLng => !!c);
-      if (!coords.length) return;
+      // A neighborhood you haven't been to: just open it a tier down.
+      if (!coords.length) return map.current?.flyTo(b.center, { zoom: nextTierZoom(tier, BUBBLE_ZOOM), offsetY: peek / 2 - 40 });
       const fit = zoomToFit(coords, screen.width, screen.height - peek - 140);
       const zoomTo = Math.min(Math.max(fit, nextTierZoom(tier, BUBBLE_ZOOM)), 16);
       map.current?.flyTo(boundsCenter(coords), { zoom: zoomTo, offsetY: peek / 2 - 40 });
@@ -409,7 +414,7 @@ export default function MapScreen() {
             <Pressable onPress={() => openAsk(query)} style={({ pressed }) => [styles.askRow, { backgroundColor: p.accent + '14', opacity: pressed ? 0.7 : 1 }]}>
               <Icon name="creation" size={20} color={p.accent} />
               <Text style={[styles.askRowText, { color: p.ink }]} numberOfLines={2}>
-                Ask Places: <Text style={{ fontWeight: '800' }}>{query.trim()}</Text>
+                Ask Places: <Text style={{ fontWeight: '600' }}>{query.trim()}</Text>
               </Text>
             </Pressable>
           )}
@@ -515,7 +520,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
-  dropPinText: { fontSize: 15.5, fontWeight: '800' },
+  dropPinText: { fontSize: 15.5, fontWeight: '600' },
   askButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginRight: -4 },
   askRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 12, marginBottom: 4, padding: 12, borderRadius: radius.md },
   askRowText: { flex: 1, fontSize: 15.5 },
