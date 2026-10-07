@@ -21,6 +21,8 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const CATEGORIES = ["food", "coffee", "bar", "music", "museum", "park", "view", "shop", "other"] as const;
+// Kinds from app/src/lib/kinds.ts (KIND_IDS); keep in sync. A kind is finer than a category: a butcher is a shop.
+const KINDS = ["butcher", "fishmarket", "cheese", "liquor", "sweets", "market", "bodega", "grocery", "books", "records", "clothes", "flowers", "plants", "boba", "tea", "coffee", "karaoke", "winebar", "beer", "jazz", "comedy", "theater", "cinema", "club", "gallery", "publicart", "dogpark", "playground", "beach", "waterfront", "trail", "garden", "rooftop", "bridge", "monument", "pizza", "bagel", "bakery", "dessert", "noodles", "sushi", "chinese", "tacos", "burger", "chicken", "bbq", "steak", "seafood", "breakfast", "deli", "street", "juice", "plant", "shop", "bar", "venue", "museum", "park", "view", "restaurant"] as const;
 const PER_HOUR = 30;
 const MAX_BEEN = 50;
 // National chains the assistant shouldn't recommend; dropped from tool results before the model sees them.
@@ -73,7 +75,7 @@ type Snapshot = {
   list?: { name: string; neighborhood: string; category: string; lat: number; lng: number }[];
   friends?: { name: string; favorites: { name: string; neighborhood: string; score: number; lat: number; lng: number }[] }[];
 };
-type PoiRow = { id: string; name: string; category: string; lat: number; lng: number; distance_m: number };
+type PoiRow = { id: string; name: string; category: string; kind?: string | null; lat: number; lng: number; distance_m: number };
 
 const clean = (s: unknown, max = 80) => String(s ?? "").replace(/[\n|]+/g, " ").trim().slice(0, max);
 const ll = (lat: number, lng: number) => `${lat.toFixed(4)},${lng.toFixed(4)}`;
@@ -103,7 +105,7 @@ function mapText(s: Snapshot): string {
 function poiLines(rows: PoiRow[] | null, limit = 12): string {
   const kept = (rows ?? []).filter((r) => !CHAINS.test(r.name)).slice(0, limit);
   if (!kept.length) return "no results";
-  return kept.map((r) => [r.id, clean(r.name), r.category, ll(r.lat, r.lng), `${Math.round(r.distance_m)}m`].join(" | ")).join("\n");
+  return kept.map((r) => [r.id, clean(r.name), r.kind ? `${r.category}/${r.kind}` : r.category, ll(r.lat, r.lng), `${Math.round(r.distance_m)}m`].join(" | ")).join("\n");
 }
 
 function json(body: unknown, status = 200) {
@@ -133,7 +135,7 @@ Deno.serve(async (req) => {
   if (!question) return json({ error: "bad_request", message: "Ask something." }, 400);
   const snap = body.snapshot ?? {};
 
-  // Tools: lookups in our own NYC directory, answered in compact lines (id | name | category | lat,lng | distance).
+  // Tools: lookups in our own NYC directory, answered in compact lines (id | name | category/kind | lat,lng | distance).
   const searchPlaces = betaTool({
     name: "search_places",
     description: "Find New York places by name (typo-tolerant), nearest to a point first.",
@@ -151,24 +153,26 @@ Deno.serve(async (req) => {
 
   const placesNear = betaTool({
     name: "places_near",
-    description: "Places around a point, optionally one category, nearest first. Walkable is about 800m.",
+    description: "Places around a point, optionally one category or one kind (e.g. butcher, ramen via noodles, jazz), nearest first. Walkable is about 800m.",
     inputSchema: {
       type: "object",
       properties: {
         lat: { type: "number" },
         lng: { type: "number" },
         category: { type: "string", enum: [...CATEGORIES] },
+        kind: { type: "string", enum: [...KINDS] },
         radius_m: { type: "integer", description: "Max 3000" },
       },
       required: ["lat", "lng"],
       additionalProperties: false,
     },
-    run: async ({ lat, lng, category, radius_m }) => {
+    run: async ({ lat, lng, category, kind, radius_m }) => {
       // Ask for extra rows so the list is still full after chains are dropped.
       const { data, error } = await db.rpc("pois_near", {
         p_lat: lat,
         p_lng: lng,
         p_category: category ?? null,
+        p_kind: kind ?? null,
         p_radius_m: radius_m ?? 800,
         p_limit: 24,
       });

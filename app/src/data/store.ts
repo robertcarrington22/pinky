@@ -6,6 +6,7 @@
 
 import { useSyncExternalStore } from 'react';
 
+import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
 import { neighborhoodAt } from '@/lib/neighborhoods';
 import { rankScore, type Rater } from '@/lib/rank';
 import { clampScore } from '@/lib/score';
@@ -29,7 +30,7 @@ function initial(): State {
   const base: State = {
     meId: ME,
     people: PEOPLE,
-    places: new Map(PLACES.map((p) => [p.id, p])),
+    places: new Map(PLACES.map((p) => [p.id, withKind(p)])),
     visits: SEED_VISITS,
     thoughts: SEED_THOUGHTS,
   };
@@ -38,7 +39,7 @@ function initial(): State {
   try {
     const s = JSON.parse(saved) as { places: Place[]; visits: Visit[]; thoughts: Thought[] };
     // Neighborhood ids come from the current shapes, so re-tag on load (ids change when the map is rebuilt).
-    const places = s.places.map((p) => ({ ...p, neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
+    const places = s.places.map((p) => withKind({ ...p, neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
     // Saves from before the list existed have no list dates: borrow them from the seed.
     const seeded = new Map(SEED_VISITS.map((v) => [`${v.userId}:${v.placeId}`, v]));
     const visits = s.visits.map((v) => {
@@ -87,9 +88,22 @@ function upsertVisit(visits: Visit[], next: Visit): Visit[] {
   return copy;
 }
 
+/** A kind that fits the category, else the one the name suggests, else none. */
+function fitKind(kind: Kind | undefined, name: string, category: Category): Kind | undefined {
+  if (kind && KINDS[kind]?.category === category) return kind;
+  return kindFromName(name, category);
+}
+
+/** Places saved before kinds existed (and the seed) get one from their name. */
+function withKind(p: Place): Place {
+  return p.kind ? p : { ...p, kind: fitKind(undefined, p.name, p.category) };
+}
+
 export type PinInput = {
   name: string;
   category: Category;
+  /** From the directory when picked there; otherwise guessed from the name. */
+  kind?: Kind;
   coord: LatLng;
   address?: string;
   /** null = "Not yet" (want to go). */
@@ -111,6 +125,7 @@ export const api = {
         id: placeId,
         name: input.name.trim(),
         category: input.category,
+        kind: fitKind(input.kind, input.name, input.category),
         coord: input.coord,
         address: input.address,
         neighborhoodId: neighborhoodAt(input.coord)?.id ?? 'unknown',

@@ -31,7 +31,7 @@ export function PlaceRow({ place, onPress, trailing, trailingAccent, leading, su
             : { backgroundColor: cat },
         ]}
       >
-        <CategoryGlyph category={place.category} size={17} color={hollow ? cat : '#FFFFFF'} />
+        <CategoryGlyph category={place.category} kind={place.kind} size={17} color={hollow ? cat : '#FFFFFF'} />
       </View>
       <View style={styles.text}>
         <Text numberOfLines={1} style={[styles.name, { color: p.ink }]}>

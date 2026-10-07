@@ -1,5 +1,6 @@
 // Domain types shared by the app, the mock backend and the pure math modules.
 // Keep this file free of React Native imports so `node --test` can load it.
+import type { Kind } from './kinds.ts';
 
 export type Category =
   | 'food'
@@ -25,6 +26,8 @@ export type Place = {
   id: string;
   name: string;
   category: Category;
+  /** Finer than category, for the icon (a butcher, a ramen bar). See lib/kinds.ts. */
+  kind?: Kind;
   coord: LatLng;
   neighborhoodId: string;
   address?: string;

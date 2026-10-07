@@ -3,7 +3,8 @@
 // it can't be reached or isn't configured: OpenStreetMap via the public Overpass API.
 // Only the pressed coordinate is sent.
 
-import { categoryFromOsm, type Poi } from '@/lib/poi';
+import { isKind } from '@/lib/kinds';
+import { classifyOsm, type Poi } from '@/lib/poi';
 import type { Category, LatLng } from '@/lib/types';
 
 type DirectoryPoi = Omit<Poi, 'distanceM'>;
@@ -26,7 +27,7 @@ export async function fetchDirectoryPois(at: LatLng): Promise<DirectoryPoi[] | n
   return pois;
 }
 
-type RpcRow = { id: string; place_id: string | null; name: string; category: Category; lat: number; lng: number; address: string | null };
+type RpcRow = { id: string; place_id: string | null; name: string; category: Category; kind: string | null; lat: number; lng: number; address: string | null };
 
 async function fromPlaces(at: LatLng): Promise<DirectoryPoi[] | null> {
   if (!SUPABASE_URL || !SUPABASE_KEY) return null;
@@ -43,6 +44,7 @@ async function fromPlaces(at: LatLng): Promise<DirectoryPoi[] | null> {
     id: `fsq:${r.id}`,
     name: r.name,
     category: r.category,
+    kind: isKind(r.kind) ? r.kind : undefined,
     coord: { latitude: r.lat, longitude: r.lng },
     address: r.address ?? undefined,
   }));
@@ -93,12 +95,12 @@ function toPois(elements: OsmElement[]): DirectoryPoi[] {
   const pois: DirectoryPoi[] = [];
   for (const el of elements) {
     const tags = el.tags ?? {};
-    const category = categoryFromOsm(tags);
+    const got = classifyOsm(tags);
     const lat = el.lat ?? el.center?.lat;
     const lon = el.lon ?? el.center?.lon;
-    if (!category || !tags.name || lat === undefined || lon === undefined) continue;
+    if (!got || !tags.name || lat === undefined || lon === undefined) continue;
     const address = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ') || undefined;
-    pois.push({ id: `osm:${el.type}/${el.id}`, name: tags.name, category, coord: { latitude: lat, longitude: lon }, address });
+    pois.push({ id: `osm:${el.type}/${el.id}`, name: tags.name, category: got.category, kind: got.kind, coord: { latitude: lat, longitude: lon }, address });
   }
   return pois;
 }

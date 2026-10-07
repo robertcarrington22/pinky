@@ -6,11 +6,12 @@ import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToW
 import { bubbleSize, bubblesByNeighborhood, mergeOverlapping } from './bubbles.ts';
 import { distanceM, longitudeDeltaForZoom, zoomFromLongitudeDelta } from './geo.ts';
 import { contrast, heat, luminance } from './heat.ts';
+import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
 import { neighborhoodAt } from './neighborhoods.ts';
-import { categoryFromOsm, formatDistance, mergeNearby } from './poi.ts';
+import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, labelPriority, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPlaces } from './search.ts';
@@ -245,6 +246,8 @@ describe("what's here", () => {
     assert.equal(categoryFromOsm({ shop: 'books' }), 'shop');
     assert.equal(categoryFromOsm({ leisure: 'park' }), 'park');
     assert.equal(categoryFromOsm({ amenity: 'bank' }), undefined);
+    assert.deepEqual(classifyOsm({ shop: 'butcher' }), { category: 'shop', kind: 'butcher' });
+    assert.deepEqual(classifyOsm({ amenity: 'restaurant', name: "Joe's Pizza" }), { category: 'food', kind: 'pizza' });
   });
   it('formats distance', () => {
     assert.equal(formatDistance(5), 'right here');
@@ -365,5 +368,33 @@ describe('lens', () => {
   });
   it('scoresFor ignores want-to-go', () => {
     assert.deepEqual([...scoresFor('me', visits).keys()].sort(), ['a', 'b']);
+  });
+});
+
+describe('kinds', () => {
+  it('a meat market is a butcher, not food', () => {
+    assert.equal(kindFromName("Dave's Meat Market"), 'butcher');
+    assert.equal(KINDS.butcher.category, 'shop');
+    assert.equal(guessCategory('Ottomanelli Bros Meat Market'), 'shop');
+  });
+  it('specific beats generic', () => {
+    assert.equal(kindFromName('Coffee Shop'), 'coffee');
+    assert.equal(kindFromName('Smalls Jazz Club'), 'jazz');
+    assert.equal(kindFromName("Leo's Deli & Grocery"), 'bodega');
+    assert.equal(kindFromName('Green Kitchen'), 'restaurant');
+    assert.equal(kindFromName('Lucali'), undefined);
+  });
+  it('can be held to a category', () => {
+    assert.equal(kindFromName("The Butcher's Daughter", 'food'), undefined);
+    assert.equal(kindFromName('Joe Coffee', 'food'), undefined);
+  });
+  it('falls back to the category icon when the kind does not fit', () => {
+    const fallback = { food: 'f', coffee: 'c', bar: 'b', music: 'm', museum: 'mu', park: 'p', view: 'v', shop: 's', other: 'o' } as const;
+    assert.equal(kindIcon('butcher', 'shop', fallback), 'food-steak');
+    assert.equal(kindIcon('butcher', 'food', fallback), 'f');
+    assert.equal(kindIcon('nonsense', 'bar', fallback), 'b');
+  });
+  it('ids fit the database check', () => {
+    for (const k of KIND_IDS) assert.match(k, /^[a-z]{2,20}$/);
   });
 });

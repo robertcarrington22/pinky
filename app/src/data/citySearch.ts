@@ -1,8 +1,9 @@
-// Search any place in New York (the `search_pois` RPC over 242k Foursquare places):
+// Search any place in New York (the `search_pois` RPC over 213k Foursquare places):
 // typo-tolerant, nearest first, from three letters. Results update as you type.
 import { useEffect, useState } from 'react';
 
 import { distanceM } from '@/lib/geo';
+import { isKind } from '@/lib/kinds';
 import type { Poi } from '@/lib/poi';
 import type { Category, LatLng } from '@/lib/types';
 
@@ -11,7 +12,7 @@ const KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY;
 const DEBOUNCE_MS = 180;
 const cache = new Map<string, Poi[]>();
 
-type Row = { id: string; name: string; category: Category; lat: number; lng: number; address: string | null; distance_m: number };
+type Row = { id: string; name: string; category: Category; kind: string | null; lat: number; lng: number; address: string | null; distance_m: number };
 
 async function searchCity(q: string, near: LatLng, signal: AbortSignal): Promise<Poi[]> {
   const key = `${q.toLowerCase()}|${near.latitude.toFixed(2)},${near.longitude.toFixed(2)}`;
@@ -29,6 +30,7 @@ async function searchCity(q: string, near: LatLng, signal: AbortSignal): Promise
     id: `fsq:${r.id}`,
     name: r.name,
     category: r.category,
+    kind: isKind(r.kind) ? r.kind : undefined,
     coord: { latitude: r.lat, longitude: r.lng },
     address: r.address ?? undefined,
     distanceM: r.distance_m,

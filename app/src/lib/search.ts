@@ -1,5 +1,6 @@
 // "Search places & thoughts": typing "red booth" finds the bar you wrote it about.
 
+import { KINDS, kindFromName } from './kinds.ts';
 import type { Category, Place, Thought } from './types.ts';
 
 export type SearchHit = {
@@ -64,20 +65,8 @@ export function highlight(name: string, query: string): { before: string; match:
   return { before: name.slice(0, i), match: name.slice(i, i + q.length), after: name.slice(i + q.length) };
 }
 
-const KEYWORDS: [Category, RegExp][] = [
-  ['coffee', /\b(coffee|cafe|café|espresso|roast|latte|matcha|tea)\b/],
-  ['bar', /\b(bar|pub|tavern|wine|cocktail|saloon|brewery|beer|lounge|club)\b/],
-  ['music', /\b(hall|ballroom|jazz|venue|theater|theatre|records|stage)\b/],
-  ['museum', /\b(museum|gallery|moma|met|guggenheim|whitney|ps1)\b/],
-  ['park', /\b(park|garden|pier|meadow|playground|beach)\b/],
-  ['view', /\b(view|rooftop|roof|overlook|bridge|lookout)\b/],
-  ['shop', /\b(shop|store|books|market|vintage|boutique|records)\b/],
-  ['food', /\b(pizza|pizzeria|deli|tacos?|ramen|sushi|burger|bakery|bagels?|kitchen|diner|grill|noodle|dumpling|restaurant|trattoria|bistro)\b/],
-];
-
-/** One-tap category guess from what the user typed; default 'other'. */
+/** One-tap category guess from what the user typed ("Ottomanelli's Meats" -> shop); default 'other'. */
 export function guessCategory(name: string): Category {
-  const n = norm(name);
-  for (const [cat, re] of KEYWORDS) if (re.test(n)) return cat;
-  return 'other';
+  const k = kindFromName(name);
+  return k ? KINDS[k].category : 'other';
 }

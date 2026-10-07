@@ -120,7 +120,7 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
           },
         ]}
       >
-        {item.role !== 'context' && <CategoryGlyph category={item.place.category} size={size * 0.5} color={glyph} />}
+        {item.role !== 'context' && <CategoryGlyph category={item.place.category} kind={item.place.kind} size={size * 0.5} color={glyph} />}
         {item.rank !== undefined && item.rank <= 10 && (
           <View style={[styles.rank, { backgroundColor: palette.ink, borderColor: palette.halo }]}>
             <Text style={[styles.rankText, { color: palette.bg }]}>{item.rank}</Text>

@@ -1,12 +1,14 @@
 """Upload scripts/fsq/out/pois_nyc.csv into the `pois` table, in batches.
 
-Uses a temporary RPC, private.load_pois_once via public.load_pois, guarded by a
-one-time secret: the database stores only its sha256, and the function plus the
-hash are dropped after the load (see the load steps in docs). No database
-password or service key needed.
+Uses a temporary RPC, public.load_pois, guarded by a one-time secret: the database
+stores only its sha256. The RPC fills a staging table; loader.sql merges it into
+`pois` and drops the RPC, the hash and the stage. No database password or service
+key needed.
 
     python scripts/fsq/upload_pois.py secret   # create a secret, print its hash
+    # run step 1 of loader.sql with that hash
     python scripts/fsq/upload_pois.py upload   # stream the CSV to the RPC
+    # run steps 2 and 3 of loader.sql
 """
 
 import csv

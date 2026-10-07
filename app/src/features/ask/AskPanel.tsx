@@ -12,6 +12,7 @@ import { askPlaces, type AskTurn, type Pick } from '@/data/assistant';
 import { api, type State } from '@/data/store';
 import { distanceM } from '@/lib/geo';
 import { heat } from '@/lib/heat';
+import { kindFromName } from '@/lib/kinds';
 import { buildSnapshot } from '@/lib/snapshot';
 import type { LatLng, Place } from '@/lib/types';
 import { categoryColor, fonts, radius, usePalette } from '@/theme';
@@ -188,7 +189,7 @@ function PickCard({ s, pick, index, onShow }: { s: State; pick: Pick; index: num
     <Animated.View entering={FadeInDown.delay(120 + index * 90).duration(320)}>
       <Pressable onPress={() => onShow(pick, place)} style={({ pressed }) => [styles.pick, { backgroundColor: p.glassStrong, borderColor: p.hairline, opacity: pressed ? 0.8 : 1 }]}>
         <View style={[styles.pickGlyph, { backgroundColor: c }]}>
-          <CategoryGlyph category={pick.category} size={18} color="#FFFFFF" />
+          <CategoryGlyph category={pick.category} kind={place?.kind ?? kindFromName(pick.name, pick.category)} size={18} color="#FFFFFF" />
         </View>
         <View style={{ flex: 1 }}>
           <View style={styles.pickHead}>

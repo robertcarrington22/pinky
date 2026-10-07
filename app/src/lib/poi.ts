@@ -8,6 +8,7 @@
 //     via the `nearby_pois` RPC (see docs/DESIGN.md §12): free, owned, no API quota.
 
 import { distanceM } from './geo.ts';
+import { KINDS, kindFromName, type Kind } from './kinds.ts';
 import type { Category, LatLng, Place } from './types.ts';
 
 export type Poi = {
@@ -15,6 +16,7 @@ export type Poi = {
   id: string;
   name: string;
   category: Category;
+  kind?: Kind;
   coord: LatLng;
   address?: string;
   /** Set when this is an existing Places place. */
@@ -22,35 +24,69 @@ export type Poi = {
   distanceM: number;
 };
 
-const AMENITY: Record<string, Category> = {
-  restaurant: 'food',
-  fast_food: 'food',
-  food_court: 'food',
-  ice_cream: 'food',
+const AMENITY: Record<string, Kind | Category> = {
+  restaurant: 'restaurant',
+  fast_food: 'restaurant',
+  food_court: 'restaurant',
+  ice_cream: 'dessert',
   cafe: 'coffee',
   bar: 'bar',
-  pub: 'bar',
-  biergarten: 'bar',
-  nightclub: 'music',
-  music_venue: 'music',
-  theatre: 'music',
+  pub: 'beer',
+  biergarten: 'beer',
+  nightclub: 'club',
+  music_venue: 'venue',
+  theatre: 'theater',
+  cinema: 'cinema',
   arts_centre: 'museum',
-  cinema: 'other',
   library: 'other',
 };
-const SHOP_FOOD = new Set(['bakery', 'deli', 'pastry', 'cheese', 'butcher', 'confectionery', 'chocolate']);
+// OSM shop=* values that are a kind of their own; any other shop is just a shop.
+const SHOP: Record<string, Kind> = {
+  bakery: 'bakery',
+  pastry: 'bakery',
+  deli: 'deli',
+  butcher: 'butcher',
+  seafood: 'fishmarket',
+  cheese: 'cheese',
+  alcohol: 'liquor',
+  wine: 'liquor',
+  confectionery: 'sweets',
+  chocolate: 'sweets',
+  greengrocer: 'grocery',
+  supermarket: 'grocery',
+  convenience: 'bodega',
+  books: 'books',
+  music: 'records',
+  clothes: 'clothes',
+  second_hand: 'clothes',
+  florist: 'flowers',
+  coffee: 'coffee',
+  tea: 'tea',
+};
+const LEISURE: Record<string, Kind> = { park: 'park', garden: 'garden', playground: 'playground', dog_park: 'dogpark', beach_resort: 'beach' };
 
-/** Map OpenStreetMap tags onto our categories; undefined = not a place people go. */
+/** Map OpenStreetMap tags onto our category and kind; undefined = not a place people go. */
+export function classifyOsm(tags: Record<string, string>): { category: Category; kind?: Kind } | undefined {
+  const named = (k: Kind | Category) =>
+    k in KINDS ? { category: KINDS[k as Kind].category, kind: k as Kind } : { category: k as Category };
+  let got: { category: Category; kind?: Kind } | undefined;
+  if (tags.amenity && AMENITY[tags.amenity]) got = named(AMENITY[tags.amenity]);
+  else if (tags.shop) got = named(SHOP[tags.shop] ?? 'shop');
+  else if (tags.tourism === 'museum') got = named('museum');
+  else if (tags.tourism === 'gallery') got = named('gallery');
+  else if (tags.tourism === 'viewpoint') got = named('view');
+  else if (tags.leisure && LEISURE[tags.leisure]) got = named(LEISURE[tags.leisure]);
+  else if (tags.tourism === 'attraction') got = { category: 'other' };
+  if (!got) return undefined;
+  // "Restaurant" says little; "Joe's Pizza" says pizza.
+  const generic = !got.kind || got.kind === 'restaurant' || got.kind === 'shop' || got.kind === 'bar';
+  if (generic && tags.name) got.kind = kindFromName(tags.name, got.category) ?? got.kind;
+  if (tags.cuisine === 'pizza' && got.category === 'food') got.kind = 'pizza';
+  return got;
+}
+
 export function categoryFromOsm(tags: Record<string, string>): Category | undefined {
-  if (tags.amenity && AMENITY[tags.amenity]) return AMENITY[tags.amenity];
-  if (tags.shop === 'coffee' || tags.shop === 'tea') return 'coffee';
-  if (tags.shop && SHOP_FOOD.has(tags.shop)) return 'food';
-  if (tags.shop) return 'shop';
-  if (tags.tourism === 'museum' || tags.tourism === 'gallery') return 'museum';
-  if (tags.tourism === 'viewpoint') return 'view';
-  if (tags.leisure === 'park' || tags.leisure === 'garden' || tags.leisure === 'playground') return 'park';
-  if (tags.tourism === 'attraction') return 'other';
-  return undefined;
+  return classifyOsm(tags)?.category;
 }
 
 const key = (s: string) =>
@@ -82,7 +118,7 @@ function within(at: LatLng, known: Place[], directory: Omit<Poi, 'distanceM'>[],
     const d = distanceM(at, p.coord);
     if (d > radiusM) continue;
     seen.add(key(p.name));
-    out.push({ id: p.id, placeId: p.id, name: p.name, category: p.category, coord: p.coord, address: p.address, distanceM: d });
+    out.push({ id: p.id, placeId: p.id, name: p.name, category: p.category, kind: p.kind, coord: p.coord, address: p.address, distanceM: d });
   }
   for (const p of directory) {
     const d = distanceM(at, p.coord);

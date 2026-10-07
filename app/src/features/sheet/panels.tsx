@@ -178,6 +178,7 @@ export function NycPanel({ items, neighborhoodId, onSelect }: { items: MapItem[]
 function Suggestion({
   name,
   category,
+  kind,
   query,
   meta,
   trailing,
@@ -186,6 +187,7 @@ function Suggestion({
 }: {
   name: string;
   category: Place['category'];
+  kind?: string;
   query: string;
   meta: string;
   trailing?: React.ReactNode;
@@ -203,7 +205,7 @@ function Suggestion({
           hollow ? { borderColor: c, borderWidth: 1.5, borderStyle: 'dashed' } : { backgroundColor: c },
         ]}
       >
-        <CategoryGlyph category={category} size={16} color={hollow ? c : '#FFFFFF'} />
+        <CategoryGlyph category={category} kind={kind} size={16} color={hollow ? c : '#FFFFFF'} />
       </View>
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={[styles.suggestName, { color: p.ink2 }]}>
@@ -258,6 +260,7 @@ export function SearchResults({
             <Suggestion
               name={place.name}
               category={place.category}
+              kind={place.kind}
               query={q}
               hollow={v?.status === 'want'}
               meta={[neighborhoodById(place.neighborhoodId)?.name, v?.status === 'want' ? 'on your list' : null].filter(Boolean).join(' \u00b7 ')}
@@ -286,6 +289,7 @@ export function SearchResults({
           key={poi.id}
           name={poi.name}
           category={poi.category}
+          kind={poi.kind}
           query={q}
           meta={[neighborhoodAt(poi.coord)?.name, formatMiles(poi.distanceM), poi.address].filter(Boolean).join(' \u00b7 ')}
           trailing={<Icon name="plus-circle-outline" size={22} color={p.accent} />}

@@ -13,6 +13,7 @@ import { ScoreRow } from '@/components/ScoreRow';
 import { api, type State } from '@/data/store';
 import { neighborhoodAt } from '@/lib/neighborhoods';
 import { formatDistance, type Poi } from '@/lib/poi';
+import { kindLabel } from '@/lib/kinds';
 import { guessCategory } from '@/lib/search';
 import type { Category, LatLng } from '@/lib/types';
 import { CATEGORIES, categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
@@ -76,6 +77,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
     const id = api.pinPlace({
       name,
       category,
+      kind: picked?.kind,
       coord: at,
       address: picked?.address ?? address,
       score: scored ? score : null,
@@ -104,14 +106,14 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
         // Picked: the list collapses to the one place, so score and comments sit right under it.
         <View style={[styles.picked, { backgroundColor: p.accent + '14', borderColor: p.accent }]}>
           <View style={[styles.poiGlyph, { backgroundColor: p.accent }]}>
-            <CategoryGlyph category={picked.category} size={15} color="#FFFFFF" />
+            <CategoryGlyph category={picked.category} kind={picked.kind} size={15} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.pickedName, { color: p.ink }]} numberOfLines={1}>
               {picked.name}
             </Text>
             <Text style={[styles.poiMeta, { color: p.ink2 }]} numberOfLines={1}>
-              {[formatDistance(picked.distanceM), categoryLabel[picked.category], picked.address].filter(Boolean).join(' · ')}
+              {[formatDistance(picked.distanceM), kindLabel(picked.kind, picked.category, categoryLabel), picked.address].filter(Boolean).join(' · ')}
             </Text>
           </View>
           <Pressable onPress={() => onPick(null)} hitSlop={10} accessibilityRole="button">
@@ -150,7 +152,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
                 style={({ pressed }) => [styles.poi, { backgroundColor: pressed ? p.fill : 'transparent' }]}
               >
                 <View style={[styles.poiGlyph, { backgroundColor: c }]}>
-                  <CategoryGlyph category={poi.category} size={15} color="#FFFFFF" />
+                  <CategoryGlyph category={poi.category} kind={poi.kind} size={15} color="#FFFFFF" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.poiName, { color: p.ink }]} numberOfLines={1}>
@@ -159,7 +161,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
                   <Text style={[styles.poiMeta, { color: p.ink2 }]} numberOfLines={1}>
                     {[
                       formatDistance(poi.distanceM),
-                      categoryLabel[poi.category],
+                      kindLabel(poi.kind, poi.category, categoryLabel),
                       mine(poi.placeId) ? 'already on your map' : friends > 0 ? `${friends} friend${friends > 1 ? 's' : ''} went` : null,
                     ]
                       .filter(Boolean)

@@ -156,7 +156,7 @@ function Row({ entry, checked, onSelect, onCheck }: { entry: ListEntry; checked:
       </Pressable>
       <Pressable onPress={() => onSelect(place.id)} style={({ pressed }) => [styles.rowBody, pressed && { opacity: 0.6 }]}>
         <View style={[styles.glyph, { borderColor: categoryColor[place.category] }]}>
-          <CategoryGlyph category={place.category} size={14} color={categoryColor[place.category]} />
+          <CategoryGlyph category={place.category} kind={place.kind} size={14} color={categoryColor[place.category]} />
         </View>
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={[styles.name, { color: checked ? p.ink2 : p.ink }]}>

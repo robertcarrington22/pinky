@@ -32,7 +32,7 @@ export const GhostMarker = memo(function GhostMarker({
             : { backgroundColor: palette.glassStrong, borderColor: c },
         ]}
       >
-        <CategoryGlyph category={poi.category} size={12} color={picked ? '#FFFFFF' : c} />
+        <CategoryGlyph category={poi.category} kind={poi.kind} size={12} color={picked ? '#FFFFFF' : c} />
       </View>
       {(showLabel || picked) && (
         <Text

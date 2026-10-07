@@ -16,6 +16,7 @@ import { shortDate } from '@/lib/dates';
 import { heat } from '@/lib/heat';
 import { neighborhoodById } from '@/lib/neighborhoods';
 import { scoreWord } from '@/lib/score';
+import { kindLabel } from '@/lib/kinds';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 import { SectionLabel } from '../sheet/ui';
@@ -80,10 +81,10 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         <View style={styles.heroTop}>
           <View style={[styles.kicker, { backgroundColor: p.glassStrong }]}>
             <View style={[styles.kickerDot, { backgroundColor: cat }]}>
-              <CategoryGlyph category={place.category} size={12} color="#FFFFFF" />
+              <CategoryGlyph category={place.category} kind={place.kind} size={12} color="#FFFFFF" />
             </View>
             <Text style={[styles.kickerText, { color: p.ink }]} numberOfLines={1}>
-              {categoryLabel[place.category]}
+              {kindLabel(place.kind, place.category, categoryLabel)}
               {hood ? ` · ${hood.name}` : ''}
             </Text>
           </View>
