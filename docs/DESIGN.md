@@ -355,3 +355,20 @@ Backend migrations, RLS and pgTAP tests are written but not yet run (no Docker o
 - Sort by **Nearest** (to where the map is looking) or **Recently added**. Rows show neighborhood, distance in miles, and when you added it.
 - Tap the circle → "You went! How was it?" → pick a score: it's checked off (✓ in its temperature color), lands on your map, and moves to **Checked off** with the date. "Remove from list" is in the same spot.
 - The database keeps `listed_on` and `checked_off_on`, set only by a trigger so they can't be faked; "checked off this month" can become a share card later.
+
+---
+
+## 16. Agentic Places (Oct 7)
+
+Robert: "make this agentic in any way possible... like a pocket assistant." Three pieces, each doing work on your behalf:
+
+**1. Auto check-in (the app acts without being asked).** With it switched on in Your list, the phone (not our server) watches the ~20 list places nearest you. Stay ~10 minutes and the place pins itself, gets checked off, and you get "At Lucali? How is it?"; leave sooner and nothing happens. Only the visit is stored, never a route. Needs "Always" location, so it's opt-in and only works in a real build (dev build / TestFlight), not Expo Go. Rules in `lib/arrivals.ts`; plumbing in `features/autopin`.
+
+**2. Search that finishes your thought.** Your places appear from the first letter; every place in New York from the third (242k Foursquare places), typo-tolerant and accent-insensitive, nearest first. Pick one and the add sheet opens with it filled in.
+
+**3. Ask Places, the pocket assistant.** A sparkle button next to search (or any question-like search) opens it. Ask in plain words ("dinner near me tonight", "something from my list that's close", "where would Mo love?"). Each question carries a compact snapshot of your map (`lib/snapshot.ts`): your places with scores and latest comment, your list, friends' 8+ places, where you're looking, the local time. The `assistant` edge function runs Claude Opus 5.5 (low effort for speed; server-side refusal fallbacks on) with three tools over our own data: search places by name, places near a point by category, find a neighborhood. It answers with a short reply plus 2-5 picks: each says why ("your 10 last month", "Mo's favorite"), lands on the map as a named dot, opens if it's yours, and saves to your list in one tap.
+- Guardrails: it can't invent places (the prompt requires tool results or the snapshot, and the server drops coordinates outside the five boroughs); prefers independent spots over chains; JSON-schema output so the app never parses prose.
+- Cost: on the order of $0.05-0.10 per question at Opus 5.5 rates. 30 questions per device per hour while there's no sign-in; when sign-in lands the function will require a signed-in user.
+- Needs `ANTHROPIC_API_KEY` set as a Supabase function secret before it answers; until then the app says it isn't switched on.
+
+**Next agentic steps worth building:** dictate a place ("Lilia was a 9, get the fritelle" fills name, score and comment), a weekly "3 things on your list near where you'll be" nudge, and the assistant proposing dares to friends.

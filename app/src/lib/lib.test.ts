@@ -14,6 +14,7 @@ import { categoryFromOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, labelPriority, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPlaces } from './search.ts';
+import { buildSnapshot } from './snapshot.ts';
 import { overlap } from './taste.ts';
 import type { Place, Thought, Visit } from './types.ts';
 
@@ -274,6 +275,44 @@ describe('auto check-in', () => {
   it('opening the app counts places you have been at long enough', () => {
     const now = 5_000_000;
     assert.deepEqual(dueArrivals([{ placeId: 'a', enteredAt: now - DWELL_MS - 1 }, { placeId: 'b', enteredAt: now - 1000 }], now), ['a']);
+  });
+});
+
+describe('assistant snapshot', () => {
+  const pl = (id: string, lat: number): Place => ({ id, name: id, category: 'food', coord: { latitude: lat, longitude: -73.99 }, neighborhoodId: 'x' });
+  const places = new Map([pl('loved', 40.72), pl('meh', 40.73), pl('fine', 40.74), pl('wish', 40.75), pl('mos', 40.76)].map((p) => [p.id, p]));
+  const base = { visitCount: 1, firstVisitedOn: null, updatedAt: '2026-10-01' };
+  const visits: Visit[] = [
+    { ...base, userId: 'me', placeId: 'fine', status: 'been', score: 6 },
+    { ...base, userId: 'me', placeId: 'loved', status: 'been', score: 10 },
+    { ...base, userId: 'me', placeId: 'meh', status: 'been', score: 2 },
+    { ...base, userId: 'me', placeId: 'wish', status: 'want', score: null },
+    { ...base, userId: 'mo', placeId: 'mos', status: 'been', score: 9 },
+    { ...base, userId: 'mo', placeId: 'meh', status: 'been', score: 5 },
+  ];
+  const thoughts: Thought[] = [
+    { id: 'a', userId: 'me', placeId: 'loved', visitedOn: '2026-09-01', body: 'old note', shared: false },
+    { id: 'b', userId: 'me', placeId: 'loved', visitedOn: '2026-10-03', body: 'get the cacio e pepe', shared: false },
+  ];
+  const snap = buildSnapshot({
+    meId: 'me',
+    people: [{ id: 'me', handle: 'me', name: 'Jess', color: 0 }, { id: 'mo', handle: 'mo', name: 'Mo', color: 1 }],
+    places, visits, thoughts,
+    lookingAt: { latitude: 40.714, longitude: -73.958 },
+    neighborhood: 'Williamsburg',
+    now: new Date(2026, 9, 7, 19, 40),
+  });
+  it('leads with your strongest opinions and their latest comment', () => {
+    assert.deepEqual(snap.been.map((b) => b.name), ['loved', 'meh', 'fine']);
+    assert.equal(snap.been[0].comment, 'get the cacio e pepe');
+  });
+  it('includes your list and only friends’ 8+ places', () => {
+    assert.deepEqual(snap.list.map((l) => l.name), ['wish']);
+    assert.deepEqual(snap.friends, [{ name: 'Mo', favorites: [{ name: 'mos', neighborhood: '', score: 9, lat: 40.76, lng: -73.99 }] }]);
+  });
+  it('says when and where you are', () => {
+    assert.equal(snap.now, 'Wed 7:40 PM');
+    assert.equal(snap.looking_at.neighborhood, 'Williamsburg');
   });
 });
 

@@ -14,6 +14,8 @@ import type { CameraState, PlacesMapHandle } from '@/components/map/types';
 import { fetchDirectoryPois } from '@/data/nearby';
 import { api, getState, mockRanking, useStore, type State } from '@/data/store';
 import { AddPlace } from '@/features/add/AddPlace';
+import { AskPanel, matchPick } from '@/features/ask/AskPanel';
+import type { Pick as AskPick } from '@/data/assistant';
 import { processDueArrivals, refreshRegions } from '@/features/autopin/autopin';
 import * as Notifications from 'expo-notifications';
 import { ListPanel } from '@/features/list/ListPanel';
@@ -31,6 +33,12 @@ import { radius, usePalette } from '@/theme';
 
 // Williamsburg: where most of Jess's first months happened. Used until we know where you are.
 const BOROUGH_ZOOM = 12.4;
+
+/** "where should I eat tonight?" goes to the assistant; "lucali" is a search. */
+function looksLikeQuestion(q: string): boolean {
+  const t = q.trim().toLowerCase();
+  return t.endsWith('?') || /^(where|what|which|best|good|somewhere|any|recommend|plan|find me|i want|i need|show me)\b/.test(t) || t.split(/\s+/).length >= 5;
+}
 const FALLBACK: CameraState = { center: { latitude: 40.7128, longitude: -73.9555 }, zoom: 14.6 };
 
 export default function MapScreen() {
@@ -62,6 +70,9 @@ export default function MapScreen() {
   const [is3d, setIs3d] = useState(false);
   // Your list: open state and where the map was looking when it opened (for "Nearest").
   const [listFrom, setListFrom] = useState<LatLng | null>(null);
+  // Ask Places: open state (with an optional question from the search box) and the picks on the map.
+  const [ask, setAsk] = useState<{ question?: string; key: number; near: LatLng } | null>(null);
+  const [askPicks, setAskPicks] = useState<AskPick[]>([]);
   // Where the map was looking when you started typing, for nearest-first search results.
   const [searchFrom, setSearchFrom] = useState<LatLng>(FALLBACK.center);
 
@@ -217,7 +228,27 @@ export default function MapScreen() {
   const hoodCount = focusHoodId ? items.filter((i) => i.role !== 'context' && inTitle(i.place.neighborhoodId)).length : 0;
   const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : lens.kind === 'nyc' ? 'top places' : 'places on this map';
 
-  const mode = draft ? 'add' : selectedId ? 'place' : listFrom ? 'list' : query.trim() ? 'search' : 'lens';
+  const mode = draft ? 'add' : selectedId ? 'place' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : 'lens';
+  // The assistant's picks as named dots on the map (matched to your places when they're yours).
+  const askGhosts = useMemo(
+    () =>
+      askPicks.map((pk, i) => ({
+        id: pk.poi_id ?? `ask:${i}:${pk.name}`,
+        name: pk.name,
+        category: pk.category,
+        coord: { latitude: pk.lat, longitude: pk.lng },
+        distanceM: 0,
+        placeId: matchPick(s, pk)?.id,
+      })),
+    [askPicks, s],
+  );
+  const openAsk = (question?: string) => {
+    Keyboard.dismiss();
+    setQuery('');
+    setAskPicks([]);
+    setAsk({ question, key: Date.now(), near: cameraCenter.current });
+    sheet.current?.snapToIndex(2);
+  };
   const person = lens.kind === 'person' ? people.find((x) => x.id === lens.id) : undefined;
 
   return (
@@ -228,9 +259,23 @@ export default function MapScreen() {
         layer={layer}
         draftPin={picked?.coord ?? draft}
         // Places already on your map have their own marker; don't name them twice.
-        ghosts={draft ? (nearby ?? []).filter((g) => !g.placeId || !visits.some((v) => v.userId === meId && v.placeId === g.placeId)) : []}
+        ghosts={
+          draft
+            ? (nearby ?? []).filter((g) => !g.placeId || !visits.some((v) => v.userId === meId && v.placeId === g.placeId))
+            : mode === 'ask'
+              ? askGhosts
+              : []
+        }
         pickedGhostId={picked?.id ?? null}
-        onPressGhost={(poi) => setPicked((cur) => (cur?.id === poi.id ? null : poi))}
+        onPressGhost={(poi) => {
+          if (draft) return setPicked((cur) => (cur?.id === poi.id ? null : poi));
+          // An assistant pick: open it if it's yours, otherwise start adding it.
+          if (poi.placeId) return select(poi.placeId);
+          startDraft(poi.coord, poi);
+          setSession((n) => n + 1);
+          sheet.current?.snapToIndex(2);
+          map.current?.flyTo(poi.coord, { zoom: 17.2, offsetY: 270 });
+        }}
         initialCamera={FALLBACK}
         onCamera={onCamera}
         onLongPress={onLongPress}
@@ -307,6 +352,14 @@ export default function MapScreen() {
                   <Icon name="close-circle" size={18} color={p.ink3} />
                 </Pressable>
               )}
+              <Pressable
+                onPress={() => openAsk(looksLikeQuestion(query) ? query : undefined)}
+                hitSlop={8}
+                accessibilityLabel="Ask Places"
+                style={({ pressed }) => [styles.askButton, { backgroundColor: p.accent, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
+              >
+                <Icon name="creation" size={17} color={p.accentInk} />
+              </Pressable>
             </View>
             {mode === 'lens' && (
               <FaceRow
@@ -343,6 +396,37 @@ export default function MapScreen() {
             />
           )}
           {mode === 'place' && selectedId && <PlaceCard s={s} placeId={selectedId} onClose={closeCard} />}
+          {mode === 'search' && looksLikeQuestion(query) && (
+            <Pressable onPress={() => openAsk(query)} style={({ pressed }) => [styles.askRow, { backgroundColor: p.accent + '14', opacity: pressed ? 0.7 : 1 }]}>
+              <Icon name="creation" size={20} color={p.accent} />
+              <Text style={[styles.askRowText, { color: p.ink }]} numberOfLines={2}>
+                Ask Places: <Text style={{ fontWeight: '800' }}>{query.trim()}</Text>
+              </Text>
+            </Pressable>
+          )}
+          {mode === 'ask' && ask && (
+            <AskPanel
+              key={ask.key}
+              s={s}
+              near={ask.near}
+              neighborhood={titleNeighborhood?.name ?? null}
+              initialQuestion={ask.question}
+              onPicks={(picks) => {
+                setAskPicks(picks);
+                const coords = picks.map((pk) => ({ latitude: pk.lat, longitude: pk.lng }));
+                if (coords.length) map.current?.fitTo(coords, { bottomInset: 520 });
+              }}
+              onShow={(pk, place) => {
+                if (place) return select(place.id);
+                map.current?.flyTo({ latitude: pk.lat, longitude: pk.lng }, { zoom: 16.4, offsetY: 220 });
+              }}
+              onClose={() => {
+                setAsk(null);
+                setAskPicks([]);
+                sheet.current?.snapToIndex(0);
+              }}
+            />
+          )}
           {mode === 'search' && (
             <SearchResults
               s={s}
@@ -423,4 +507,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   dropPinText: { fontSize: 15.5, fontWeight: '800' },
+  askButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginRight: -4 },
+  askRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 12, marginBottom: 4, padding: 12, borderRadius: radius.md },
+  askRowText: { flex: 1, fontSize: 15.5 },
 });
