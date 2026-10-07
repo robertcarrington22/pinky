@@ -1,0 +1,51 @@
+# Places
+
+NYC-first social map. Your map is your record of the city: every place you chose to add, with your 0–10 score and dated thoughts. Lay friends' maps over yours (shared places glow), dare friends to go places, and see what New York rates highest. Built for a young New Yorker who's new to the city and wants to remember where they've been and what they thought. It must feel like Apple Maps; never charts, Venn diagrams or infographic UI; not a restaurant ranker. Design rationale: [docs/DESIGN.md](docs/DESIGN.md).
+
+## Layout
+
+```
+app/                    Expo SDK 57 + Expo Router + TypeScript (iOS first)
+  src/app/              routes: one map screen (index.tsx) + _layout
+  src/components/       shared UI; map/ has PlacesMap (native: react-native-maps; .web: MapLibre preview)
+  src/features/         add (press-and-hold flow), place (card), lens (face row), map (layer, overlay), sheet (panels)
+  src/lib/              PURE logic, no RN imports: score, taste, rank, bubbles, labels, lens, poi, search, geo, neighborhoods
+  src/data/             store (state + mock backend), seed fixtures, nearby (dev POI lookup), storage
+  src/theme/            tokens.ts: every color, font, radius. No hard-coded colors in components.
+supabase/
+  migrations/           schema source of truth (never edit an applied migration; add a new one)
+  tests/                pgTAP tests for RLS and RPCs
+docs/DESIGN.md          product + design decisions
+```
+
+## Commands (run from `app/`)
+
+```bash
+npm start              # Expo dev server (dev build needed for react-native-maps on device)
+npm run web            # browser preview with the MapLibre stand-in map
+npm run typecheck
+npm run lint
+npm test               # node --test on src/**/*.test.ts (pure lib only)
+npm run check          # all three; run before calling anything done
+npx expo install <pkg> # always, never npm install for RN/Expo packages
+```
+
+Database (needs Docker + Supabase CLI): `supabase start`, `supabase db reset`, `supabase test db`, `supabase gen types typescript --local > app/src/data/database.types.ts`.
+
+## Conventions
+
+- Mock mode is the default today: `src/data/store.ts` is the backend (seeded with Jess's first four months in NYC). The live Supabase backend implements the same `api` actions; screens only call `api.*` and read with `useStore(selector)`. Selectors must return stable references (raw state fields), derive with `useMemo`.
+- `src/lib` stays pure TypeScript with `.ts` import extensions so `node --test` runs it without a bundler. Put math there and test it.
+- Taste match and leaderboard math are computed in SQL in production (`overlap`, `leaderboard_city`). `lib/taste.ts` and `lib/rank.ts` are reference implementations for tests and mock mode: keep constants in sync with `supabase/migrations/*_functions.sql`.
+- Zoom levels are Apple/Google (256 px tile) zoom everywhere. The web map converts for MapLibre (512 px tiles).
+- Platform files: `Foo.tsx` is native, `Foo.web.tsx` is the web preview. Keep their props identical (see `components/map/types.ts`).
+- Color encodes one thing per lens; ownership is also encoded by fill/size/label so it reads in grayscale. Person colors come from the colorblind-safe palette in tokens.
+
+## Never
+
+- Never put the Supabase service key in the app.
+- Never compute leaderboard ranks in the client for real data.
+- Never store or show a location trail, a live location, or times finer than a week to other people.
+- Never add charts, Venn diagrams or infographic UI.
+- Never edit `ios/` or `android/` (generated) or an applied migration.
+- On Windows, always pass `encoding="utf-8"` in Python file I/O, and don't round-trip source files through PowerShell `Get-Content`/`Set-Content` (it corrupts UTF-8 and adds BOMs).

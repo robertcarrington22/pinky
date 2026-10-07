@@ -1,0 +1,81 @@
+// Small shared building blocks for sheet content.
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Icon, type IconName } from '@/components/Glyph';
+import { fonts, radius, usePalette } from '@/theme';
+
+export function SheetTitle({ title, subtitle, right }: { title: string; subtitle?: ReactNode; right?: ReactNode }) {
+  const p = usePalette();
+  return (
+    <View style={styles.titleRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.title, { color: p.ink }]} numberOfLines={2}>
+          {title}
+        </Text>
+        {subtitle ? <Text style={[styles.subtitle, { color: p.ink2 }]}>{subtitle}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+export function SectionLabel({ children }: { children: ReactNode }) {
+  const p = usePalette();
+  return <Text style={[styles.section, { color: p.ink3 }]}>{children}</Text>;
+}
+
+export function PillButton({
+  icon,
+  label,
+  onPress,
+  tone = 'plain',
+}: {
+  icon?: IconName;
+  label: string;
+  onPress: () => void;
+  tone?: 'plain' | 'accent' | 'ink';
+}) {
+  const p = usePalette();
+  const bg = tone === 'accent' ? p.accent : tone === 'ink' ? p.ink : p.fill;
+  const fg = tone === 'accent' ? p.accentInk : tone === 'ink' ? p.bg : p.ink;
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.pill, { backgroundColor: bg, opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+    >
+      {icon && <Icon name={icon} size={17} color={fg} />}
+      <Text style={[styles.pillText, { color: fg }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  const p = usePalette();
+  return <Text style={[styles.empty, { color: p.ink2 }]}>{children}</Text>;
+}
+
+const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10, gap: 12 },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.8 },
+  subtitle: { marginTop: 3, fontSize: 14.5 },
+  section: {
+    paddingHorizontal: 16,
+    marginTop: 18,
+    marginBottom: 6,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    height: 40,
+    borderRadius: radius.pill,
+  },
+  pillText: { fontSize: 14.5, fontWeight: '700' },
+  empty: { paddingHorizontal: 16, paddingVertical: 12, fontSize: 15, lineHeight: 21 },
+});

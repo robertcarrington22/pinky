@@ -1,0 +1,162 @@
+// A place drawn like a native POI: a glass-rimmed category glyph with the name
+// beneath it in a haloed label. Never a teardrop pin.
+import { memo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { CategoryGlyph } from '@/components/Glyph';
+import type { MapItem } from '@/lib/lens';
+import { categoryColor, fonts, personColors, type Palette } from '@/theme';
+
+export const MARKER_WIDTH = 132;
+const LABEL_H = 30;
+
+export function markerSize(item: MapItem, selected = false): number {
+  const base = (() => {
+    switch (item.role) {
+      case 'both':
+        return 34;
+      case 'context':
+        return 14;
+      case 'rank':
+        return 30;
+      default:
+        return (item.myScore ?? 0) >= 9 ? 31 : 27;
+    }
+  })();
+  return selected ? Math.round(base * 1.22) : base;
+}
+
+/** Where the coordinate sits inside the marker view (center of the circle). */
+export function markerAnchor(item: MapItem, selected = false) {
+  const s = markerSize(item, selected);
+  return { x: 0.5, y: s / 2 / (s + LABEL_H) };
+}
+
+type Props = {
+  item: MapItem;
+  palette: Palette;
+  showLabel: boolean;
+  selected?: boolean;
+  ownerColor?: string;
+};
+
+export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel, selected, ownerColor }: Props) {
+  const size = markerSize(item, selected);
+  const cat = categoryColor[item.place.category];
+  const favorite = item.role === 'mine' && (item.myScore ?? 0) >= 9;
+
+  let fill = cat;
+  let glyph = '#FFFFFF';
+  let border = palette.halo;
+  let borderWidth = 2;
+  let borderStyle: 'solid' | 'dashed' = 'solid';
+  switch (item.role) {
+    case 'want':
+      fill = palette.glassStrong;
+      glyph = cat;
+      border = cat;
+      borderStyle = 'dashed';
+      break;
+    case 'both':
+      fill = palette.accent;
+      border = palette.halo;
+      borderWidth = 2.5;
+      break;
+    case 'theirs':
+      fill = ownerColor ?? personColors[0];
+      break;
+    case 'context':
+      fill = palette.glassStrong;
+      border = palette.ink3;
+      borderWidth = 1.5;
+      break;
+  }
+  if (favorite) {
+    border = palette.gold;
+    borderWidth = 2.5;
+  }
+
+  const score =
+    item.role === 'both' && item.myScore !== null && item.theirScore !== null
+      ? `${item.myScore}·${item.theirScore}`
+      : item.role === 'theirs'
+        ? (item.theirScore ?? '')
+        : (item.myScore ?? '');
+
+  return (
+    <View style={[styles.root, { height: size + LABEL_H }]} pointerEvents="box-none">
+      <View
+        style={[
+          styles.circle,
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: fill,
+            borderColor: border,
+            borderWidth,
+            borderStyle,
+            shadowColor: item.role === 'both' ? palette.accent : '#000',
+            shadowOpacity: item.role === 'context' ? 0 : item.role === 'both' ? 0.55 : 0.25,
+            shadowRadius: item.role === 'both' ? 8 : 4,
+          },
+        ]}
+      >
+        {item.role !== 'context' && <CategoryGlyph category={item.place.category} size={size * 0.5} color={glyph} />}
+        {item.rank !== undefined && item.rank <= 10 && (
+          <View style={[styles.rank, { backgroundColor: palette.ink, borderColor: palette.halo }]}>
+            <Text style={[styles.rankText, { color: palette.bg }]}>{item.rank}</Text>
+          </View>
+        )}
+      </View>
+      {showLabel && item.role !== 'context' && (
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.label,
+            {
+              color: item.role === 'both' ? palette.accent : palette.ink,
+              textShadowColor: palette.halo,
+            },
+          ]}
+        >
+          {item.place.name}
+          {score !== '' && <Text style={[styles.score, { color: palette.ink2 }]}>{'  '}{score}</Text>}
+        </Text>
+      )}
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  root: { width: MARKER_WIDTH, alignItems: 'center' },
+  circle: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  label: {
+    marginTop: 3,
+    maxWidth: MARKER_WIDTH,
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: -0.1,
+    textShadowRadius: 3,
+    textShadowOffset: { width: 0, height: 0 },
+  },
+  score: { fontFamily: fonts.displayMedium, fontWeight: '500', fontSize: 12 },
+  rank: {
+    position: 'absolute',
+    top: -5,
+    left: -6,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  rankText: { fontSize: 10, fontWeight: '800' },
+});

@@ -1,0 +1,216 @@
+// App state + the mock backend. Every write is optimistic and persisted locally.
+//
+// The live backend (Supabase RPCs, M2) will implement the same `Api` actions;
+// screens only ever call `api.*` and read via `useStore`, so swapping is local
+// to this folder.
+
+import { useSyncExternalStore } from 'react';
+
+import { neighborhoodAt } from '@/lib/neighborhoods';
+import { rankScore, type Rater } from '@/lib/rank';
+import { clampScore } from '@/lib/score';
+import type { Category, LatLng, Person, Place, Thought, Visit } from '@/lib/types';
+
+import { ME, PEOPLE, PLACES, SEED_THOUGHTS, SEED_VISITS } from './seed';
+import { storage } from './storage';
+
+export type State = {
+  meId: string;
+  people: Person[];
+  places: Map<string, Place>;
+  visits: Visit[];
+  thoughts: Thought[];
+};
+
+const KEY = 'places.mock.v1';
+const today = () => new Date().toISOString().slice(0, 10);
+
+function initial(): State {
+  const base: State = {
+    meId: ME,
+    people: PEOPLE,
+    places: new Map(PLACES.map((p) => [p.id, p])),
+    visits: SEED_VISITS,
+    thoughts: SEED_THOUGHTS,
+  };
+  const saved = storage.get(KEY);
+  if (!saved) return base;
+  try {
+    const s = JSON.parse(saved) as { places: Place[]; visits: Visit[]; thoughts: Thought[] };
+    return { ...base, places: new Map(s.places.map((p) => [p.id, p])), visits: s.visits, thoughts: s.thoughts };
+  } catch {
+    return base;
+  }
+}
+
+let state = initial();
+const listeners = new Set<() => void>();
+
+function commit(next: State) {
+  state = next;
+  listeners.forEach((l) => l());
+  storage.set(
+    KEY,
+    JSON.stringify({ places: [...next.places.values()], visits: next.visits, thoughts: next.thoughts }),
+  );
+}
+
+export function useStore<T>(select: (s: State) => T): T {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => select(state),
+    () => select(state),
+  );
+}
+
+export const getState = () => state;
+
+const uid = (prefix: string) => `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+function upsertVisit(visits: Visit[], next: Visit): Visit[] {
+  const i = visits.findIndex((v) => v.userId === next.userId && v.placeId === next.placeId);
+  if (i === -1) return [...visits, next];
+  const copy = visits.slice();
+  copy[i] = next;
+  return copy;
+}
+
+export type PinInput = {
+  name: string;
+  category: Category;
+  coord: LatLng;
+  address?: string;
+  /** null = "Not yet" (want to go). */
+  score: number | null;
+  thought?: string;
+  existingPlaceId?: string;
+};
+
+export const api = {
+  /** One call for the most important action in the app (mirrors `rpc pin_place`). */
+  pinPlace(input: PinInput): string {
+    const s = state;
+    let placeId = input.existingPlaceId;
+    let places = s.places;
+    if (!placeId) {
+      placeId = uid('p');
+      places = new Map(places);
+      places.set(placeId, {
+        id: placeId,
+        name: input.name.trim(),
+        category: input.category,
+        coord: input.coord,
+        address: input.address,
+        neighborhoodId: neighborhoodAt(input.coord)?.id ?? 'unknown',
+      });
+    }
+    const prev = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
+    const been = input.score !== null;
+    const visits = upsertVisit(s.visits, {
+      userId: s.meId,
+      placeId,
+      status: been ? 'been' : 'want',
+      score: been ? clampScore(input.score!) : null,
+      visitCount: been ? Math.max(1, prev?.visitCount ?? 0) : 0,
+      firstVisitedOn: been ? (prev?.firstVisitedOn ?? today()) : null,
+      updatedAt: new Date().toISOString(),
+    });
+    const body = input.thought?.trim();
+    const thoughts = body
+      ? [...s.thoughts, { id: uid('t'), userId: s.meId, placeId, visitedOn: today(), body, shared: false }]
+      : s.thoughts;
+    commit({ ...s, places, visits, thoughts });
+    return placeId;
+  },
+
+  rescore(placeId: string, score: number) {
+    const s = state;
+    const prev = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
+    commit({
+      ...s,
+      visits: upsertVisit(s.visits, {
+        userId: s.meId,
+        placeId,
+        status: 'been',
+        score: clampScore(score),
+        visitCount: Math.max(1, prev?.visitCount ?? 0),
+        firstVisitedOn: prev?.firstVisitedOn ?? today(),
+        updatedAt: new Date().toISOString(),
+      }),
+    });
+  },
+
+  beenAgain(placeId: string) {
+    const s = state;
+    const prev = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
+    if (!prev || prev.status !== 'been') return;
+    commit({ ...s, visits: upsertVisit(s.visits, { ...prev, visitCount: prev.visitCount + 1, updatedAt: new Date().toISOString() }) });
+  },
+
+  wantToGo(placeId: string) {
+    const s = state;
+    if (s.visits.some((v) => v.userId === s.meId && v.placeId === placeId)) return;
+    commit({
+      ...s,
+      visits: [
+        ...s.visits,
+        { userId: s.meId, placeId, status: 'want', score: null, visitCount: 0, firstVisitedOn: null, updatedAt: new Date().toISOString() },
+      ],
+    });
+  },
+
+  addThought(placeId: string, body: string) {
+    const s = state;
+    if (!body.trim()) return;
+    commit({ ...s, thoughts: [...s.thoughts, { id: uid('t'), userId: s.meId, placeId, visitedOn: today(), body: body.trim(), shared: false }] });
+  },
+
+  toggleThoughtShared(id: string) {
+    const s = state;
+    commit({ ...s, thoughts: s.thoughts.map((t) => (t.id === id ? { ...t, shared: !t.shared } : t)) });
+  },
+
+  removePlace(placeId: string) {
+    const s = state;
+    commit({
+      ...s,
+      visits: s.visits.filter((v) => !(v.userId === s.meId && v.placeId === placeId)),
+      thoughts: s.thoughts.filter((t) => !(t.userId === s.meId && t.placeId === placeId)),
+    });
+  },
+
+  resetDemo() {
+    storage.set(KEY, '');
+    commit({ ...initial(), visits: SEED_VISITS, thoughts: SEED_THOUGHTS, places: new Map(PLACES.map((p) => [p.id, p])) });
+  },
+};
+
+/**
+ * Mock stand-in for the `leaderboard_city` materialized view. In mock mode every
+ * seeded person counts as an eligible rater; the live rule lives in SQL.
+ */
+export function mockRanking(s: State, limit = 25): string[] {
+  const raters = new Map<string, Rater>();
+  for (const p of s.people) {
+    const all = s.visits.filter((v) => v.userId === p.id && v.score !== null).map((v) => v.score!);
+    raters.set(p.id, { allScores: all, eligible: all.length >= 5 });
+  }
+  const byPlace = new Map<string, { rater: Rater; score: number; verified: boolean }[]>();
+  for (const v of s.visits) {
+    if (v.status !== 'been' || v.score === null) continue;
+    const r = raters.get(v.userId);
+    if (!r) continue;
+    const arr = byPlace.get(v.placeId) ?? [];
+    arr.push({ rater: r, score: v.score, verified: true });
+    byPlace.set(v.placeId, arr);
+  }
+  return [...byPlace.entries()]
+    .filter(([, ratings]) => ratings.length >= 2)
+    .map(([placeId, ratings]) => [placeId, rankScore(ratings, 7, 2)] as const)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([placeId]) => placeId);
+}

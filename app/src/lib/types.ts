@@ -1,0 +1,71 @@
+// Domain types shared by the app, the mock backend and the pure math modules.
+// Keep this file free of React Native imports so `node --test` can load it.
+
+export type Category =
+  | 'food'
+  | 'coffee'
+  | 'bar'
+  | 'music'
+  | 'museum'
+  | 'park'
+  | 'view'
+  | 'shop'
+  | 'other';
+
+export type LatLng = { latitude: number; longitude: number };
+
+export type Neighborhood = {
+  id: string;
+  name: string;
+  borough: 'Manhattan' | 'Brooklyn' | 'Queens' | 'Bronx' | 'Staten Island';
+  center: LatLng;
+};
+
+export type Place = {
+  id: string;
+  name: string;
+  category: Category;
+  coord: LatLng;
+  neighborhoodId: string;
+  address?: string;
+};
+
+export type Person = {
+  id: string;
+  handle: string;
+  name: string;
+  /** Index into tokens.personColors. */
+  color: number;
+};
+
+/** One row per person per place: "I've been" (with a score) or "I want to go". */
+export type Visit = {
+  userId: string;
+  placeId: string;
+  status: 'been' | 'want';
+  /** 0–10; null when status is 'want'. */
+  score: number | null;
+  visitCount: number;
+  /** ISO date (day precision). Private to the owner. */
+  firstVisitedOn: string | null;
+  updatedAt: string;
+};
+
+/** A dated line in someone's journal for a place. Private unless shared. */
+export type Thought = {
+  id: string;
+  userId: string;
+  placeId: string;
+  visitedOn: string;
+  body: string;
+  shared: boolean;
+};
+
+export type Lens =
+  | { kind: 'me' }
+  | { kind: 'friends' }
+  | { kind: 'nyc' }
+  | { kind: 'person'; id: string };
+
+/** How a place should be drawn under the current lens. */
+export type MarkerRole = 'mine' | 'want' | 'theirs' | 'both' | 'context' | 'rank';

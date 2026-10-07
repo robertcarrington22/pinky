@@ -1,0 +1,304 @@
+// The app is one screen: the map, floating chrome, and one sheet.
+import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
+import * as Haptics from 'expo-haptics';
+import * as Location from 'expo-location';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Glyph';
+import { SheetInput } from '@/components/SheetInput';
+import { PlacesMap } from '@/components/map/PlacesMap';
+import type { CameraState, PlacesMapHandle } from '@/components/map/types';
+import { fetchDirectoryPois } from '@/data/nearby';
+import { getState, mockRanking, useStore, type State } from '@/data/store';
+import { AddPlace } from '@/features/add/AddPlace';
+import { FaceRow, lensKey } from '@/features/lens/FaceRow';
+import { MapControls, NeighborhoodTitle } from '@/features/map/Overlay';
+import { useMapLayer } from '@/features/map/useMapLayer';
+import { PlaceCard } from '@/features/place/PlaceCard';
+import { FriendsPanel, NycPanel, PersonPanel, SearchResults, YouPanel } from '@/features/sheet/panels';
+import type { Bubble } from '@/lib/bubbles';
+import { itemsForLens } from '@/lib/lens';
+import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
+import { mergeNearby, type Poi } from '@/lib/poi';
+import type { LatLng, Lens } from '@/lib/types';
+import { radius, usePalette } from '@/theme';
+
+// Williamsburg: where most of Jess's first months happened. Used until we know where you are.
+const BOROUGH_ZOOM = 12.4;
+const FALLBACK: CameraState = { center: { latitude: 40.7128, longitude: -73.9555 }, zoom: 14.6 };
+
+export default function MapScreen() {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  const map = useRef<PlacesMapHandle>(null);
+  const sheet = useRef<BottomSheet>(null);
+
+  const meId = useStore((s) => s.meId);
+  const people = useStore((s) => s.people);
+  const places = useStore((s) => s.places);
+  const visits = useStore((s) => s.visits);
+  const thoughts = useStore((s) => s.thoughts);
+  const s: State = useMemo(() => ({ meId, people, places, visits, thoughts }), [meId, people, places, visits, thoughts]);
+
+  const [lens, setLens] = useState<Lens>({ kind: 'me' });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<LatLng | null>(null);
+  const [session, setSession] = useState(0); // one per press-and-hold, keys the add form
+  const [nearby, setNearby] = useState<Poi[] | null>(null);
+  const [picked, setPicked] = useState<Poi | null>(null);
+  const [lookFailed, setLookFailed] = useState(false);
+  const [lookTry, setLookTry] = useState(0);
+  const [query, setQuery] = useState('');
+  const [zoom, setZoom] = useState(FALLBACK.zoom);
+  const [hoodId, setHoodId] = useState<string | null>(neighborhoodAt(FALLBACK.center)?.id ?? null);
+  const [is3d, setIs3d] = useState(false);
+
+  const me = people.find((x) => x.id === meId)!;
+  const friends = people.filter((x) => x.id !== meId);
+  const ranking = useMemo(() => mockRanking(s), [s]);
+  const items = useMemo(() => itemsForLens(lens, { meId, places, visits, ranking }), [lens, meId, places, visits, ranking]);
+  const { layer } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
+
+  // "What's here?": name the real places around the press so you can pick one.
+  useEffect(() => {
+    if (!draft) return;
+    let live = true;
+    fetchDirectoryPois(draft).then((dir) => {
+      if (!live) return;
+      setLookFailed(dir === null);
+      setNearby(mergeNearby(draft, [...getState().places.values()], dir ?? []));
+    });
+    return () => {
+      live = false;
+    };
+  }, [draft, lookTry]);
+
+  const startDraft = useCallback((coord: LatLng | null) => {
+    setDraft(coord);
+    setNearby(null);
+    setPicked(null);
+    setLookFailed(false);
+  }, []);
+
+  const peek = 162 + insets.bottom; // handle + search + faces, nothing cut off
+  const snapPoints = useMemo(() => [peek, '52%', '68%', '92%'], [peek]);
+  const halfOffset = 150; // keep flown-to places above the half-height sheet
+
+  const onCamera = useCallback((c: CameraState) => {
+    setZoom((z) => (Math.abs(z - c.zoom) > 0.04 ? Math.round(c.zoom * 20) / 20 : z));
+    const n = c.zoom >= 10 ? (neighborhoodAt(c.center, c.zoom < BOROUGH_ZOOM ? 6000 : 2600)?.id ?? null) : null;
+    setHoodId((prev) => (prev === n ? prev : n));
+  }, []);
+
+  // Open where you are, like Apple Maps. Location is used for the camera only, never stored.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') return;
+      const pos = await Location.getLastKnownPositionAsync();
+      if (pos && neighborhoodAt(pos.coords)) map.current?.flyTo(pos.coords, { zoom: 14.6 });
+    })().catch(() => undefined);
+  }, []);
+
+  const select = useCallback(
+    (placeId: string) => {
+      const place = places.get(placeId);
+      if (!place) return;
+      startDraft(null);
+      setSelectedId(placeId);
+      sheet.current?.snapToIndex(1);
+      map.current?.flyTo(place.coord, { zoom: Math.max(zoom, 16.4), pitch: 52, offsetY: halfOffset });
+    },
+    [places, zoom, startDraft],
+  );
+
+  const onLongPress = useCallback((coord: LatLng) => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSelectedId(null);
+    setQuery('');
+    startDraft(coord);
+    setSession((n) => n + 1);
+    sheet.current?.snapToIndex(2); // 68%: the dropped pin stays visible above the form
+    // Close enough that the places around your finger spread out and can be named.
+    map.current?.flyTo(coord, { zoom: Math.max(zoom, 17.4), offsetY: 270 });
+  }, [zoom, startDraft]);
+
+  const onPressBubble = useCallback((b: Bubble) => {
+    const coords = b.memberIds.map((id) => places.get(id)?.coord).filter((c): c is LatLng => !!c);
+    if (coords.length === 1) map.current?.flyTo(coords[0], { zoom: 15.5 });
+    else map.current?.fitTo(coords, { bottomInset: peek });
+  }, [places, peek]);
+
+  const closeCard = useCallback(() => {
+    setSelectedId(null);
+    startDraft(null);
+    sheet.current?.snapToIndex(0);
+    if (is3d) return;
+    map.current?.setPitch(0);
+  }, [is3d, startDraft]);
+
+  const changeLens = (l: Lens) => {
+    setSelectedId(null);
+    setLens(l);
+  };
+
+  const fitShared = () => {
+    const coords = items.filter((i) => i.role === 'both').map((i) => i.place.coord);
+    if (coords.length) map.current?.fitTo(coords, { bottomInset: peek });
+  };
+
+  const locate = async () => {
+    if (Platform.OS === 'web') return map.current?.flyTo(FALLBACK.center, { zoom: 14.6 });
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== 'granted') return;
+    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    map.current?.flyTo(pos.coords, { zoom: 15.2, pitch: is3d ? 55 : 0 });
+  };
+
+  // Zoomed out, the title names the borough instead ("BROOKLYN · 31 of your places").
+  // While adding or viewing a place, the title names that place's neighborhood.
+  const focusHoodId = draft ? (neighborhoodAt(draft)?.id ?? hoodId) : selectedId ? (places.get(selectedId)?.neighborhoodId ?? hoodId) : hoodId;
+  const titleNeighborhood = focusHoodId ? neighborhoodById(focusHoodId) : undefined;
+  const boroughScale = zoom < BOROUGH_ZOOM && !!titleNeighborhood;
+  const inTitle = (placeHood: string) =>
+    boroughScale ? neighborhoodById(placeHood)?.borough === titleNeighborhood?.borough : placeHood === focusHoodId;
+  const hoodCount = focusHoodId ? items.filter((i) => i.role !== 'context' && inTitle(i.place.neighborhoodId)).length : 0;
+  const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : lens.kind === 'nyc' ? 'top places' : 'places on this map';
+
+  const mode = draft ? 'add' : selectedId ? 'place' : query.trim() ? 'search' : 'lens';
+  const person = lens.kind === 'person' ? people.find((x) => x.id === lens.id) : undefined;
+
+  return (
+    <View style={[styles.root, { backgroundColor: p.bg }]}>
+      <PlacesMap
+        ref={map}
+        palette={p}
+        layer={layer}
+        draftPin={picked?.coord ?? draft}
+        // Places already on your map have their own marker; don't name them twice.
+        ghosts={draft ? (nearby ?? []).filter((g) => !g.placeId || !visits.some((v) => v.userId === meId && v.placeId === g.placeId)) : []}
+        pickedGhostId={picked?.id ?? null}
+        onPressGhost={(poi) => setPicked((cur) => (cur?.id === poi.id ? null : poi))}
+        initialCamera={FALLBACK}
+        onCamera={onCamera}
+        onLongPress={onLongPress}
+        onPressPlace={select}
+        onPressBubble={onPressBubble}
+        onPressMap={() => {
+          if (selectedId) closeCard();
+        }}
+        onDraftMoved={startDraft}
+      />
+
+      <NeighborhoodTitle
+        name={(boroughScale ? titleNeighborhood?.borough : titleNeighborhood?.name) ?? null}
+        borough={titleNeighborhood?.borough}
+        count={hoodCount}
+        noun={noun}
+      />
+      <MapControls
+        is3d={is3d}
+        onLocate={locate}
+        onToggle3d={() => {
+          setIs3d((v) => !v);
+          map.current?.setPitch(is3d ? 0 : 58);
+        }}
+      />
+
+      <BottomSheet
+        ref={sheet}
+        index={0}
+        snapPoints={snapPoints}
+        enableDynamicSizing={false}
+        animateOnMount={false}
+        keyboardBehavior="extend"
+        keyboardBlurBehavior="restore"
+        android_keyboardInputMode="adjustResize"
+        backgroundComponent={({ style }) => <Glass style={[style, { borderRadius: 28 }]} intensity={80} />}
+        handleIndicatorStyle={{ backgroundColor: p.ink3, width: 40 }}
+        style={styles.sheetShadow}
+      >
+        {(mode === 'lens' || mode === 'search') && (
+          <View>
+            <View style={[styles.search, { backgroundColor: p.fill }]}>
+              <Icon name="magnify" size={20} color={p.ink2} />
+              <SheetInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search your places & thoughts"
+                placeholderTextColor={p.ink3}
+                style={[styles.searchInput, { color: p.ink }]}
+                onFocus={() => sheet.current?.snapToIndex(3)}
+                returnKeyType="search"
+              />
+              {query.length > 0 && (
+                <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
+                  <Icon name="close-circle" size={18} color={p.ink3} />
+                </Pressable>
+              )}
+            </View>
+            {mode === 'lens' && (
+              <FaceRow
+                me={me}
+                friends={friends}
+                lens={lens}
+                onChange={changeLens}
+                onPressMeAgain={() => sheet.current?.snapToIndex(1)}
+              />
+            )}
+          </View>
+        )}
+        <BottomSheetScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+          {mode === 'add' && draft && (
+            <AddPlace
+              key={session}
+              s={s}
+              coord={draft}
+              nearby={nearby}
+              lookFailed={lookFailed}
+              onRetryLook={() => {
+                setNearby(null);
+                setLookTry((n) => n + 1);
+              }}
+              picked={picked}
+              onPick={setPicked}
+              onCancel={closeCard}
+              onSaved={(id) => {
+                startDraft(null);
+                setLens({ kind: 'me' });
+                setSelectedId(id);
+                sheet.current?.snapToIndex(1);
+              }}
+            />
+          )}
+          {mode === 'place' && selectedId && <PlaceCard s={s} placeId={selectedId} onClose={closeCard} />}
+          {mode === 'search' && <SearchResults s={s} query={query} onSelect={select} />}
+          {mode === 'lens' && lens.kind === 'me' && <YouPanel s={s} onSelect={select} />}
+          {mode === 'lens' && lens.kind === 'friends' && <FriendsPanel s={s} items={items} onSelect={select} />}
+          {mode === 'lens' && lens.kind === 'nyc' && <NycPanel items={items} neighborhoodId={hoodId} onSelect={select} />}
+          {mode === 'lens' && person && <PersonPanel s={s} person={person} items={items} onSelect={select} onFitShared={fitShared} />}
+        </BottomSheetScrollView>
+      </BottomSheet>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  sheetShadow: { shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 14,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    height: 44,
+    borderRadius: radius.md,
+  },
+  searchInput: { flex: 1, fontSize: 16.5, height: 44 },
+});

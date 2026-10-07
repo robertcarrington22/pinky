@@ -1,0 +1,312 @@
+# Places — Design Doc v0.1
+
+*Status: for Robert's review. No app code written yet. 2026-10-06.*
+
+**One line:** Apple Maps, except the map is your record of New York (every place you chose to add, with your 0–10 score) and you can lay your friends' maps over it.
+
+> **v0.2 (Oct 7):** Robert picked the user: a young New Yorker, new to the city, who wants to *remember where they've been and what they thought*. §11 reworks the layout and features around that, and supersedes earlier sections where they conflict.
+
+---
+
+## 1. What the field taught us
+
+| Product | Steal | Avoid |
+|---|---|---|
+| **Apple Maps** (iOS 26) | Hold → pin drops → card slides up. Fine-tune by *moving the map under a fixed pin*. Compact card with one main action. Native label priority: when two collide the lower-priority one hides, and on a tie the one farther from screen center hides. | iOS 26 *Visited Places* auto-detects visits; it's patchy, opt-in, EU-blocked. We're manual and deliberate. |
+| **Google Maps** | Long-press dropped-pin card. Collaborative list sharing in one tap. Our markers should hide the basemap's own label for the same spot. | Local Guides points → spam and point-farming. Timeline's March 2025 data loss → trust cost of server-only history. |
+| **Corner** (NYC, ~250k users, $7.5M+) | Map shows only places people actually saved; import to fight cold start. | Our closest competitor, and it has no scores, no your-map-plus-a-friend's overlay, no taste match, no dares, no leaderboard. That's our wedge. |
+| **Beli** (1.1M MAU) | A crisp number is addictive. | Pairwise "which was better?" chores, food-only, leaderboards ranking *people* by volume, streaks. |
+| **Mapstr** | Follow someone's map like a profile; tag filters. | Solo bookmarking; little social pull. |
+| **Snap Map** | Place Loyalty badges (Apr 2026): percentile from *verified repeat visits*, private by default, a signal that's hard to game. | 2017 backlash: anything that reads as "where people are now." |
+| **Swarm** | Mayorships went from global to *friends-only* because global ones invited fake check-ins. | Check-in chores. |
+| **Instagram Map** (Aug 2025) | — | Senators demanded it be pulled despite opt-in. **Lesson: never show live or "last active" location, never fine-grained times.** |
+| **Partiful / Airbuds** | Link that works fully for non-users → install later (model for dares). Small-circle social is where Gen Z is. | — |
+
+**Is "open to a map of your own places" new?** No. Mapstr and Corner do it, and Google draws your saved places on its main map. The innovation is the **score on every place + your map overlaid with a friend's + dares + a fair neighborhood leaderboard**. The familiar first screen is a feature: no tutorial needed.
+
+---
+
+## 2. Three directions for the core screens
+
+All three share one full-bleed native map, a persistent Apple Maps-style bottom sheet, press-and-hold to add, and a camera that never moves when you switch what's on it.
+
+### Direction A: "Lenses" (the founder's sketch)
+
+```
+┌─────────────────────────────┐
+│ (me)  Mine · Friends · Disc. ✉│  ← text tabs, swipe the strip
+│ [ Search your places      ]  │
+│ (Coffee)(Food)(Bar)(Park)…   │
+│                              │
+│      ☕ Devoción             │
+│              🍕 Lucali       │
+│   🌳 Domino Park             │
+│                         (◎)  │
+│ ▔▔▔▔▔ sheet ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ │
+└─────────────────────────────┘
+Friends tab adds an avatar row + "Maya · 23 in common · 81% match"
+```
+- **Good:** three clear modes; cheap to explain.
+- **Bad:** "Friends" is a two-step choice (tab, then which friend). Horizontal swipes on the strip and sheet compete with map panning and the sheet's own drag. TikTok tabs on top of a maps app feel borrowed, not native. Five rows of chrome cover the top of the map (avatar, tabs, search, chips, friend row).
+
+### Direction B: "Faces" (recommended)
+
+No tabs. The question the app answers is **"whose map am I looking at?"**, so the switcher is a row of faces in the sheet's peek state, right under search, where Apple Maps puts its search.
+
+```
+┌─────────────────────────────┐
+│                         (◉)  │  ← map controls only
+│      ☕ Devoción             │
+│              🍕 Lucali  9    │
+│   🌳 Domino Park             │
+│                         (◎)  │
+│ ╭───────── ── ────────────╮ │
+│ │ 🔍 Search places          │ │  ← peek
+│ │ (You•2) (Friends) (NYC)   │ │
+│ │ (Maya) (Sam) (Jo) (Ari) → │ │
+│ ╰───────────────────────────╯ │
+└─────────────────────────────┘
+Tap Maya → map shows your places + hers. Sheet line:
+  "Maya · 23 in common · 81% match"
+Tap NYC → top places for what's on screen ("Top in Greenpoint")
+```
+- **You:** your map. The badge (•2) means 2 dares waiting. Tap **You** again to open your profile card in the sheet (count, neighborhoods, dares, settings). No separate profile tab or inbox icon.
+- **Friends:** everyone you follow at once; markers carry a tiny face stack ("Maya +3").
+- **Individual faces:** your map overlaid with theirs.
+- **NYC:** the leaderboard *for the area on screen*. Pan to Greenpoint and it's the best of Greenpoint, with the neighborhood name in the sheet header and a citywide toggle.
+- Horizontal swipe only scrolls the face row, so it never fights the map. The camera stays put; markers cross-fade (~150 ms) and shared places pop in with a light haptic tick.
+- **Good:** one control, one tap to any lens, Apple Maps grammar (search + sheet + map), thumb-reachable, the leaderboard is spatial instead of a separate list screen.
+- **Bad:** the face row needs care at 50+ friends (sort by recent activity + search). "NYC" as a face is a new idea; it needs a city glyph, not a photo.
+
+### Direction C: "One map, people in the cards"
+
+Never switch lenses. Your map is always the map. Friends appear as small face dots *on your markers and on theirs* (e.g. "Maya ●" next to Lucali). You see a friend's full map by opening their profile, which pushes a separate map screen. Discover is a sheet section.
+- **Good:** the most Apple-pure; zero modes.
+- **Bad:** the overlap, our core magic, becomes buried and cluttered: every marker gains face dots, so Midtown turns to noise. Friend maps open as separate screens and lose the "same block through their eyes" moment.
+
+### Recommendation: **B (Faces)**, keeping A's best idea (the camera never moves and layers cross-fade) and C's restraint (your own places are always present, just quiet on others' lenses).
+
+---
+
+## 3. Key interaction specs (for B)
+
+**Adding a place: target 10 seconds.**
+1. Press and hold the exact spot. Haptic, and a pin drops *at the touch point* (`onLongPress` coordinate, never GPS).
+2. The sheet rises to half. Name field focused, keyboard up. Above it, at most one quiet suggestion: **"Lucali · 12 people added this"** (an existing place within 40 m, or Apple's own POI name for that spot). One tap fills it and links to it.
+3. Category chips (Food · Coffee · Bar · Museum · Park · Shop · View · Other), pre-guessed from the suggestion or the name.
+4. Address pre-filled by reverse-geocoding the **pin** (editable, optional). Neighborhood shown, not editable.
+5. Score: one row of 0–10 tappable numbers (one tap, haptic per step, and you can drag across it). Faster than a slider and exact. Then **Save**.
+6. "Move" (Apple's pattern): drag the map under a fixed pin before saving.
+
+**Markers.** Round category glyph + name, never teardrops.
+
+| Lens | Your places | Their places | Both |
+|---|---|---|---|
+| **You** | Glyph in category color + name + score in secondary weight: `🍕 Lucali 9` | — | — |
+| **A friend** | Small, gray outline, unlabeled until zoomed in | Filled in **their** color, labeled | **Accent fill, 1.25×, white glyph, always labeled.** Tap → "You 9 · Maya 8" |
+| **Friends** | Same as above | Filled + tiny face stack | Accent if 3+ friends scored it ≥ 8 |
+| **NYC** | Quiet outline | — | Rank chip on the top 10 in view: `1 Lucali` |
+
+- **Score is a number, not a color.** *Change from PROMPT.md*: red/amber/green/gold fails red-green colorblind users (about 1 in 12 men) and collides with person colors. Score instead drives **label priority and size**: 9–10 get a subtle ring and always keep their name, and 0–3 shrink and lose their name first. Your favorites literally rise out of the map.
+- **Shared vs. theirs vs. yours is encoded three ways** (fill, size, label rule), not hue alone, so it reads in grayscale. Person colors come from an Okabe-Ito-based colorblind-safe palette, picked at signup.
+- **Density:** cluster zoomed-out (count bubble), viewport-cull, and use iOS `displayPriority` (score, shared, rank) so Apple's engine hides colliding labels for us.
+
+**Privacy surface.** Others never see times finer than "this week," never a live position, never a trail. Any place can be marked **Only me**.
+
+---
+
+## 4. Decisions on the open questions
+
+| Question | Decision | Why |
+|---|---|---|
+| **Social graph** | Asymmetric follows with **approve-to-follow on by default** (one-tap approve / follow back). Overlap and taste match only between people who can see each other. | *Change from PROMPT.md (public default).* A map of the places you go reveals your home block and routine; the Instagram Map lesson. Friends find you via contacts, so approval costs a tap, not reach. The leaderboard still uses everyone's eligible scores anonymously. |
+| **Place identity** | Canonical `places` rows. Dedupe at pin time (40 m + trigram, plus Apple POI ID on iOS when available). Each visit stores the name *you* typed; the place's public name is the **most common name among its visitors**. A nightly merge job handles near-duplicates. | No database searching for users. One troll can't rename Lucali. "lucali pizza" and "Lucali" converge. |
+| **Taste match** | Compare each person's scores *relative to their own average*. `raw = 1 − mean(|dA − dB|)/4`, clamped to 0–1, then shrunk toward 50% when you share few places: `50 + (raw − 0.5)·n/(n+3)·100`. Show "—" under 3 shared. | *Change from PROMPT.md.* The sketch's formula puts almost every pair at 80–90% (scores bunch at 6–9), so the number means nothing. This one puts a random pair near 50% and genuinely similar taste in the 80s, and a generous scorer and a harsh one who agree on the *order* still match. Constants live in one SQL function with unit tests. |
+| **Places in common** | Count of places both have scored (excluding "Only me"). | Simple, honest. |
+| **Leaderboard** | (1) **Eligible raters only**: account ≥ 7 days and ≥ 5 places in ≥ 2 neighborhoods. (2) **Centre each rater** (subtract their shrunk personal bias), so an account that rates everything 10 adds ~no signal. (3) **Weight**: 1.0 if the score was made near the place (device within 150 m at pin time, never stored), 0.5 otherwise. (4) **Bayesian average** toward the city mean with m = 5. (5) Minimum 5 eligible raters citywide, 3 per neighborhood. Refreshed every 10 min. | A business's friends would need week-old accounts with varied histories, rating from the spot, *and* they get shrunk. One 10/10 never beats forty 8.5s. Rank places, never people (the Beli/Local Guides lesson). |
+| **Cold start** | (1) Onboarding: "Add 3 places you love," and the map is instantly yours. (2) ~30 founding raters seed the NYC lens before launch; thin neighborhoods say "Not enough votes yet" honestly. (3) Dares to non-users open a real web page (Partiful model). (4) v1.1: import Google Maps saved places. | Day one works solo as a beautiful personal record; social and city layers fill in. |
+| **Navigation** | Direction B. | §2. |
+| **North star** | **Weekly active pinners** (added or rescored ≥ 1 place in 7 days), reported with the share who have ≥ 1 mutual follow. | Pinning is the input everything else (overlap, match, leaderboard) depends on; the social share shows whether it's the social product or a solo diary. |
+
+---
+
+## 5. Stack
+
+Keep the reference stack: **Expo SDK 57 (RN 0.86) + Expo Router + TypeScript, Supabase (Postgres/PostGIS, RLS, edge functions, pg_cron), react-native-maps 1.27 with Apple Maps / Google Maps.** It's the same stack as shake-on-it on this machine.
+
+- **Map: react-native-maps, but gated by a spike.** It's the only mature option with long-press on iOS *and* the real Apple Maps look; iOS `displayPriority` gives native label collision. Its weakness is that custom markers are live views on Apple Maps, and hundreds in Midtown may stutter. **First task of M0:** render 400 seed markers in Midtown and pass a gate of 60 fps pan on an iPhone 13 and a lens switch under 200 ms. If it fails → **Plan B: a small Expo Module over `MKMapView`** (native annotation views, clustering, fades). `expo-maps` is still alpha and has no iOS long-press, so it's ruled out. Mapbox breaks the Apple look.
+- **Sheet:** @gorhom/bottom-sheet v5 (proven persistent, non-modal, Apple Maps-style). Spike `@expo/ui`'s native sheet at the same time; switch if it can stay up non-modally.
+- **Data:** TanStack Query with a persisted cache (expo-sqlite), so your own places render offline and before any network call.
+- **Borrowed from shake-on-it:** phone OTP and session storage, push-token RPCs, web invite completion, claiming waiting invites by phone after signup, and one `Api` interface with live and **mock** implementations (`EXPO_PUBLIC_MOCK=1`).
+- **Not borrowed:** its schema lives only in the remote project (no migrations or types). Here, migrations are the source of truth, types are generated, and there are pgTAP tests. Add **Sign in with Apple** and **universal links** (shake-on-it has neither; dares need links that open the app).
+
+---
+
+## 6. Data model (Postgres, migrations = source of truth)
+
+```sql
+profiles      (id uuid pk → auth.users, handle unique, display_name, avatar_url,
+               color smallint,            -- index into colorblind-safe palette
+               follow_approval bool default true, created_at)
+neighborhoods (id, nta_code unique, name /*friendly*/, borough, geom MultiPolygon) -- NYC 2020 NTAs
+places        (id uuid, name /*derived: modal visitor name*/, category place_category,
+               location geography(Point) /*GIST*/, neighborhood_id /*trigger ST_Covers*/,
+               address, apple_place_id text unique null, merged_into uuid null,
+               created_by, created_at)
+visits        (user_id, place_id, pk(user_id, place_id),
+               score smallint 0..10, name_given text, note ≤280,
+               verified bool,             -- device within 150 m at pin time; coords discarded
+               only_me bool default false, created_at, updated_at)
+score_history (id, user_id, place_id, score, at)          -- append-only, trigger; never shown to others
+saves         (user_id, place_id, source 'friend'|'nyc'|'dare', created_at)  -- "want to try"
+follows       (follower_id, followee_id, status 'pending'|'accepted', created_at)
+dares         (id, from_user, to_user null, to_phone_hash null, invite_code unique,
+               place_id, message ≤140, status 'open'|'accepted'|'completed'|'declined'|'expired',
+               created_at, completed_at, completion_score)
+activity      (id, actor_id, kind, place_id, target_user, created_week date, payload) -- week granularity only
+push_tokens   (user_id, token, platform)
+-- materialized: leaderboard_city, leaderboard_neighborhood (pg_cron, 10 min)
+```
+
+**RPCs** (one round trip each, all RLS-respecting):
+- `pin_place(...)` → link or create the place, upsert the visit, compute `verified`, complete any matching dare
+- `nearby_places(lat, lng)` → up to 3 suggestions
+- `map_layer(lens, bbox)` → markers tagged `mine|theirs|both|rank`
+- `overlap(other)` → `{in_common, taste_match}` + ID sets
+- `leaderboard(bbox|neighborhood, category?)`
+- `send_dare` / `respond_dare`
+
+**RLS:** visits visible to self and to accepted followers (minus `only_me`). Dares visible to the two parties only. Leaderboard is read via aggregate views only. No service key in the app. **pgTAP test per policy and RPC; unit tests for taste match, rank math, and marker priority.**
+
+---
+
+## 7. Plan (vertical slices, each with acceptance tests)
+
+- **M0:** repo, CLAUDE.md, migrations, NYC seed (NTAs + ~300 real places + 20 fake users), mock mode, **map perf spike + gate**, sheet spike.
+- **M1:** press-and-hold add, suggestions, markers, editable score, offline cache.
+- **M2:** auth (phone + Apple), profiles, follows with approval, contacts.
+- **M3:** face row, friend overlay, shared pop-in, in-common + match line.
+- **M4:** dares, push, universal-link invites + web dare page.
+- **M5:** NYC lens and leaderboard math.
+- **M6:** onboarding, dark mode, PostHog loops, EAS → TestFlight.
+
+---
+
+## 8. Main risks
+
+1. **Map performance with hundreds of custom markers on Apple Maps.** Spike first, with Plan B ready (native module). This is the biggest technical risk.
+2. **Privacy perception.** Approve-to-follow, week-granular times, "Only me," no live location, plain copy on what's shared. One bad press cycle ends a social map.
+3. **Empty leaderboard at launch.** Founding raters, honest thresholds, spatial "Top in view" makes small numbers still feel useful.
+4. **Duplicate and garbage place names.** Pin-time suggestions, modal names, merge job; leaderboard requires ≥ 3–5 raters, so a joke name never surfaces.
+5. **Gaming.** Eligibility + centering + proximity weight + shrinkage. Constants in one SQL function, so we can retune without a client release.
+6. **Corner moves first** on scores or overlays. Our moat is the overlay feel + dares growth loop; ship M3–M4 fast.
+7. **Android parity.** No `displayPriority` on Google Maps, so Android needs our own JS label culling. iOS first, Android "works."
+8. **Dare invites via SMS.** Phone numbers are hashed for claiming; respect carrier and App Store rules on contact uploads (explicit opt-in, hash only).
+
+---
+
+## 9. Changes from PROMPT.md (summary)
+
+1. Navigation: faces row in the sheet instead of Mine/Friends/Discover tabs.
+2. Score shown as a number + size/priority, not red-to-gold color.
+3. Taste match centred on each person's average and shrunk (the old formula clusters everyone at 80–90%).
+4. Approve-to-follow by default instead of public.
+5. Place name = most common visitor name; Apple POI ID used for dedupe on iOS.
+6. Activity times coarsened to the week.
+7. Score entry: a tappable 0–10 row instead of a slider.
+8. Leaderboard adds rater centering and proximity weighting.
+9. A map performance spike gates the library choice.
+
+## 10. What I need from you
+
+1. **Direction B (Faces)?** Or do you want A's tabs?
+2. **Approve-to-follow by default**, or public as in the sketch?
+3. **Score as a number** (dropping score colors): OK?
+4. **Founding raters:** can you recruit ~30 NYC friends to rate ~20 places each before launch?
+
+---
+
+## 11. v0.2: built for the newcomer
+
+### Who
+**Jess, 23**, moved from Columbus to a Bushwick sublet in June for a first job. Goes out 3–4 nights a week on recs from coworkers, TikTok, a group chat of college friends who also just moved. Her problems:
+- *"What was that bar with the red booths, LES-ish?"* Names are forgotten within a week.
+- *"Was that pizza actually good or was I just hungry?"* Opinions fade even faster than names.
+- *"I don't know where Greenpoint ends and Williamsburg starts."* She wants to stop feeling like a visitor.
+- Her TikTok saves are 200 places deep and useless.
+
+So the app is **a memory first, then a social map**. The score is the summary, and **the thought is the memory**.
+
+### Layout (one screen, four layers of depth)
+
+```
+┌──────────────────────────────────┐
+│ WILLIAMSBURG              (◉)(3D)│  ← live neighborhood title (crossfades as you pan)
+│ 12 of your places                │
+│                                  │
+│        ☕ Devoción 9              │  ← your places only: Apple POIs hidden,
+│                 🍸 Maison 7       │    base map muted so yours glow
+│   ○ Lilia (want to go)           │  ← hollow = want to go
+│                                  │
+│ ╭──────────────────────────────╮ │
+│ │ 🔍 Search places & thoughts   │ │  peek
+│ │ (You•2) (Friends) (NYC) (Mo)… │ │
+│ ├──────────────────────────────┤ │
+│ │ Your New York · since June    │ │  half: recent thoughts, want-to-go
+│ │ "get the cacio e pepe, sit at │ │
+│ │  the bar" — Lilia · Sep 12    │ │
+│ ╰──────────────────────────────╯ │
+└──────────────────────────────────┘
+```
+
+1. **The map is yours alone.** Apple's own POIs are hidden and the base map is muted (`mutedStandard` on iOS, a matching muted style on Android). Only your places, and the people you choose, are on it. Nothing to filter out.
+2. **A live neighborhood title** (top-left, large display type) updates as you pan: "WILLIAMSBURG · 12 of your places." It teaches the city's geography for free and is the most "I live here now" detail in the app.
+3. **Zoomed out, places become neighborhood bubbles**, one per neighborhood, at the centre of your places there. Each shows **the count plus the 2–3 category icons that dominate it** (Greenpoint: ☕🍸 · 9; LES: 🍸🍕 · 14). Size grows gently with count. Zooming past the threshold (or tapping a bubble) **springs the bubble apart into its places**, which fly from the bubble centre to their real spots. Zooming back out pulls them home. This replaces grid clustering, which slices neighborhoods arbitrarily.
+4. **Tap a place**: the camera flies in with a 45° tilt (buildings come up in 3D), the marker lifts, and the sheet rises with the card.
+
+### Features, in priority order
+1. **Press-and-hold to add (≈ 8 s).** The pin drops under your finger, then: name (with an "Is this Lucali?" suggestion) → **score row `Not yet · 0 … 10`** → **one line: "What did you think?"** → Save.
+   - **"Not yet"** saves it as *want to go* (a hollow marker). That's the TikTok-saves problem solved in the same gesture, with no second flow.
+   - As you scrub the score, a word answers back: 0 *never again*, 3 *meh*, 5 *fine*, 7 *good*, 8 *great*, 9 *obsessed*, 10 *perfect*.
+   - The thought placeholder rotates: *what to order next time* / *who you were with* / *the vibe in five words*.
+2. **Thoughts are a dated journal per place.** Every visit can add a line: "Sep 12: first date w/ J, sit at the bar. Oct 3: came back with mom, still perfect." The card shows them newest-first. **Been again** is one tap (count + optional new line + optional rescore). Thoughts are **private by default**, with a per-thought lock to share with friends.
+3. **Search remembers for you.** Search covers place names *and your thoughts*: typing "red booth" finds the bar. This is the feature Jess would tell a friend about.
+4. **Want to go → Been.** Hollow markers turn solid the moment you score them. Saving a friend's place or accepting a dare also lands it as a hollow marker.
+5. **Faces row** (Direction B) for friends; **NYC** for the leaderboard of what's on screen.
+6. **Dares** (unchanged): the growth loop.
+7. **Later (M6+): Rewind.** Scrub from move-in day to now and watch your map fill in, with bubbles growing neighborhood by neighborhood: a time-lapse of becoming a New Yorker. Built for sharing to Stories. Motion, not a chart.
+8. **Later: neighborhood glow.** At city zoom, neighborhoods you've been to take a faint wash of your color. Needs real NTA polygons (M5).
+
+### Visual language
+- **Type:** Bricolage Grotesque (characterful display: neighborhood title, score numerals, place names on cards) + system SF for UI text, so it stays native.
+- **Chrome:** frosted glass (blur) over the map: sheet, title, controls. Everything floats; nothing is a solid bar.
+- **Markers:** a glass-rimmed circle with a category glyph in its category color, and the name in a heavy-weight label with a soft halo (Apple style) and the score in lighter weight: **Lucali** 9. 9–10 get a thin gold ring and always keep their label. Want to go = hollow ring, dashed.
+- **Motion:** springs everywhere (pin drop bounce, bubble split, card rise); a haptic on drop, on each score step, and on save.
+- **Dark mode is the hero mode.** Most of Jess's places happen at night; the muted dark map with glowing markers is the screenshot.
+
+### Data-model deltas
+- `visits` keeps the current score and adds `status 'been'|'want'` (folding in `saves`), `visit_count`, `first_visited_on`.
+- New `thoughts (id, user_id, place_id, visited_on date, body ≤ 500, shared bool default false, created_at)` with a `tsvector` index for search. RLS: owner always; followers only when `shared`.
+
+---
+
+## 12. v0.3: "What's here?" and what's built
+
+**Press and hold now names the places around your finger** (Robert, Oct 7). The pin drops where you pressed, the camera flies in close, and the real places within ~120 m appear on the map as small named dots, with the same list in the sheet ("Pressed Juicery · right here", "Champion Pizza · 45 m"). Tap one on the map or in the list to take its name, category and address (the pin moves onto it); or ignore them and type your own name ("the good bench at Domino Park"). Places already on Places come first, so picking one also dedupes for free.
+
+- **Data source, production:** a PostGIS copy of the **Foursquare Open Source Places** NYC extract (Apache-2.0) in a `pois` table, queried by the `nearby_pois` RPC. Free, owned, fast, no per-call quota, no third-party call from the phone, and stable ids (`poi_id`) that become the canonical key for places. Needs a one-time load + monthly refresh script (not written yet).
+- **Data source, mock/dev:** OpenStreetMap via the public Overpass API. It rate-limits, so the sheet says "Couldn't look around just now · Try again" and you can always type a name.
+- Considered: Apple's on-device POI search (best names on iOS, but needs a custom native module and gives nothing on Android), Google Places (paid per call), Apple Maps Server API (per-day quota, needs a server token).
+
+**Built so far (mock mode, browser-verified):**
+- muted map with your places only
+- live neighborhood/borough title
+- category markers with score labels and label collision
+- neighborhood bubbles with category icons that merge when crowded and spring apart on zoom
+- face row: You / Friends / NYC / each friend, with the shared-place overlay
+- place card: editable score, Been again, dated thoughts with a private/shared toggle
+- add flow: "What's here?", score row with Not yet, rotating thought prompt
+- search across names and thoughts
+- NYC "Top in {neighborhood}" lens
+
+Backend migrations, RLS and pgTAP tests are written but not yet run (no Docker on this machine).

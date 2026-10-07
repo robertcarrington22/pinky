@@ -1,0 +1,236 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { bubbleSize, bubblesByNeighborhood, mergeOverlapping } from './bubbles.ts';
+import { distanceM, longitudeDeltaForZoom, zoomFromLongitudeDelta } from './geo.ts';
+import { visibleLabels } from './labels.ts';
+import { itemsForLens, scoresFor } from './lens.ts';
+import { neighborhoodAt } from './neighborhoods.ts';
+import { categoryFromOsm, formatDistance, mergeNearby } from './poi.ts';
+import { rankScore, type Rater } from './rank.ts';
+import { applePriority, labelPriority, scoreWord } from './score.ts';
+import { guessCategory, searchPlaces } from './search.ts';
+import { overlap } from './taste.ts';
+import type { Place, Thought, Visit } from './types.ts';
+
+describe('score', () => {
+  it('answers back with a word', () => {
+    assert.equal(scoreWord(0), 'never again');
+    assert.equal(scoreWord(9), 'obsessed');
+    assert.equal(scoreWord(10), 'perfect');
+    assert.equal(scoreWord(null), 'want to go');
+    assert.equal(scoreWord(14), 'perfect');
+  });
+  it('favorites and shared places outrank the rest', () => {
+    assert.ok(labelPriority({ score: 9 }) > labelPriority({ score: 3 }));
+    assert.ok(labelPriority({ score: 5, shared: true }) > labelPriority({ score: 10 }));
+    assert.equal(applePriority(labelPriority({ score: 10 })), 'required');
+    assert.equal(applePriority(labelPriority({ score: 2 })), 'low');
+  });
+});
+
+describe('taste match', () => {
+  const m = (pairs: [string, number][]) => new Map(pairs);
+  it('is null under 3 shared places', () => {
+    assert.deepEqual(overlap(m([['a', 9], ['b', 8]]), m([['a', 9], ['b', 8]])), { inCommon: 2, match: null });
+  });
+  it('rewards agreement on order even when one person scores harsher', () => {
+    const generous = m([['a', 10], ['b', 9], ['c', 8], ['d', 10], ['e', 9], ['f', 8], ['g', 10], ['h', 9]]);
+    const harsh = m([['a', 8], ['b', 7], ['c', 6], ['d', 8], ['e', 7], ['f', 6], ['g', 8], ['h', 7]]);
+    const { inCommon, match } = overlap(generous, harsh);
+    assert.equal(inCommon, 8);
+    assert.ok(match !== null && match >= 75, `expected high match, got ${match}`);
+  });
+  it('lands well below for opposite taste', () => {
+    const a = m([['a', 10], ['b', 3], ['c', 9], ['d', 2], ['e', 10], ['f', 4]]);
+    const b = m([['a', 3], ['b', 10], ['c', 2], ['d', 9], ['e', 4], ['f', 10]]);
+    const { match } = overlap(a, b);
+    assert.ok(match !== null && match <= 40, `expected low match, got ${match}`);
+  });
+});
+
+describe('leaderboard math', () => {
+  const regular = (mean: number): Rater => ({ allScores: Array(20).fill(mean), eligible: true });
+  it('one 10/10 does not beat forty 8.5s', () => {
+    const lone = rankScore([{ rater: regular(7), score: 10, verified: true }]);
+    const crowd = rankScore(
+      Array.from({ length: 40 }, () => ({ rater: regular(7), score: 8.5, verified: true })),
+    );
+    assert.ok(crowd > lone, `crowd ${crowd} should beat lone ${lone}`);
+  });
+  it('an account that rates everything 10 adds almost nothing', () => {
+    const shill: Rater = { allScores: Array(10).fill(10), eligible: true };
+    const base = rankScore([]);
+    const boosted = rankScore(Array.from({ length: 5 }, () => ({ rater: shill, score: 10, verified: false })));
+    assert.ok(boosted - base < 0.6, `shills moved rank by ${boosted - base}`);
+  });
+  it('ignores ineligible raters', () => {
+    const fresh: Rater = { allScores: [10], eligible: false };
+    assert.equal(rankScore([{ rater: fresh, score: 10, verified: true }]), rankScore([]));
+  });
+});
+
+describe('geo + neighborhoods', () => {
+  it('measures distance', () => {
+    const d = distanceM({ latitude: 40.7142, longitude: -73.9585 }, { latitude: 40.7302, longitude: -73.954 });
+    assert.ok(d > 1700 && d < 1900, String(d));
+  });
+  it('round-trips zoom', () => {
+    assert.ok(Math.abs(zoomFromLongitudeDelta(longitudeDeltaForZoom(14)) - 14) < 1e-9);
+  });
+  it('finds neighborhoods across boroughs', () => {
+    const cases: [number, number, string][] = [
+      [40.7163, -73.9645, 'Williamsburg'], // Devoción
+      [40.7223, -73.9874, 'Lower East Side'], // Katz's
+      [40.6818, -74.0001, 'Carroll Gardens'], // Lucali
+      [40.7742, -73.9083, 'Astoria'],
+      [40.855, -73.8879, 'Belmont'], // Arthur Ave
+      [40.6436, -74.0773, 'St. George'],
+    ];
+    for (const [latitude, longitude, name] of cases) {
+      assert.equal(neighborhoodAt({ latitude, longitude })?.name, name);
+    }
+    assert.equal(neighborhoodAt({ latitude: 40.5, longitude: -73.5 }), undefined); // ocean
+  });
+});
+
+describe('bubbles', () => {
+  const at = (id: string, n: string, category: Place['category'], highlight = false) => ({
+    id,
+    neighborhoodId: n,
+    category,
+    coord: { latitude: 40.7, longitude: -73.9 },
+    highlight,
+  });
+  it('groups by neighborhood with dominant category icons', () => {
+    const b = bubblesByNeighborhood([
+      at('1', 'gp', 'coffee'),
+      at('2', 'gp', 'coffee', true),
+      at('3', 'gp', 'bar'),
+      at('4', 'gp', 'food'),
+      at('5', 'gp', 'park'),
+      at('6', 'les', 'bar'),
+    ]);
+    assert.equal(b[0].neighborhoodId, 'gp');
+    assert.equal(b[0].count, 5);
+    assert.equal(b[0].highlightCount, 1);
+    assert.deepEqual(b[0].topCategories, ['coffee', 'bar', 'food']);
+    assert.equal(b[1].count, 1);
+  });
+  it('grows gently', () => {
+    assert.equal(bubbleSize(1), 36);
+    assert.ok(bubbleSize(25) < 2 * bubbleSize(1));
+  });
+  it('folds overlapping neighborhoods into the biggest at city zoom, splits them when zoomed in', () => {
+    const near = (id: string, n: string, lat: number, lng: number) => ({
+      id,
+      neighborhoodId: n,
+      category: 'bar' as const,
+      coord: { latitude: lat, longitude: lng },
+    });
+    const items = [
+      near('1', 'ev', 40.7268, -73.9838),
+      near('2', 'ev', 40.7268, -73.9838),
+      near('3', 'les', 40.7183, -73.9878),
+      near('4', 'astoria', 40.768, -73.92),
+    ];
+    const city = mergeOverlapping(bubblesByNeighborhood(items), 11.5);
+    assert.equal(city.length, 2);
+    assert.equal(city[0].neighborhoodId, 'ev');
+    assert.equal(city[0].count, 3);
+    assert.deepEqual(city[0].absorbed, ['les']);
+    const close = mergeOverlapping(bubblesByNeighborhood(items), 14.5);
+    assert.equal(close.length, 3);
+  });
+});
+
+describe('labels', () => {
+  it('higher priority wins a collision; far labels both show', () => {
+    const shown = visibleLabels([
+      { id: 'low', x: 0, y: 0, width: 80, height: 16, priority: 10 },
+      { id: 'high', x: 20, y: 4, width: 80, height: 16, priority: 90 },
+      { id: 'far', x: 300, y: 300, width: 80, height: 16, priority: 1 },
+    ]);
+    assert.deepEqual([...shown].sort(), ['far', 'high']);
+  });
+});
+
+describe('search', () => {
+  const places: Place[] = [
+    { id: 'p1', name: 'Attaboy', category: 'bar', coord: { latitude: 0, longitude: 0 }, neighborhoodId: 'les' },
+    { id: 'p2', name: 'Devoción', category: 'coffee', coord: { latitude: 0, longitude: 0 }, neighborhoodId: 'wburg' },
+  ];
+  const thoughts: Thought[] = [
+    { id: 't', userId: 'me', placeId: 'p1', visitedOn: '2026-07-02', body: 'No menu, tell them a vibe. Red booth in the back.', shared: false },
+  ];
+  it('finds a place by what you wrote', () => {
+    const [hit] = searchPlaces('red booth', places, thoughts);
+    assert.equal(hit.placeId, 'p1');
+    assert.equal(hit.via, 'thought');
+    assert.equal(hit.snippet?.match, 'Red booth');
+  });
+  it('matches names ignoring accents', () => {
+    assert.equal(searchPlaces('devocion', places, thoughts)[0].placeId, 'p2');
+  });
+  it('guesses category from the name', () => {
+    assert.equal(guessCategory('Joe Coffee'), 'coffee');
+    assert.equal(guessCategory("Joe's Pizza"), 'food');
+    assert.equal(guessCategory('the good bench at Domino Park'), 'park');
+    assert.equal(guessCategory('Lucali'), 'other');
+  });
+});
+
+describe("what's here", () => {
+  const at = { latitude: 40.7184, longitude: -73.9883 };
+  const known: Place[] = [
+    { id: 'dhamaka', name: 'Dhamaka', category: 'food', coord: { latitude: 40.7184, longitude: -73.9883 }, neighborhoodId: 'les' },
+    { id: 'far', name: 'Far Away', category: 'bar', coord: { latitude: 40.73, longitude: -73.98 }, neighborhoodId: 'ev' },
+  ];
+  const dir = [
+    { id: 'osm:node/1', name: 'DHAMAKA', category: 'food' as const, coord: { latitude: 40.71845, longitude: -73.98835 } },
+    { id: 'osm:node/2', name: 'Essex Market', category: 'shop' as const, coord: { latitude: 40.7187, longitude: -73.9879 } },
+    { id: 'osm:node/3', name: 'Too Far Deli', category: 'food' as const, coord: { latitude: 40.722, longitude: -73.988 } },
+  ];
+  it('puts known places first, collapses duplicates by name, drops far ones', () => {
+    const got = mergeNearby(at, known, dir);
+    assert.deepEqual(got.map((p) => p.id), ['dhamaka', 'osm:node/2']);
+    assert.equal(got[0].placeId, 'dhamaka');
+  });
+  it('maps OSM tags to categories', () => {
+    assert.equal(categoryFromOsm({ amenity: 'cafe' }), 'coffee');
+    assert.equal(categoryFromOsm({ shop: 'bakery' }), 'food');
+    assert.equal(categoryFromOsm({ shop: 'books' }), 'shop');
+    assert.equal(categoryFromOsm({ leisure: 'park' }), 'park');
+    assert.equal(categoryFromOsm({ amenity: 'bank' }), undefined);
+  });
+  it('formats distance', () => {
+    assert.equal(formatDistance(8), 'right here');
+    assert.equal(formatDistance(47), '45 m');
+  });
+});
+
+describe('lens', () => {
+  const place = (id: string): Place => ({ id, name: id, category: 'food', coord: { latitude: 0, longitude: 0 }, neighborhoodId: 'x' });
+  const places = new Map(['a', 'b', 'c', 'd'].map((id) => [id, place(id)]));
+  const v = (userId: string, placeId: string, score: number | null, status: Visit['status'] = 'been'): Visit => ({
+    userId, placeId, score, status, visitCount: 1, firstVisitedOn: null, updatedAt: '2026-10-01',
+  });
+  const visits = [v('me', 'a', 9), v('me', 'b', 6), v('me', 'd', null, 'want'), v('mo', 'a', 8), v('mo', 'c', 10)];
+
+  it('me: been and want-to-go', () => {
+    const items = itemsForLens({ kind: 'me' }, { meId: 'me', places, visits });
+    assert.deepEqual(items.map((i) => [i.place.id, i.role]).sort(), [['a', 'mine'], ['b', 'mine'], ['d', 'want']]);
+  });
+  it('person: shared is the hero, theirs is discovery, mine is context', () => {
+    const items = itemsForLens({ kind: 'person', id: 'mo' }, { meId: 'me', places, visits });
+    const roles = Object.fromEntries(items.map((i) => [i.place.id, i.role]));
+    assert.deepEqual(roles, { a: 'both', c: 'theirs', b: 'context' });
+    const a = items.find((i) => i.place.id === 'a')!;
+    assert.equal(a.myScore, 9);
+    assert.equal(a.theirScore, 8);
+  });
+  it('scoresFor ignores want-to-go', () => {
+    assert.deepEqual([...scoresFor('me', visits).keys()].sort(), ['a', 'b']);
+  });
+});
