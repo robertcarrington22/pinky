@@ -30,6 +30,8 @@ export type PlacesMapProps = {
   pickedGhostId: string | null;
   onPressGhost: (poi: Poi) => void;
   initialCamera: CameraState;
+  /** Where you are, once you've allowed location (never before: the map mustn't prompt on its own). */
+  myLocation: LatLng | null;
   onLongPress: (coord: LatLng) => void;
   onPressPlace: (placeId: string) => void;
   onPressBubble: (bubble: Bubble) => void;

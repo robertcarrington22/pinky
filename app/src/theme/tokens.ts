@@ -15,6 +15,8 @@ export type Palette = {
   accent: string;
   accentInk: string;
   gold: string;
+  /** The "you are here" dot (web preview; iPhone draws its own). */
+  you: string;
   blurTint: 'light' | 'dark';
 };
 
@@ -32,6 +34,7 @@ const light: Palette = {
   accent: '#FF2D6F',
   accentInk: '#FFFFFF',
   gold: '#E2A72E',
+  you: '#2F7CF6',
   blurTint: 'light',
 };
 
@@ -49,6 +52,7 @@ const dark: Palette = {
   accent: '#FF3D7F',
   accentInk: '#FFFFFF',
   gold: '#F2C14E',
+  you: '#4C93FF',
   blurTint: 'dark',
 };
 

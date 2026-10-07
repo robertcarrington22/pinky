@@ -277,6 +277,27 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
     }
   }, [props.draftPin, props.palette]);
 
+  // You are here: a dot with a soft pulse.
+  const me = useRef<maplibregl.Marker | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!props.myLocation) {
+      me.current?.remove();
+      me.current = null;
+      return;
+    }
+    if (!me.current) {
+      const el = document.createElement('div');
+      el.setAttribute('aria-label', 'You are here');
+      const c = props.palette.you;
+      el.innerHTML = `<div style="position:relative;width:22px;height:22px"><div style="position:absolute;inset:-10px;border-radius:50%;background:${c}33;animation:placesPulse 2.4s ease-out infinite"></div><div style="position:absolute;inset:0;border-radius:50%;background:${c};border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.3)"></div></div>`;
+      me.current = new maplibregl.Marker({ element: el }).setLngLat(toLngLat(props.myLocation)).addTo(map);
+    } else {
+      me.current.setLngLat(toLngLat(props.myLocation));
+    }
+  }, [props.myLocation, props.palette]);
+
   // "What's here?" labels around the pressed spot.
   const ghosts = useRef(new Map<string, { marker: maplibregl.Marker; root: Root }>());
   useEffect(() => {
@@ -323,7 +344,7 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
   return (
     // zIndex 0 gives the map its own stacking context so marker z-indexes never rise above the chrome.
     <View style={[StyleSheet.absoluteFill, { backgroundColor: props.palette.bg, zIndex: 0 }]}>
-      <style>{`@keyframes placesDrop{0%{transform:translateY(-60px) scale(.6);opacity:0}100%{transform:none;opacity:1}} @keyframes placesFade{0%{opacity:0}100%{opacity:1}}.maplibregl-ctrl-attrib{font-size:10px;opacity:.6}`}</style>
+      <style>{`@keyframes placesDrop{0%{transform:translateY(-60px) scale(.6);opacity:0}100%{transform:none;opacity:1}} @keyframes placesFade{0%{opacity:0}100%{opacity:1}} @keyframes placesPulse{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.6);opacity:0}}.maplibregl-ctrl-attrib{font-size:10px;opacity:.6}`}</style>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
     </View>
   );

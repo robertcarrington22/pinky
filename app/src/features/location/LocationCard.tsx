@@ -1,0 +1,69 @@
+// Asks for location the friendly way: say why first, then show the system prompt.
+// Also the "location is off" card, with a way to Settings and a fallback.
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+
+import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Glyph';
+import { fonts, radius, usePalette } from '@/theme';
+
+type Props = {
+  /** 'ask': never asked. 'off': turned off (or can't be asked again). */
+  variant: 'ask' | 'off';
+  bottom: number;
+  onAllow: () => void;
+  /** 'ask': not now. 'off': drop at the map center instead. */
+  onSecondary: () => void;
+};
+
+export function LocationCard({ variant, bottom, onAllow, onSecondary }: Props) {
+  const p = usePalette();
+  const ask = variant === 'ask';
+  return (
+    <Animated.View entering={FadeInDown.springify().damping(18)} exiting={FadeOutDown.duration(160)} style={[styles.wrap, { bottom }]}>
+      <Glass style={styles.card} intensity={80}>
+        <View style={styles.row}>
+          <View style={[styles.icon, { backgroundColor: p.accent }]}>
+            <Icon name="crosshairs-gps" size={20} color={p.accentInk} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.title, { color: p.ink }]}>{ask ? 'Pin where you are' : 'Location is off'}</Text>
+            <Text style={[styles.body, { color: p.ink2 }]}>
+              {ask
+                ? 'Turn on location so a pin lands right where you’re standing. Places never saves where you go, only the places you add.'
+                : 'Turn it on in Settings to pin where you’re standing, or drop this one at the middle of the map.'}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.actions}>
+          <Pressable
+            onPress={onSecondary}
+            style={({ pressed }) => [styles.button, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.buttonText, { color: p.ink }]}>{ask ? 'Not now' : 'Use map center'}</Text>
+          </Pressable>
+          <Pressable
+            onPress={ask ? onAllow : () => Linking.openSettings().catch(() => undefined)}
+            style={({ pressed }) => [styles.button, { backgroundColor: p.accent, flex: 1.4, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.buttonText, { color: p.accentInk }]}>{ask ? 'Turn on location' : 'Open Settings'}</Text>
+          </Pressable>
+        </View>
+      </Glass>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { position: 'absolute', left: 12, right: 12 },
+  card: { borderRadius: radius.lg, padding: 16, gap: 14 },
+  row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  icon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  title: { ...fonts.display, fontSize: 19, letterSpacing: -0.3 },
+  body: { fontSize: 14.5, lineHeight: 20, marginTop: 3 },
+  actions: { flexDirection: 'row', gap: 10 },
+  button: { flex: 1, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontSize: 15, fontWeight: '600' },
+});

@@ -69,7 +69,7 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
         customMapStyle={Platform.OS === 'android' ? androidMutedStyle(palette.scheme) : undefined}
         userInterfaceStyle={palette.scheme}
         showsPointsOfInterests={false}
-        showsUserLocation
+        showsUserLocation={props.myLocation != null}
         showsMyLocationButton={false}
         showsCompass={false}
         showsScale={false}
