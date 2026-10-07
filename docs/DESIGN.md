@@ -372,3 +372,21 @@ Robert: "make this agentic in any way possible... like a pocket assistant." Thre
 - Needs `ANTHROPIC_API_KEY` set as a Supabase function secret before it answers; until then the app says it isn't switched on.
 
 **Next agentic steps worth building:** dictate a place ("Lilia was a 9, get the fritelle" fills name, score and comment), a weekly "3 things on your list near where you'll be" nudge, and the assistant proposing dares to friends.
+
+---
+
+## 17. Assistant token budget (Oct 7)
+
+No API key yet, so this pass is from the code plus one measurement; the function now logs `assistant_usage` (steps, input, cache writes/reads, output) per question so the next pass can use real numbers.
+
+**Applied (free wins, no quality cost):**
+1. **Cache the map snapshot.** It's now its own cached block at the top of the conversation (system + tools is a second, shared across everyone; an automatic breakpoint caches the growing tool-loop tail). Before, the snapshot was re-billed in full on every tool step (2-4 per question); now steps after the first, and follow-ups within 5 minutes, read it at the cache rate (Opus 5.5 cache reads are 1/20th of input price). The volatile parts (time, where the map is looking) moved to the last message so they don't break the cache.
+2. **Compact snapshot.** One line per place instead of JSON objects, 4-decimal coordinates (~11 m), comments capped at 80 chars, at most 50 places. Measured on Jess's demo map: 11,215 -> 6,210 characters (**45% smaller**), same information.
+3. **Lean tool results.** Compact lines, 12 rows (6 for name search), whole-meter distances, no addresses, national chains dropped server-side (fewer tokens and better picks).
+4. **Shorter loops.** The prompt says the snapshot often answers alone and to run independent lookups in parallel; step cap 6 -> 4.
+5. **Prompt trim.** Removed text restating the JSON schema (structured output enforces it).
+
+**Not applied (trade quality for cost; needs an eval first):**
+- **Claude Sonnet 5.5** for the assistant: half Opus 5.5's per-token price. Likely fine for "pick 3 places from a list", but unproven on taste-matching.
+- **Effort** is already `low`; nothing cheaper to try on that axis.
+- **Minimal eval to decide:** ~20 real questions (dinner tonight, something on my list nearby, plan a Saturday, where would a friend go, an off-topic one), judged by Robert on "would I go?" plus automatic checks (picks exist in the snapshot/tools, inside NYC, 2-5 picks). Run once on Opus 5.5 and once on Sonnet 5.5, compare cost per question and judgments.
