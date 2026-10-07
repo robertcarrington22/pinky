@@ -3,7 +3,7 @@ import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from '@/components/Glass';
@@ -62,6 +62,8 @@ export default function MapScreen() {
   const [is3d, setIs3d] = useState(false);
   // Your list: open state and where the map was looking when it opened (for "Nearest").
   const [listFrom, setListFrom] = useState<LatLng | null>(null);
+  // Where the map was looking when you started typing, for nearest-first search results.
+  const [searchFrom, setSearchFrom] = useState<LatLng>(FALLBACK.center);
 
   const me = people.find((x) => x.id === meId)!;
   const friends = people.filter((x) => x.id !== meId);
@@ -85,10 +87,10 @@ export default function MapScreen() {
     };
   }, [draft, lookTry]);
 
-  const startDraft = useCallback((coord: LatLng | null) => {
+  const startDraft = useCallback((coord: LatLng | null, preset: Poi | null = null) => {
     setDraft(coord);
     setNearby(null);
-    setPicked(null);
+    setPicked(preset);
     setLookFailed(false);
   }, []);
 
@@ -120,7 +122,7 @@ export default function MapScreen() {
       if (!place) return;
       startDraft(null);
       setSelectedId(placeId);
-      sheet.current?.snapToIndex(1);
+      sheet.current?.snapToIndex(2); // tall enough for the card's headline and actions
       map.current?.flyTo(place.coord, { zoom: Math.max(zoom, 16.4), pitch: 52, offsetY: halfOffset });
     },
     [places, zoom, startDraft],
@@ -290,7 +292,10 @@ export default function MapScreen() {
               <Icon name="magnify" size={20} color={p.ink2} />
               <SheetInput
                 value={query}
-                onChangeText={setQuery}
+                onChangeText={(t) => {
+                  if (!query && t) setSearchFrom(cameraCenter.current);
+                  setQuery(t);
+                }}
                 placeholder="Search your places & thoughts"
                 placeholderTextColor={p.ink3}
                 style={[styles.searchInput, { color: p.ink }]}
@@ -338,7 +343,27 @@ export default function MapScreen() {
             />
           )}
           {mode === 'place' && selectedId && <PlaceCard s={s} placeId={selectedId} onClose={closeCard} />}
-          {mode === 'search' && <SearchResults s={s} query={query} onSelect={select} />}
+          {mode === 'search' && (
+            <SearchResults
+              s={s}
+              query={query}
+              near={searchFrom}
+              onSelect={(id) => {
+                setQuery('');
+                select(id);
+              }}
+              onPickCity={(poi) => {
+                // A place from the city search: open the add sheet with it already picked.
+                Keyboard.dismiss();
+                setQuery('');
+                setSelectedId(null);
+                startDraft(poi.coord, { ...poi, distanceM: 0 });
+                setSession((n) => n + 1);
+                sheet.current?.snapToIndex(2);
+                map.current?.flyTo(poi.coord, { zoom: 17.2, offsetY: 270 });
+              }}
+            />
+          )}
           {mode === 'lens' && lens.kind === 'me' && (
             <YouPanel
               s={s}

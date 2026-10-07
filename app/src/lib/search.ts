@@ -52,6 +52,18 @@ export function searchPlaces(query: string, places: Place[], thoughts: Thought[]
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
+/**
+ * Split a name around what you typed so the matching letters can be bold
+ * ("Luc" in "Lucali"). Accent-insensitive. A fuzzy match with no exact overlap
+ * comes back unsplit.
+ */
+export function highlight(name: string, query: string): { before: string; match: string; after: string } {
+  const q = norm(query.trim());
+  const i = q ? norm(name).indexOf(q) : -1;
+  if (i === -1) return { before: name, match: '', after: '' };
+  return { before: name.slice(0, i), match: name.slice(i, i + q.length), after: name.slice(i + q.length) };
+}
+
 const KEYWORDS: [Category, RegExp][] = [
   ['coffee', /\b(coffee|cafe|café|espresso|roast|latte|matcha|tea)\b/],
   ['bar', /\b(bar|pub|tavern|wine|cocktail|saloon|brewery|beer|lounge|club)\b/],

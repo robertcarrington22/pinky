@@ -1,18 +1,22 @@
 // What the sheet shows for each lens when nothing is selected.
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Icon } from '@/components/Glyph';
+import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { PlaceRow } from '@/components/PlaceRow';
 import { MOVED_IN } from '@/data/seed';
 import type { State } from '@/data/store';
 import { monthName, shortDate } from '@/lib/dates';
 import type { MapItem } from '@/lib/lens';
-import { neighborhoodById } from '@/lib/neighborhoods';
-import { searchPlaces } from '@/lib/search';
+import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
+import { highlight, searchPlaces } from '@/lib/search';
+import { useCitySearch, withoutMine } from '@/data/citySearch';
+import { heat } from '@/lib/heat';
+import { formatMiles } from '@/lib/list';
+import type { Poi } from '@/lib/poi';
 import { overlap } from '@/lib/taste';
 import { scoresFor } from '@/lib/lens';
-import type { Person } from '@/lib/types';
+import type { LatLng, Person, Place } from '@/lib/types';
 import { categoryColor, fonts, radius, usePalette } from '@/theme';
 
 import { Empty, SectionLabel, SheetTitle } from './ui';
@@ -170,22 +174,96 @@ export function NycPanel({ items, neighborhoodId, onSelect }: { items: MapItem[]
   );
 }
 
-export function SearchResults({ s, query, onSelect }: { s: State; query: string; onSelect: Select }) {
+/** A search suggestion: glyph, name with what you typed in bold, where it is. */
+function Suggestion({
+  name,
+  category,
+  query,
+  meta,
+  trailing,
+  hollow,
+  onPress,
+}: {
+  name: string;
+  category: Place['category'];
+  query: string;
+  meta: string;
+  trailing?: React.ReactNode;
+  hollow?: boolean;
+  onPress: () => void;
+}) {
+  const p = usePalette();
+  const c = categoryColor[category];
+  const h = highlight(name, query);
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.suggest, pressed && { backgroundColor: p.fill }]}>
+      <View
+        style={[
+          styles.suggestGlyph,
+          hollow ? { borderColor: c, borderWidth: 1.5, borderStyle: 'dashed' } : { backgroundColor: c },
+        ]}
+      >
+        <CategoryGlyph category={category} size={16} color={hollow ? c : '#FFFFFF'} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={[styles.suggestName, { color: p.ink2 }]}>
+          {h.before}
+          <Text style={{ color: p.ink, fontWeight: '800' }}>{h.match}</Text>
+          {h.after}
+          {!h.match && <Text style={{ color: p.ink, fontWeight: '800' }} />}
+        </Text>
+        <Text numberOfLines={1} style={[styles.suggestMeta, { color: p.ink3 }]}>
+          {meta}
+        </Text>
+      </View>
+      {trailing}
+    </Pressable>
+  );
+}
+
+export function SearchResults({
+  s,
+  query,
+  near,
+  onSelect,
+  onPickCity,
+}: {
+  s: State;
+  query: string;
+  near: LatLng;
+  onSelect: Select;
+  onPickCity: (poi: Poi) => void;
+}) {
   const p = usePalette();
   const known = useMemo(() => {
     const mine = new Set(s.visits.filter((v) => v.userId === s.meId).map((v) => v.placeId));
     return [...s.places.values()].filter((pl) => mine.has(pl.id));
   }, [s.places, s.visits, s.meId]);
-  const hits = searchPlaces(query, known, s.thoughts.filter((t) => t.userId === s.meId));
-  const score = (id: string) => s.visits.find((v) => v.userId === s.meId && v.placeId === id)?.score ?? null;
+  const hits = searchPlaces(query, known, s.thoughts.filter((t) => t.userId === s.meId)).slice(0, 6);
+  const city = useCitySearch(query, near);
+  const cityHits = withoutMine(city.results, known);
+  const visit = (id: string) => s.visits.find((v) => v.userId === s.meId && v.placeId === id);
+  const q = query.trim();
+
   return (
     <View>
-      {hits.length === 0 && <Empty>Nothing yet for “{query}”. Search covers your places and everything you wrote about them.</Empty>}
+      {hits.length > 0 && <SectionLabel>Your places</SectionLabel>}
       {hits.map((h) => {
         const place = s.places.get(h.placeId)!;
+        const v = visit(h.placeId);
+        const sc = v?.score ?? null;
+        const hh = sc !== null ? heat(sc) : null;
         return (
           <View key={h.placeId}>
-            <PlaceRow place={place} trailing={score(h.placeId)} hollow={score(h.placeId) === null} onPress={() => onSelect(h.placeId)} />
+            <Suggestion
+              name={place.name}
+              category={place.category}
+              query={q}
+              hollow={v?.status === 'want'}
+              meta={[neighborhoodById(place.neighborhoodId)?.name, v?.status === 'want' ? 'on your list' : null].filter(Boolean).join(' \u00b7 ')}
+              trailing={hh ? <Text style={[styles.suggestScore, { color: sc! >= 6 || sc === 4 ? hh.fill : hh.edge }]}>{sc}</Text> : undefined}
+              onPress={() => onSelect(h.placeId)}
+            />
             {h.snippet && (
               <Text style={[styles.snippet, { color: p.ink2 }]}>
                 {h.snippet.before}
@@ -196,6 +274,29 @@ export function SearchResults({ s, query, onSelect }: { s: State; query: string;
           </View>
         );
       })}
+
+      {q.length >= 3 && (
+        <View style={styles.cityHead}>
+          <SectionLabel>In New York</SectionLabel>
+          {city.loading && <ActivityIndicator size="small" color={p.ink3} style={{ marginTop: 12, marginRight: 16 }} />}
+        </View>
+      )}
+      {cityHits.map((poi) => (
+        <Suggestion
+          key={poi.id}
+          name={poi.name}
+          category={poi.category}
+          query={q}
+          meta={[neighborhoodAt(poi.coord)?.name, formatMiles(poi.distanceM), poi.address].filter(Boolean).join(' \u00b7 ')}
+          trailing={<Icon name="plus-circle-outline" size={22} color={p.accent} />}
+          onPress={() => onPickCity(poi)}
+        />
+      ))}
+
+      {q.length < 3 && hits.length === 0 && <Empty>Keep typing: your places show first, then every place in New York.</Empty>}
+      {q.length >= 3 && !city.loading && hits.length === 0 && cityHits.length === 0 && (
+        <Empty>Nothing for “{q}”. Try fewer letters, or drop a pin where it is.</Empty>
+      )}
     </View>
   );
 }
@@ -218,5 +319,11 @@ const styles = StyleSheet.create({
   quoteBar: { width: 3, borderRadius: 2 },
   quote: { fontFamily: fonts.displayMedium, fontSize: 16.5, lineHeight: 22, letterSpacing: -0.2 },
   meta: { marginTop: 5, fontSize: 13 },
+  suggest: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 14 },
+  suggestGlyph: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  suggestName: { fontSize: 16.5, fontWeight: '600', letterSpacing: -0.2 },
+  suggestMeta: { fontSize: 13, marginTop: 1 },
+  suggestScore: { fontFamily: fonts.display, fontSize: 22, minWidth: 26, textAlign: 'right' },
+  cityHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   snippet: { marginLeft: 64, marginRight: 16, marginTop: -4, marginBottom: 8, fontSize: 13.5, lineHeight: 19 },
 });

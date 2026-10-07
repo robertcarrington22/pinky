@@ -13,7 +13,7 @@ import { neighborhoodAt } from './neighborhoods.ts';
 import { categoryFromOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, labelPriority, scoreWord } from './score.ts';
-import { guessCategory, searchPlaces } from './search.ts';
+import { guessCategory, highlight, searchPlaces } from './search.ts';
 import { overlap } from './taste.ts';
 import type { Place, Thought, Visit } from './types.ts';
 
@@ -201,6 +201,12 @@ describe('search', () => {
   });
   it('matches names ignoring accents', () => {
     assert.equal(searchPlaces('devocion', places, thoughts)[0].placeId, 'p2');
+  });
+  it('bolds what you typed, ignoring accents and case', () => {
+    assert.deepEqual(highlight('Lucali', 'luc'), { before: '', match: 'Luc', after: 'ali' });
+    assert.deepEqual(highlight('Café Grumpy', 'cafe'), { before: '', match: 'Café', after: ' Grumpy' });
+    assert.deepEqual(highlight("Joe's Pizza", 'pizza'), { before: "Joe's ", match: 'Pizza', after: '' });
+    assert.deepEqual(highlight('Lucali', 'lucalli'), { before: 'Lucali', match: '', after: '' }); // fuzzy hit
   });
   it('guesses category from the name', () => {
     assert.equal(guessCategory('Joe Coffee'), 'coffee');
