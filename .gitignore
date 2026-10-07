@@ -1,0 +1,4 @@
+# Foursquare extract: token and generated data stay local
+scripts/fsq/.env
+scripts/fsq/out/
+.env.eas-simulator

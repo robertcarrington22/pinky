@@ -25,7 +25,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"]
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -52,6 +55,19 @@
           "locationWhenInUsePermission": "Places centers the map on you. Your location is never saved; only the places you choose to add."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "e2321a6d-cc5d-4f18-a848-9d3b3f0f215c"
+      }
+    },
+    "owner": "robertcarrington",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/e2321a6d-cc5d-4f18-a848-9d3b3f0f215c"
+    }
   }
 }
