@@ -2,7 +2,7 @@
 
 -- Neighborhood by point-in-polygon at write time.
 create function places_set_neighborhood() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public, extensions as $$
 begin
   new.neighborhood_id := (select id from neighborhoods n where st_covers(n.geom, new.location) limit 1);
   return new;
@@ -12,7 +12,7 @@ create trigger places_set_neighborhood before insert or update of location on pl
 
 -- Visit writes: append score history, log activity (week granularity), complete matching dares.
 create function visits_after_write() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   if new.status = 'been' and (tg_op = 'INSERT' or old.score is distinct from new.score) then
     insert into score_history (user_id, place_id, score) values (new.user_id, new.place_id, new.score);
@@ -28,11 +28,11 @@ create trigger visits_after_write after insert or update on visits
   for each row execute function visits_after_write();
 
 -- "What's here?": known places first, then the POI directory, nearest first.
-create function nearby_pois(lat double precision, lng double precision, radius_m int default 120)
+create function nearby_pois(p_lat double precision, p_lng double precision, radius_m int default 120)
 returns table (id text, place_id uuid, name text, category place_category, lat double precision, lng double precision,
                address text, distance_m double precision)
-language sql stable security invoker set search_path = public as $$
-  with here as (select st_setsrid(st_makepoint(lng, lat), 4326)::geography g),
+language sql stable security invoker set search_path = public, extensions as $$
+  with here as (select st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography g),
   known as (
     select p.id::text, p.id as place_id, p.name, p.category, st_y(p.location::geometry) as lat, st_x(p.location::geometry) as lng,
            p.address, st_distance(p.location, here.g) as distance_m, p.poi_id
@@ -67,7 +67,7 @@ create function pin_place(
   p_device_lat double precision default null, -- only to compute `verified`; never stored
   p_device_lng double precision default null
 ) returns uuid
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare
   me uuid := auth.uid();
   pid uuid := p_place_id;
@@ -112,7 +112,7 @@ end $$;
 -- Places in common + taste match. Mirrors app/src/lib/taste.ts (keep the constants in sync).
 create function overlap(other uuid)
 returns table (in_common int, taste_match int)
-language plpgsql stable security invoker set search_path = public as $$
+language plpgsql stable security invoker set search_path = public, extensions as $$
 declare
   city_mean constant numeric := 7;
   mean_shrink constant numeric := 2;
@@ -136,7 +136,7 @@ end $$;
 
 -- Leaderboard. Eligibility and weights live here so they can be tuned without a release.
 create function rater_eligible(uid uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select p.created_at < now() - interval '7 days'
      and (select count(*) from visits v where v.user_id = uid and v.status = 'been') >= 5
      and (select count(distinct pl.neighborhood_id) from visits v join places pl on pl.id = v.place_id
@@ -171,7 +171,7 @@ create index leaderboard_city_hood_idx on leaderboard_city (neighborhood_id, ran
 
 create function leaderboard(p_neighborhood int default null, p_category place_category default null, p_limit int default 25)
 returns table (place_id uuid, rank int, rank_score numeric, raters bigint)
-language sql stable security invoker set search_path = public as $$
+language sql stable security invoker set search_path = public, extensions as $$
   select place_id, row_number() over (order by rank_score desc)::int, rank_score, raters
   from leaderboard_city
   where (p_neighborhood is null or neighborhood_id = p_neighborhood)

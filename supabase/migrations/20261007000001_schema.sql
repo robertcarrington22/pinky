@@ -1,8 +1,8 @@
 -- Places: core schema. Migrations are the source of truth; never edit one that has been applied.
 
-create extension if not exists postgis;
-create extension if not exists pg_trgm;
-create extension if not exists pg_cron;
+create extension if not exists postgis with schema extensions;
+create extension if not exists pg_trgm with schema extensions;
+create extension if not exists pg_cron with schema pg_catalog;
 
 create type place_category as enum ('food', 'coffee', 'bar', 'music', 'museum', 'park', 'view', 'shop', 'other');
 create type visit_status as enum ('been', 'want');

@@ -2,7 +2,7 @@
 
 -- Can `viewer` see `owner`'s map? Yourself, or someone whose follow request you've had accepted.
 create function can_see(viewer uuid, owner uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select viewer = owner
       or exists (select 1 from follows f
                  where f.follower_id = viewer and f.followee_id = owner and f.status = 'accepted');
@@ -72,9 +72,17 @@ create policy activity_read on activity for select to authenticated using (can_s
 create policy push_tokens_own on push_tokens for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- Anti-gaming: columns the leaderboard trusts are never client-writable.
+-- `visits.verified` is set only by pin_place(); `profiles.created_at` (account age) only by default.
+revoke insert, update on profiles from authenticated, anon;
+grant insert (id, handle, display_name, avatar_url, color, follow_approval, moved_in_on) on profiles to authenticated;
+grant update (handle, display_name, avatar_url, color, follow_approval, moved_in_on) on profiles to authenticated;
+revoke insert, update on visits from authenticated, anon;
+grant update (status, score, visit_count, only_me, updated_at) on visits to authenticated;
+
 -- Follow a profile that doesn't require approval → accepted immediately.
 create function follows_auto_accept() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   if not (select follow_approval from profiles where id = new.followee_id) then
     new.status := 'accepted';
