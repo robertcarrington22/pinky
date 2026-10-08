@@ -28,6 +28,11 @@ export function longitudeDeltaForZoom(zoom: number, widthPx = 390): number {
  */
 export const BUBBLE_ZOOM = 14.3;
 
+/** Zoomed all the way out, the whole city still fills a phone: no further. */
+export const MIN_ZOOM = 9.6;
+/** How far the map pans: the five boroughs plus the water and the towns around them. */
+export const CITY_BOUNDS = { south: 40.35, west: -74.65, north: 41.1, east: -73.35 };
+
 /** The zoom that fits these points in a `widthPx` x `heightPx` view with `padPx` to spare. */
 export function zoomToFit(coords: LatLng[], widthPx: number, heightPx: number, padPx = 60): number {
   if (coords.length < 2) return 16;

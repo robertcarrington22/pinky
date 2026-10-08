@@ -26,10 +26,10 @@ import { MapControls, NeighborhoodTitle } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
 import { FriendsPanel, NycPanel, PersonPanel, SearchResults, YouPanel } from '@/features/sheet/panels';
-import { nextTierZoom, type MergedBubble } from '@/lib/bubbles';
+import { bubbleHeight, nextTierZoom, type MergedBubble } from '@/lib/bubbles';
 import { BUBBLE_ZOOM, boundsCenter, distanceM, zoomToFit } from '@/lib/geo';
 import { itemsForLens } from '@/lib/lens';
-import { neighborhoodAt, neighborhoodById, scopeFor, scopeOfNeighborhood } from '@/lib/neighborhoods';
+import { hoodLabels, neighborhoodAt, neighborhoodById, scopeFor, scopeOfNeighborhood } from '@/lib/neighborhoods';
 import { mergeNearby, type Poi } from '@/lib/poi';
 import type { LatLng, Lens } from '@/lib/types';
 import { radius, usePalette } from '@/theme';
@@ -100,7 +100,12 @@ export default function MapScreen() {
   // viewing a place, it names that place's neighborhood. The map never repeats it.
   const focusHoodId = draft ? neighborhoodAt(draft)?.id : selectedId ? places.get(selectedId)?.neighborhoodId : undefined;
   const scope = (focusHoodId && scopeOfNeighborhood(focusHoodId)) || scopeFor(zoom, viewCenter);
-  const { layer, tier } = useMapLayer({ items, zoom, center: viewCenter, titleName: scope.name, selectedId, people, lensKey: lensKey(lens) });
+  const { layer, tier, been, bubbles, mode: layerMode } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
+  const bubbleKeys = useMemo(
+    () => new Map(layerMode === 'bubbles' ? bubbles.map((b) => [b.key, bubbleHeight(b.count)] as const) : []),
+    [bubbles, layerMode],
+  );
+  const hoodNames = useMemo(() => hoodLabels(been, bubbleKeys), [been, bubbleKeys]);
   const screen = useWindowDimensions();
 
   // "What's here?": name the real places around the press so you can pick one.
@@ -346,6 +351,8 @@ export default function MapScreen() {
           map.current?.flyTo(poi.coord, { zoom: 17.2, offsetY: 270 });
         }}
         initialCamera={FALLBACK}
+        hoodNames={hoodNames}
+        titleName={scope.name}
         myLocation={loc.here}
         onCamera={onCamera}
         onLongPress={onLongPress}

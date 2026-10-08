@@ -1,20 +1,18 @@
 // Decides what the map draws: bubbles when zoomed out (boroughs, then neighborhoods,
-// then micro-neighborhoods), places when zoomed in, and the springs between them:
-// places fly out of their bubble's centre when you zoom past the threshold, and each
-// tier's bubbles spring out of the bubble that held them a tier up.
+// then micro-neighborhoods), places when zoomed in, and the spring between them: places
+// fly out of their bubble when you zoom past the threshold, and back in when you zoom
+// out. Bubbles themselves stay pinned to their neighborhood at every zoom.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 
 import type { LayerEntry } from '@/components/map/types';
-import { bubblesBy, bubbleTier, declutterLabels, mergeOverlapping, quietLabels, type BubbleTier, type MergedBubble } from '@/lib/bubbles';
-import { BUBBLE_ZOOM, lerp, longitudeDeltaForZoom } from '@/lib/geo';
+import { bubblesBy, bubbleTier, mergeOverlapping, type BubbleTier, type MergedBubble } from '@/lib/bubbles';
+import { BUBBLE_ZOOM, lerp } from '@/lib/geo';
 import type { MapItem } from '@/lib/lens';
-import { bubbleGroup, tierLandmarks } from '@/lib/neighborhoods';
-import type { LatLng, Person } from '@/lib/types';
+import { bubbleGroup, landmarkCenter } from '@/lib/neighborhoods';
+import type { Person } from '@/lib/types';
 import { personColors } from '@/theme';
 
 const SPLIT_MS = 520;
-const BUBBLE_SPRING_MS = 460;
 
 // Overshooting ease so places land with a little spring.
 const easeOutBack = (t: number) => {
@@ -33,92 +31,45 @@ export function showLabelFor(item: MapItem, zoom: number, selected: boolean): bo
 export function useMapLayer(opts: {
   items: MapItem[];
   zoom: number;
-  /** Map center, coarse: which unvisited neighborhoods are on screen to name. */
-  center: LatLng;
-  /** The map title: no bubble or label repeats it. */
-  titleName: string;
   selectedId: string | null;
   people: Person[];
   /** Bump to replay the pop-in when the lens changes. */
   lensKey: string;
-}): { layer: LayerEntry[]; bubbles: MergedBubble[]; mode: 'bubbles' | 'places'; tier: BubbleTier } {
-  const { items, zoom, center, titleName, selectedId, people, lensKey } = opts;
+}): { layer: LayerEntry[]; bubbles: MergedBubble[]; mode: 'bubbles' | 'places'; tier: BubbleTier; been: Set<string> } {
+  const { items, zoom, selectedId, people, lensKey } = opts;
   const target: 'bubbles' | 'places' = zoom < BUBBLE_ZOOM ? 'bubbles' : 'places';
 
   // Bubbles count places that matter under this lens (context markers excluded), grouped
-  // by borough, neighborhood or micro-neighborhood depending on zoom. Bubbles that would
-  // overlap at this zoom fold together; the bucket keeps us from re-merging on every
-  // frame of a pinch.
+  // by borough, neighborhood or micro-neighborhood depending on zoom. Each sits on its
+  // neighborhood's name, which the map itself draws (components/map/style.ts), so the
+  // name shows once. Bubbles that would overlap at this zoom fold together; the bucket
+  // keeps us from re-merging on every frame of a pinch.
   const tier = bubbleTier(zoom);
   const zoomBucket = Math.min(Math.round(zoom * 4) / 4, BUBBLE_ZOOM);
+  const counted = useMemo(() => items.filter((i) => i.role !== 'context'), [items]);
   const grouped = useMemo(
     () =>
       bubblesBy(
-        items
-          .filter((i) => i.role !== 'context')
-          .map((i) => ({
-            id: i.place.id,
-            coord: i.place.coord,
-            ...bubbleGroup(i.place.neighborhoodId, tier),
-            category: i.place.category,
-            highlight: i.role === 'both',
-          })),
-      ),
-    [items, tier],
+        counted.map((i) => ({
+          id: i.place.id,
+          coord: i.place.coord,
+          ...bubbleGroup(i.place.neighborhoodId, tier),
+          category: i.place.category,
+          highlight: i.role === 'both',
+        })),
+      ).map((b) => ({ ...b, center: landmarkCenter(tier, b.key) ?? b.center })),
+    [counted, tier],
   );
-  // Borough bubbles sit in the middle of their borough, not on your places there: your
-  // Brooklyn is mostly Williamsburg, which would crowd Manhattan's.
-  const placed = useMemo(() => {
-    if (tier !== 'borough') return grouped;
-    const at = new Map(tierLandmarks('borough').map((l) => [l.group, l.center]));
-    return grouped.map((b) => ({ ...b, center: at.get(b.key) ?? b.center }));
-  }, [grouped, tier]);
-  // Each name shows once: a bubble that would repeat the title (the East Village bubble
-  // under an "East Village" title) keeps its count and drops the name.
-  const bubbles = useMemo(
-    () => declutterLabels(mergeOverlapping(placed, zoomBucket).map((b) => (b.label === titleName ? { ...b, label: '' } : b)), zoomBucket),
-    [placed, zoomBucket, titleName],
-  );
+  // Bubbles whose footprints (the bubble plus its name under it) would collide fold into
+  // the bigger one; the rest stay on their own names. Zoom in and they split apart.
+  const bubbles = useMemo(() => mergeOverlapping(grouped, zoomBucket, 4, true), [grouped, zoomBucket]);
 
-  // Neighborhoods you haven't been to yet still get their name on the map, quietly. On
-  // iPhone, Apple Maps already prints those names in its own style, so we don't double them.
-  const quiet = useMemo(() => {
-    if (target === 'places' || Platform.OS === 'ios') return [];
-    const halfLng = longitudeDeltaForZoom(zoomBucket) / 2;
-    const landmarks = tierLandmarks(tier).filter((l) => l.name !== titleName);
-    return quietLabels(landmarks, bubbles, zoomBucket, { center, halfLng: halfLng * 1.1, halfLat: halfLng * 1.6 });
-  }, [target, tier, bubbles, zoomBucket, center, titleName]);
-
-  // Tier change: each new bubble springs from the old bubble that held most of its places
-  // (East Village splitting into Alphabet City, or Alphabet City folding back in).
-  const shown = useRef<{ tier: BubbleTier; bubbles: MergedBubble[] }>({ tier, bubbles });
-  const [spring, setSpring] = useState<{ from: Map<string, LatLng>; t: number }>({ from: new Map(), t: 1 });
-  useEffect(() => {
-    const prev = shown.current;
-    shown.current = { tier, bubbles };
-    if (prev.tier === tier || target === 'places') return;
-    const owner = new Map<string, MergedBubble>();
-    for (const b of prev.bubbles) for (const id of b.memberIds) owner.set(id, b);
-    const from = new Map<string, LatLng>();
-    for (const b of bubbles) {
-      const votes = new Map<MergedBubble, number>();
-      for (const id of b.memberIds) {
-        const o = owner.get(id);
-        if (o) votes.set(o, (votes.get(o) ?? 0) + 1);
-      }
-      const best = [...votes.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
-      if (best) from.set(b.key, best.center);
-    }
-    const start = Date.now();
-    let id = 0;
-    const step = () => {
-      const p = Math.min(1, (Date.now() - start) / BUBBLE_SPRING_MS);
-      setSpring({ from, t: p });
-      if (p < 1) id = requestAnimationFrame(step);
-    };
-    id = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(id);
-  }, [tier, bubbles, target]);
+  // Every neighborhood (at every tier) you have places in: the map sets those names darker.
+  const been = useMemo(() => {
+    const out = new Set<string>();
+    for (const i of counted) for (const t of ['borough', 'area', 'hood'] as const) out.add(bubbleGroup(i.place.neighborhoodId, t).group);
+    return out;
+  }, [counted]);
 
   // t = 0 → everything collapsed into bubbles, 1 → places at their real spots.
   const [t, setT] = useState(target === 'places' ? 1 : 0);
@@ -167,13 +118,8 @@ export function useMapLayer(opts: {
   const layer = useMemo<LayerEntry[]>(() => {
     const colorOf = new Map(people.map((p) => [p.id, personColors[p.color % personColors.length]]));
     if (t <= 0.001) {
-      const k = easeOutBack(spring.t);
-      const entries = bubbles.map((b): LayerEntry => {
-        const from = spring.t < 1 ? spring.from.get(b.key) : undefined;
-        return { kind: 'bubble', key: `b:${b.key}`, coord: from ? lerp(from, b.center, k) : b.center, bubble: b };
-      });
-      if (spring.t < 1) return entries;
-      return [...entries, ...quiet.map((b): LayerEntry => ({ kind: 'bubble', key: `q:${b.key}`, coord: b.center, bubble: b }))];
+      // Bubbles never move: each is pinned to its neighborhood's name at every zoom.
+      return bubbles.map((b): LayerEntry => ({ kind: 'bubble', key: `b:${b.key}`, coord: b.center, bubble: b }));
     }
     const centerOf = new Map<string, MergedBubble>();
     for (const b of bubbles) for (const id of b.memberIds) centerOf.set(id, b);
@@ -196,7 +142,7 @@ export function useMapLayer(opts: {
         opacity: Math.min(t * 1.6, 1) * popT,
       };
     });
-  }, [t, bubbles, quiet, items, selectedId, zoom, people, pop, spring]);
+  }, [t, bubbles, items, selectedId, zoom, people, pop]);
 
-  return { layer, bubbles, mode: target, tier };
+  return { layer, bubbles, mode: target, tier, been };
 }

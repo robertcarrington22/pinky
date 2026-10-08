@@ -82,7 +82,17 @@ export function bubblesBy(items: Bubbled[], maxIcons = 3): Bubble[] {
 
 /** Bubble diameter grows gently (square root) with count. */
 export function bubbleSize(count: number): number {
-  return Math.round(36 + 6 * Math.sqrt(Math.max(0, count - 1)));
+  return Math.round(30 + 5 * Math.sqrt(Math.max(0, count - 1)));
+}
+
+/** A bubble's full height on screen: its icons, the circle, and the gap above its name. */
+export function bubbleHeight(count: number): number {
+  return bubbleSize(count) + 12;
+}
+
+/** Room a bubble and its name take: width, height above the point, height below it. */
+export function footprint(count: number, name: string): { w: number; above: number; below: number } {
+  return { w: Math.max(bubbleSize(count), name.length * 8.5 + 6), above: bubbleHeight(count), below: 22 };
 }
 
 export type MergedBubble = Bubble & {
@@ -98,16 +108,21 @@ export type MergedBubble = Bubble & {
  * (Alphabet City + East Village reads "East Village"); otherwise "Biggest +N".
  * `gapPx` is the minimum clear space between neighbouring bubbles.
  */
-export function mergeOverlapping(bubbles: Bubble[], zoom: number, gapPx = 18): MergedBubble[] {
+export function mergeOverlapping(bubbles: Bubble[], zoom: number, gapPx = 18, withNames = false): MergedBubble[] {
   const metersPerPx = (lat: number) => (156543.03 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
   const out: (MergedBubble & { parents: Set<string | undefined> })[] = [];
   for (const b of [...bubbles].sort((x, y) => y.count - x.count || x.key.localeCompare(y.key))) {
     const host = out.find((o) => {
       const mpp = metersPerPx(o.center.latitude);
-      const dx = (b.center.longitude - o.center.longitude) * 111_320 * Math.cos((o.center.latitude * Math.PI) / 180);
-      const dy = (b.center.latitude - o.center.latitude) * 110_540;
-      const px = Math.hypot(dx, dy) / mpp;
-      return px < (bubbleSize(o.count) + bubbleSize(b.count)) / 2 + gapPx;
+      const dx = ((b.center.longitude - o.center.longitude) * 111_320 * Math.cos((o.center.latitude * Math.PI) / 180)) / mpp;
+      const dy = -((b.center.latitude - o.center.latitude) * 110_540) / mpp;
+      if (!withNames) return Math.hypot(dx, dy) < (bubbleSize(o.count) + bubbleSize(b.count)) / 2 + gapPx;
+      // Each bubble's footprint: the bubble above its point and its one-line name below.
+      const fa = footprint(o.count, o.name);
+      const fb = footprint(b.count, b.name);
+      const overlapX = Math.abs(dx) < (fa.w + fb.w) / 2 + gapPx;
+      const overlapY = dy > 0 ? dy < fa.below + fb.above + gapPx : -dy < fb.below + fa.above + gapPx;
+      return overlapX && overlapY;
     });
     if (!host) {
       out.push({ ...b, memberIds: [...b.memberIds], absorbed: [], label: b.name, parents: new Set([b.parent]) });
@@ -127,82 +142,4 @@ export function mergeOverlapping(bubbles: Bubble[], zoom: number, gapPx = 18): M
     host.label = host.parents.size === 1 && only ? only : `${host.name} +${host.absorbed.length}`;
   }
   return out.map(({ parents: _parents, ...b }) => b);
-}
-
-/** Rough on-screen box of a bubble (circle, icons and name) or of a quiet name label. */
-function box(count: number, label: string): { w: number; h: number } {
-  const text = label.length * 7.5 + 12;
-  if (count === 0) return { w: text, h: 22 };
-  const s = bubbleSize(count);
-  return { w: Math.max(s, text), h: s + 36 };
-}
-
-/**
- * Names for the bubbles you have no places in yet ("Tribeca", "Financial District"),
- * drawn quietly: count 0, no icons. Only those inside `view` (center ± half-spans in
- * degrees) and clear of every real bubble and of each other, biggest neighborhoods
- * first in the order given.
- */
-export function quietLabels(
-  landmarks: { group: string; name: string; center: LatLng }[],
-  taken: MergedBubble[],
-  zoom: number,
-  view: { center: LatLng; halfLat: number; halfLng: number },
-): MergedBubble[] {
-  const lat0 = view.center.latitude;
-  const mpp = (156543.03 * Math.cos((lat0 * Math.PI) / 180)) / 2 ** zoom;
-  const px = (c: LatLng) => ({
-    x: ((c.longitude - view.center.longitude) * 111_320 * Math.cos((lat0 * Math.PI) / 180)) / mpp,
-    y: ((c.latitude - lat0) * 110_540) / mpp,
-  });
-  const placed: { x: number; y: number; w: number; h: number }[] = taken.map((b) => ({ ...px(b.center), ...box(b.count, b.label) }));
-  const used = new Set(taken.flatMap((b) => [b.key, ...b.absorbed]));
-  const usedNames = new Set(taken.flatMap((b) => [b.name, ...b.absorbed]));
-  const out: MergedBubble[] = [];
-  for (const l of landmarks) {
-    if (used.has(l.group) || usedNames.has(l.name)) continue;
-    if (Math.abs(l.center.latitude - lat0) > view.halfLat || Math.abs(l.center.longitude - view.center.longitude) > view.halfLng) continue;
-    const p = { ...px(l.center), ...box(0, l.name) };
-    const clear = placed.every((q) => Math.abs(p.x - q.x) * 2 > p.w + q.w || Math.abs(p.y - q.y) * 2 > p.h + q.h);
-    if (!clear) continue;
-    placed.push(p);
-    out.push({ key: l.group, name: l.name, label: l.name, center: l.center, count: 0, highlightCount: 0, topCategories: [], memberIds: [], absorbed: [] });
-  }
-  return out;
-}
-
-/**
- * Like map labels: when two bubbles' names would collide on screen, the bigger bubble
- * keeps its name and the smaller one shows just its count. Bubbles themselves stay put.
- */
-export function declutterLabels(bubbles: MergedBubble[], zoom: number): MergedBubble[] {
-  if (bubbles.length < 2) return bubbles;
-  const lat0 = bubbles[0].center.latitude;
-  const lng0 = bubbles[0].center.longitude;
-  const mpp = (156543.03 * Math.cos((lat0 * Math.PI) / 180)) / 2 ** zoom;
-  const px = (c: LatLng) => ({
-    x: ((c.longitude - lng0) * 111_320 * Math.cos((lat0 * Math.PI) / 180)) / mpp,
-    y: -((c.latitude - lat0) * 110_540) / mpp,
-  });
-  // Name sits under the circle: a box centered below it.
-  type Rect = { x: number; y: number; w: number; h: number };
-  const hit = (a: Rect, b: Rect) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
-  const circles: Rect[] = bubbles.map((b) => {
-    const s = bubbleSize(b.count);
-    return { ...px(b.center), w: s, h: s + 14 };
-  });
-  const kept: Rect[] = [];
-  const order = bubbles.map((b, i) => i).sort((i, j) => bubbles[j].count - bubbles[i].count);
-  const out = bubbles.slice();
-  for (const i of order) {
-    const b = bubbles[i];
-    if (!b.label) continue;
-    const c = px(b.center);
-    const s = bubbleSize(b.count);
-    const rect = { x: c.x, y: c.y + s / 2 + 12, w: b.label.length * 7.5 + 8, h: 16 };
-    const clashes = kept.some((k) => hit(rect, k)) || circles.some((k, j) => j !== i && hit(rect, k));
-    if (clashes) out[i] = { ...b, label: '' };
-    else kept.push(rect);
-  }
-  return out;
 }

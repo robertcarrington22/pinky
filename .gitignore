@@ -6,3 +6,4 @@ scripts/fsq/.loader_secret
 scripts/neighborhoods/raw/
 scripts/neighborhoods/out/
 scripts/neighborhoods/.loader_secret
+scripts/map/out/

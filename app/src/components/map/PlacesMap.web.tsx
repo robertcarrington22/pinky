@@ -1,6 +1,6 @@
-// Web preview map (dev only): MapLibre with a muted OpenFreeMap style standing
-// in for Apple's mutedStandard, so the UI can be iterated in a browser. Markers
-// are the same React Native views as on device, rendered into map elements.
+// The map on web: MapLibre GL JS with Places' own style (style.ts), the same style the
+// native app draws with MapLibre Native. Markers are the same React Native views as on
+// device, rendered into map elements.
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import * as maplibregl from 'maplibre-gl';
@@ -8,18 +8,16 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { createRoot, type Root } from 'react-dom/client';
 import { StyleSheet, View } from 'react-native';
 
+import { CITY_BOUNDS, MIN_ZOOM } from '@/lib/geo';
 import { visibleLabels } from '@/lib/labels';
 import type { LatLng } from '@/lib/types';
 
 import { GHOST_DOT, GHOST_WIDTH, GhostMarker } from './GhostMarker';
-import { NeighborhoodBubble, bubbleAnchor } from './NeighborhoodBubble';
+import { NeighborhoodBubble, bubbleBox } from './NeighborhoodBubble';
+import { BUBBLE_SPACES, baseStyle, hoodLabelLayers } from './style';
 import { MARKER_WIDTH, PlaceMarker, markerAnchor, markerSize } from './PlaceMarker';
 import type { LayerEntry, PlacesMapHandle, PlacesMapProps } from './types';
 
-const STYLE = {
-  light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
-};
 const LONG_PRESS_MS = 450;
 // MapLibre uses 512px tiles; the rest of the app speaks Apple/Google (256px) zoom.
 const toML = (z: number) => z - 1;
@@ -32,17 +30,12 @@ type Mounted = { marker: maplibregl.Marker; root: Root; el: HTMLDivElement; rend
 
 const toLngLat = (c: LatLng): [number, number] => [c.longitude, c.latitude];
 
-// The base map draws streets, water and the towns across the river. Places names the
-// city itself: its own neighborhood labels and title, so no name ever shows twice.
-function hidePois(map: maplibregl.Map) {
-  for (const layer of map.getStyle().layers ?? []) {
-    if (/poi|housenum/i.test(layer.id) || layer.id === 'label_other') map.setLayoutProperty(layer.id, 'visibility', 'none');
-    // "New York" over Lower Manhattan repeats the title; keep Hoboken and Jersey City.
-    const filter = map.getFilter(layer.id);
-    if (layer.id === 'label_city' && filter && !JSON.stringify(filter).includes('New York')) {
-      map.setFilter(layer.id, ['all', filter, ['!=', ['get', 'name'], 'New York']] as unknown as maplibregl.FilterSpecification);
-    }
-  }
+// Neighborhood names are map labels from our own data (style.ts), added on every style
+// load (the style is rebuilt when the system switches light and dark).
+function addHoodLabels(map: maplibregl.Map, scheme: 'light' | 'dark', names: PlacesMapProps['hoodNames'], hidden: string | null) {
+  if (!map.getSource('hoods')) map.addSource('hoods', { type: 'geojson', data: names as GeoJSON.FeatureCollection });
+  for (const [id, [w, h]] of Object.entries(BUBBLE_SPACES)) if (!map.hasImage(id)) map.addImage(id, { width: w, height: h, data: new Uint8Array(w * h * 4) });
+  for (const layer of hoodLabelLayers(scheme, hidden)) if (!map.getLayer(layer.id)) map.addLayer(layer);
 }
 
 export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function PlacesMap(props, ref) {
@@ -84,16 +77,24 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
     const { initialCamera, palette } = propsRef.current;
     const map = new maplibregl.Map({
       container: container.current,
-      style: STYLE[palette.scheme],
+      style: baseStyle(palette.scheme),
       center: toLngLat(initialCamera.center),
       zoom: toML(initialCamera.zoom),
       attributionControl: { compact: true },
+      minZoom: toML(MIN_ZOOM),
+      maxBounds: [
+        [CITY_BOUNDS.west, CITY_BOUNDS.south],
+        [CITY_BOUNDS.east, CITY_BOUNDS.north],
+      ],
       dragRotate: true,
       pitchWithRotate: true,
     });
     mapRef.current = map;
     if (__DEV__) (globalThis as { __placesMap?: maplibregl.Map }).__placesMap = map; // for driving the preview in tests
-    map.on('styledata', () => hidePois(map));
+    map.on('style.load', () => {
+      const p = propsRef.current;
+      addHoodLabels(map, p.palette.scheme, p.hoodNames, p.titleName);
+    });
 
     const emit = () => {
       const c = map.getCenter();
@@ -160,8 +161,22 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
     const map = mapRef.current;
     if (!map || schemeRef.current === props.palette.scheme) return;
     schemeRef.current = props.palette.scheme;
-    map.setStyle(STYLE[props.palette.scheme]);
+    map.setStyle(baseStyle(props.palette.scheme));
   }, [props.palette.scheme]);
+
+  // Keep the neighborhood names current: darker where you've been, never the title's.
+  useEffect(() => {
+    const map = mapRef.current;
+    const src = map?.getSource('hoods') as maplibregl.GeoJSONSource | undefined;
+    src?.setData(props.hoodNames as GeoJSON.FeatureCollection);
+  }, [props.hoodNames]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    for (const layer of hoodLabelLayers(props.palette.scheme, props.titleName)) {
+      if (map.getLayer(layer.id) && 'filter' in layer) map.setFilter(layer.id, layer.filter ?? null);
+    }
+  }, [props.titleName, props.palette.scheme]);
 
   // Screen-space label collision (MapKit does this natively on iOS).
   const labelsShown = useRef<Set<string>>(new Set());
@@ -202,24 +217,25 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
           if (cur.kind === 'bubble') propsRef.current.onPressBubble(cur.bubble);
           else propsRef.current.onPressPlace(cur.item.place.id);
         });
-        const marker = new maplibregl.Marker({ element: el, anchor: 'top-left' }).setLngLat(toLngLat(entry.coord)).addTo(map);
+        const anchor = 'top-left';
+        // A new tier's bubbles fade in where they stand rather than sliding in.
+        if (entry.kind === 'bubble') el.style.animation = 'placesFade .28s ease-out';
+        const marker = new maplibregl.Marker({ element: el, anchor }).setLngLat(toLngLat(entry.coord)).addTo(map);
         m = { marker, root: createRoot(el), el, renderKey: '' };
         mounted.current.set(entry.key, m);
       }
       m.marker.setLngLat(toLngLat(entry.coord));
 
       if (entry.kind === 'bubble') {
-        const a = bubbleAnchor(entry.bubble);
-        const key = `${palette.scheme}|${entry.bubble.count}|${entry.bubble.highlightCount}|${entry.bubble.topCategories.join()}|${entry.bubble.label}`;
+        const key = `${palette.scheme}|${entry.bubble.count}|${entry.bubble.highlightCount}|${entry.bubble.topCategories.join()}`;
         m.el.style.zIndex = '5';
         if (key !== m.renderKey) {
           m.renderKey = key;
           m.root.render(<NeighborhoodBubble bubble={entry.bubble} palette={palette} />);
-          m.marker.setOffset([0, 0]);
-          requestAnimationFrame(() => {
-            if (!m) return;
-            m.marker.setOffset([-m.el.offsetWidth * a.x, -m.el.offsetHeight * a.y]);
-          });
+          // Hang from the bottom center, exactly on the point, at every zoom: the size is
+          // known, so there's nothing to measure and nothing to drift.
+          const box = bubbleBox(entry.bubble.count);
+          m.marker.setOffset([-box.width / 2, -box.height]);
         }
         continue;
       }

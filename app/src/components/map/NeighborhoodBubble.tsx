@@ -1,5 +1,7 @@
-// Zoomed out: one frosted bubble per borough, neighborhood or micro-neighborhood
-// (by zoom) with your count and the category icons that define it there.
+// Zoomed out: one frosted bubble per borough, neighborhood or micro-neighborhood (by
+// zoom) with your count and the category icons that define it there. It sits just above
+// the neighborhood's name, which the map itself draws (components/map/style.ts), so the
+// name is never repeated.
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -7,35 +9,24 @@ import { CategoryGlyph } from '@/components/Glyph';
 import { bubbleSize, type MergedBubble as Bubble } from '@/lib/bubbles';
 import { categoryColor, fonts, type Palette } from '@/theme';
 
-export const BUBBLE_BOX = 150;
+export const BUBBLE_BOX = 120;
+/** Clear space between the bubble and the name under it. */
+const ABOVE_NAME = 2;
+const ICONS = 12;
 
-export function bubbleAnchor(b: Bubble) {
-  if (b.count === 0) return { x: 0.5, y: 0.5 };
-  const s = bubbleSize(b.count);
-  const total = s + 14 + 22;
-  return { x: 0.5, y: (14 + s / 2) / total };
+/** The view's exact size, so it can hang from the point without measuring. */
+export function bubbleBox(count: number): { width: number; height: number } {
+  return { width: BUBBLE_BOX, height: ICONS + bubbleSize(count) + ABOVE_NAME };
 }
 
-export const NeighborhoodBubble = memo(function NeighborhoodBubble({
-  bubble,
-  palette,
-}: {
-  bubble: Bubble;
-  palette: Palette;
-}) {
+/** Anchored at its bottom center: the point is the neighborhood's name, the bubble floats over it. */
+export function bubbleAnchor(_b: Bubble) {
+  return { x: 0.5, y: 1 };
+}
+
+export const NeighborhoodBubble = memo(function NeighborhoodBubble({ bubble, palette }: { bubble: Bubble; palette: Palette }) {
   const size = bubbleSize(bubble.count);
-  const name = bubble.label;
   const icons = bubble.topCategories;
-  // A neighborhood you haven't been to yet: just its name, quietly.
-  if (bubble.count === 0) {
-    return (
-      <View style={styles.root} pointerEvents="box-none">
-        <Text numberOfLines={2} style={[styles.quiet, { color: palette.ink3, textShadowColor: palette.halo }]}>
-          {name}
-        </Text>
-      </View>
-    );
-  }
   return (
     <View style={styles.root} pointerEvents="box-none">
       <View style={[styles.icons, { width: size }]}>
@@ -44,100 +35,65 @@ export const NeighborhoodBubble = memo(function NeighborhoodBubble({
             key={c}
             style={[
               styles.icon,
-              {
-                backgroundColor: categoryColor[c],
-                borderColor: palette.halo,
-                marginLeft: i === 0 ? 0 : -7,
-                zIndex: icons.length - i,
-              },
+              { backgroundColor: categoryColor[c], borderColor: palette.halo, marginLeft: i === 0 ? 0 : -6, zIndex: icons.length - i },
             ]}
           >
-            <CategoryGlyph category={c} size={13} color="#FFFFFF" />
+            <CategoryGlyph category={c} size={11} color="#FFFFFF" />
           </View>
         ))}
       </View>
       <View
         style={[
           styles.bubble,
-          {
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            backgroundColor: palette.glassStrong,
-            borderColor: palette.hairline,
-          },
+          { width: size, height: size, borderRadius: size / 2, backgroundColor: palette.glassStrong, borderColor: palette.hairline },
         ]}
       >
-        <Text style={[styles.count, { color: palette.ink, fontSize: 15 + Math.min(10, size / 7) }]}>{bubble.count}</Text>
+        <Text style={[styles.count, { color: palette.ink, fontSize: 13 + Math.min(8, size / 8) }]}>{bubble.count}</Text>
         {bubble.highlightCount > 0 && (
           <View style={[styles.highlight, { backgroundColor: palette.accent, borderColor: palette.halo }]}>
             <Text style={[styles.highlightText, { color: palette.accentInk }]}>{bubble.highlightCount}</Text>
           </View>
         )}
       </View>
-      <Text numberOfLines={1} style={[styles.name, { color: palette.ink, textShadowColor: palette.halo }]}>
-        {name}
-      </Text>
+      <View style={{ height: ABOVE_NAME }} />
     </View>
   );
 });
 
 const styles = StyleSheet.create({
   root: { width: BUBBLE_BOX, alignItems: 'center' },
-  icons: { height: 14, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', zIndex: 2 },
+  icons: { height: ICONS, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', zIndex: 2 },
   icon: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: -10,
+    marginBottom: -9,
   },
   bubble: {
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
     shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
-  count: { ...fonts.display, letterSpacing: -0.5 },
+  count: { ...fonts.displayBold, letterSpacing: -0.3 },
   highlight: {
     position: 'absolute',
     right: -4,
     bottom: -2,
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
-  highlightText: { fontSize: 11, fontWeight: '600' },
-  // Neighborhood names in mono caps: the map's signature.
-  name: {
-    ...fonts.mono,
-    marginTop: 4,
-    height: 16,
-    fontSize: 11,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    textShadowRadius: 3,
-    textShadowOffset: { width: 0, height: 0 },
-  },
-  quiet: {
-    ...fonts.mono,
-    maxWidth: 130,
-    textAlign: 'center',
-    fontSize: 10.5,
-    lineHeight: 13,
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
-    textShadowRadius: 3,
-    textShadowOffset: { width: 0, height: 0 },
-  },
+  highlightText: { fontSize: 10.5, fontWeight: '600' },
 });

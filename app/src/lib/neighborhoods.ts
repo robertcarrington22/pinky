@@ -188,3 +188,35 @@ export function scopeOfNeighborhood(id: string): Scope | undefined {
   const n = BY_ID.get(id);
   return n && { kind: 'hood', name: n.name, borough: n.borough, has: (other) => other === id };
 }
+
+type LabelFeature = {
+  type: 'Feature';
+  geometry: { type: 'Point'; coordinates: [number, number] };
+  properties: { tier: BubbleTier; name: string; group: string; been: boolean; bubble: boolean; box: number; rank: number };
+};
+
+/**
+ * Every neighborhood name the map can show, at every tier, as GeoJSON for the map's
+ * label layers. `been` holds the groups you have places in: those names are set darker
+ * and win collisions (lower rank places first), then bigger neighborhoods. `bubbles`
+ * maps the groups with a bubble on screen to its height in px: their names hang under it.
+ */
+export function hoodLabels(been: Set<string>, bubbles: Map<string, number> = new Map()): { type: 'FeatureCollection'; features: LabelFeature[] } {
+  const features: LabelFeature[] = [];
+  for (const tier of ['borough', 'area', 'hood'] as const) {
+    tierLandmarks(tier).forEach((l, i) => {
+      const isBeen = been.has(l.group);
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [l.center.longitude, l.center.latitude] },
+        properties: { tier, name: l.name, group: l.group, been: isBeen, bubble: bubbles.has(l.group), box: bubbles.get(l.group) ?? 0, rank: (isBeen ? 0 : 10_000) + i },
+      });
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+/** Where a bubble sits: on its neighborhood's name (the label is drawn just under it). */
+export function landmarkCenter(tier: BubbleTier, group: string): LatLng | undefined {
+  return tierLandmarks(tier).find((l) => l.group === group)?.center;
+}

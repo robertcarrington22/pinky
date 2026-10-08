@@ -1,4 +1,3 @@
-import { FragmentMono_400Regular } from '@expo-google-fonts/fragment-mono';
 import {
   InstrumentSans_500Medium,
   InstrumentSans_600SemiBold,
@@ -29,7 +28,7 @@ if (Platform.OS !== 'web') {
 
 export default function RootLayout() {
   const p = usePalette();
-  const [loaded, error] = useFonts({ InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold, FragmentMono_400Regular });
+  const [loaded, error] = useFonts({ InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold });
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => undefined);

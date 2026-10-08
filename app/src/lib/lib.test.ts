@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToWatch } from './arrivals.ts';
-import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, declutterLabels, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
+import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, luminance } from './heat.ts';
 import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
-import { bubbleGroup, neighborhoodAt, scopeFor } from './neighborhoods.ts';
+import { bubbleGroup, hoodLabels, neighborhoodAt, scopeFor } from './neighborhoods.ts';
 import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, labelPriority, scoreWord } from './score.ts';
@@ -151,7 +151,7 @@ describe('bubbles', () => {
     assert.equal(b[1].count, 1);
   });
   it('grows gently', () => {
-    assert.equal(bubbleSize(1), 36);
+    assert.equal(bubbleSize(1), 30);
     assert.ok(bubbleSize(25) < 2 * bubbleSize(1));
   });
   it('tiers by zoom: boroughs, then neighborhoods, then micro-neighborhoods', () => {
@@ -477,14 +477,29 @@ describe('map title', () => {
   });
 });
 
-describe('label declutter', () => {
-  const b = (key: string, count: number, lat: number, lng: number) => ({
-    key, name: key, label: key, center: { latitude: lat, longitude: lng }, count, highlightCount: 0, topCategories: [], memberIds: [], absorbed: [],
+describe('neighborhood labels', () => {
+  it('every tier is there, and where you have been ranks first', () => {
+    const fc = hoodLabels(new Set(['Manhattan:East Village']));
+    const tiers = new Set(fc.features.map((f) => f.properties.tier));
+    assert.deepEqual([...tiers].sort(), ['area', 'borough', 'hood']);
+    const ev = fc.features.find((f) => f.properties.tier === 'area' && f.properties.name === 'East Village')!;
+    assert.equal(ev.properties.been, true);
+    const others = fc.features.filter((f) => f.properties.tier === 'area' && !f.properties.been);
+    assert.ok(others.every((f) => f.properties.rank > ev.properties.rank));
+    assert.ok(fc.features.some((f) => f.properties.name === 'Tribeca'));
   });
-  it('the smaller of two colliding names steps aside, far ones both stay', () => {
-    const out = declutterLabels([b('SoHo', 3, 40.7233, -74.0003), b('Lower East Side', 4, 40.7226, -73.9921), b('Astoria', 2, 40.77, -73.92)], 13.7);
-    assert.equal(out.find((x) => x.key === 'Lower East Side')!.label, 'Lower East Side');
-    assert.equal(out.find((x) => x.key === 'SoHo')!.label, '');
-    assert.equal(out.find((x) => x.key === 'Astoria')!.label, 'Astoria');
+});
+
+describe('bubble footprints', () => {
+  const b = (key: string, count: number, lat: number, lng: number) => ({
+    key, name: key, center: { latitude: lat, longitude: lng }, count, highlightCount: 0, topCategories: [], memberIds: [key],
+  });
+  it('side by side with long names: fold; far apart: both stay', () => {
+    // ~70 px apart at 12.4: the circles clear each other but "WEST VILLAGE" and "EAST VILLAGE" would not.
+    const near = mergeOverlapping([b('West Village', 5, 40.7353, -74.0045), b('East Village', 13, 40.7268, -73.9838)], 12.4, 4, true);
+    assert.equal(near.length, 1);
+    assert.equal(near[0].key, 'East Village');
+    const far = mergeOverlapping([b('West Village', 5, 40.7353, -74.0045), b('Astoria', 2, 40.77, -73.92)], 12.4, 4, true);
+    assert.equal(far.length, 2);
   });
 });

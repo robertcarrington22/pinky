@@ -1,5 +1,6 @@
 import type { MergedBubble as Bubble } from '@/lib/bubbles';
 import type { MapItem } from '@/lib/lens';
+import type { hoodLabels } from '@/lib/neighborhoods';
 import type { Poi } from '@/lib/poi';
 import type { LatLng } from '@/lib/types';
 import type { Palette } from '@/theme';
@@ -30,6 +31,10 @@ export type PlacesMapProps = {
   pickedGhostId: string | null;
   onPressGhost: (poi: Poi) => void;
   initialCamera: CameraState;
+  /** Neighborhood names for the map's own labels (lib/neighborhoods hoodLabels). */
+  hoodNames: ReturnType<typeof hoodLabels>;
+  /** The name the title shows: the map doesn't print it again. */
+  titleName: string | null;
   /** Where you are, once you've allowed location (never before: the map mustn't prompt on its own). */
   myLocation: LatLng | null;
   onLongPress: (coord: LatLng) => void;
