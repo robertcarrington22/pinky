@@ -43,8 +43,10 @@ function initial(): State {
     // Saves from before the list existed have no list dates: borrow them from the seed.
     const seeded = new Map(SEED_VISITS.map((v) => [`${v.userId}:${v.placeId}`, v]));
     const visits = s.visits.map((v) => {
-      if (v.listedOn !== undefined) return v;
       const seed = seeded.get(`${v.userId}:${v.placeId}`);
+      // Friends' sample visits gained dates (for the Friends feed); borrow them too.
+      if (v.firstVisitedOn === null && seed?.firstVisitedOn) v = { ...v, firstVisitedOn: seed.firstVisitedOn, updatedAt: seed.updatedAt };
+      if (v.listedOn !== undefined) return v;
       return { ...v, listedOn: seed?.listedOn ?? null, checkedOffOn: seed?.checkedOffOn ?? null };
     });
     return { ...base, places: new Map(places.map((p) => [p.id, p])), visits, thoughts: s.thoughts };

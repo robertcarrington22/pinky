@@ -161,9 +161,19 @@ const LISTED_ON: Record<string, string> = {
   lilia: '2026-06-16', dhamaka: '2026-07-09', thaidiner: '2026-07-20', gantry: '2026-08-28', kyclades: '2026-09-05',
 };
 
+/** A fixed, plausible day for a friend's visit (June to early October), so the demo's feed has a past. */
+function friendDay(userId: string, placeId: string): string {
+  let h = 0;
+  for (const ch of userId + placeId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const d = new Date(Date.UTC(2026, 5, 1) + (h % 126) * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}
+
 export const SEED_VISITS: Visit[] = Object.entries(VISITS).flatMap(([userId, rows]) =>
-  rows.map(([placeId, score, count, first]): Visit => {
+  rows.map(([placeId, row2, count, rowFirst]): Visit => {
+    const score = row2;
     const mine = userId === ME;
+    const first = rowFirst ?? (!mine && score !== null ? friendDay(userId, placeId) : undefined);
     const listedOn = mine ? (LISTED_ON[placeId] ?? null) : null;
     return {
       userId,

@@ -3,7 +3,6 @@ import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Glyph';
@@ -20,6 +19,8 @@ import { processDueArrivals, refreshRegions } from '@/features/autopin/autopin';
 import * as Notifications from 'expo-notifications';
 import { ListPanel } from '@/features/list/ListPanel';
 import { LocationCard } from '@/features/location/LocationCard';
+import { useTabBarHeight } from '@/features/tabs/TabBar';
+import { useMapRequests } from '@/features/map/openOnMap';
 import { useMyLocation } from '@/features/location/useMyLocation';
 import { FaceRow, lensKey } from '@/features/lens/FaceRow';
 import { MapControls, NeighborhoodTitle } from '@/features/map/Overlay';
@@ -47,7 +48,6 @@ const FALLBACK: CameraState = { center: { latitude: 40.7128, longitude: -73.9555
 
 export default function MapScreen() {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
   const map = useRef<PlacesMapHandle>(null);
   const sheet = useRef<BottomSheet>(null);
   const cameraCenter = useRef<LatLng>(FALLBACK.center);
@@ -126,8 +126,12 @@ export default function MapScreen() {
     setLookFailed(false);
   }, []);
 
-  const peek = 162 + insets.bottom; // handle + search + faces, nothing cut off
-  const snapPoints = useMemo(() => [peek, '52%', '68%', '92%'], [peek]);
+  // The sheet floats above the tab bar. `peek` is where map chrome sits: the sheet's
+  // resting height (handle + search + faces) plus the tab bar under it.
+  const tabBar = useTabBarHeight();
+  const SHEET_PEEK = 150;
+  const peek = SHEET_PEEK + tabBar;
+  const snapPoints = useMemo(() => [SHEET_PEEK, '50%', '64%', '86%'], []);
   const halfOffset = 150; // keep flown-to places above the half-height sheet
 
   const onCamera = useCallback((c: CameraState) => {
@@ -331,6 +335,21 @@ export default function MapScreen() {
   };
   const person = lens.kind === 'person' ? people.find((x) => x.id === lens.id) : undefined;
 
+  // Arriving from Home or Friends: open a place, lay a friend's map over yours, open your
+  // list, ask, or fly to a neighborhood.
+  useMapRequests((r) => {
+    if (r.person) changeLens({ kind: 'person', id: r.person });
+    if (r.place) select(r.place);
+    else if (r.list) {
+      setListFrom(cameraCenter.current);
+      sheet.current?.snapToIndex(2);
+    } else if (r.ask) openAsk();
+    else if (r.hood) {
+      const n = neighborhoodById(r.hood);
+      if (n) map.current?.flyTo(n.center, { zoom: BUBBLE_ZOOM + 0.6, offsetY: peek / 2 - 40 });
+    }
+  });
+
   return (
     <View style={[styles.root, { backgroundColor: p.bg }]}>
       <PlacesMap
@@ -419,6 +438,7 @@ export default function MapScreen() {
         ref={sheet}
         index={0}
         snapPoints={snapPoints}
+        bottomInset={tabBar}
         onChange={setSheetIndex}
         enableDynamicSizing={false}
         animateOnMount={false}
@@ -470,7 +490,7 @@ export default function MapScreen() {
             )}
           </View>
         )}
-        <BottomSheetScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+        <BottomSheetScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           {mode === 'add' && draft && (
             <AddPlace
               key={session}

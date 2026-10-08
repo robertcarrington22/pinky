@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 
 import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToWatch } from './arrivals.ts';
 import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
+import { weekLabel } from './dates.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, toScreen, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, luminance } from './heat.ts';
 import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
@@ -487,5 +488,15 @@ describe('screen projection', () => {
     assert.ok(Math.abs(east.x - (200 + 256)) < 1e-6);
     const north = toScreen({ latitude: 40.73, longitude: -73.98 }, cam, size);
     assert.ok(north.y < 400);
+  });
+});
+
+describe('week labels', () => {
+  const today = new Date(2026, 9, 8); // Oct 8
+  it('never finer than a week', () => {
+    assert.equal(weekLabel('2026-10-07', today), 'this week');
+    assert.equal(weekLabel('2026-09-30', today), 'last week');
+    assert.equal(weekLabel('2026-09-17', today), '3 weeks ago');
+    assert.equal(weekLabel('2026-07-04', today), 'in July');
   });
 });
