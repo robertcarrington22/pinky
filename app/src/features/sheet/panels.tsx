@@ -153,6 +153,69 @@ export function FriendsPanel({ s, items, onSelect }: { s: State; items: MapItem[
   );
 }
 
+/**
+ * A bubble opened up: every place in it, your best first, with the thought you left
+ * there. The map flies in alongside so the places spring out of the bubble.
+ */
+export function HoodPanel({
+  s,
+  name,
+  alsoIn,
+  items,
+  noun,
+  onSelect,
+  onClose,
+}: {
+  s: State;
+  name: string;
+  /** Neighborhoods folded into this bubble at the zoom it was tapped. */
+  alsoIn: string[];
+  items: MapItem[];
+  noun: string;
+  onSelect: Select;
+  onClose: () => void;
+}) {
+  const p = usePalette();
+  const score = (i: MapItem) => i.myScore ?? i.theirScore ?? -1;
+  const rows = [...items].sort((a, b) => score(b) - score(a) || a.place.name.localeCompare(b.place.name));
+  const lastThought = (placeId: string) =>
+    s.thoughts
+      .filter((t) => t.userId === s.meId && t.placeId === placeId)
+      .sort((a, b) => b.visitedOn.localeCompare(a.visitedOn))[0]?.body;
+  return (
+    <View>
+      <SheetTitle
+        title={name}
+        subtitle={[
+          `${rows.length} ${noun}`,
+          alsoIn.length ? `with ${alsoIn.slice(0, 2).join(', ')}${alsoIn.length > 2 ? ` +${alsoIn.length - 2}` : ''}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        right={
+          <Pressable onPress={onClose} hitSlop={12} style={[styles.close, { backgroundColor: p.fill }]} accessibilityLabel="Close">
+            <Icon name="close" size={18} color={p.ink2} />
+          </Pressable>
+        }
+      />
+      {rows.map((i) => {
+        const thought = lastThought(i.place.id);
+        const hood = neighborhoodById(i.place.neighborhoodId)?.name;
+        return (
+          <PlaceRow
+            key={i.place.id}
+            place={i.place}
+            trailing={i.myScore ?? i.theirScore ?? undefined}
+            hollow={i.role === 'want'}
+            subtitle={thought ? `“${thought}”` : [hood !== name ? hood : null, i.role === 'want' ? 'on your list' : null].filter(Boolean).join(' · ') || hood}
+            onPress={() => onSelect(i.place.id)}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
 export function NycPanel({ items, neighborhoodId, onSelect }: { items: MapItem[]; neighborhoodId: string | null; onSelect: Select }) {
   const ranked = items.filter((i) => i.role === 'rank').sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
   const local = neighborhoodId ? ranked.filter((i) => i.place.neighborhoodId === neighborhoodId) : [];
@@ -377,6 +440,7 @@ export function SearchResults({
 }
 
 const styles = StyleSheet.create({
+  close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   listButton: {
     flexDirection: 'row',
     alignItems: 'center',

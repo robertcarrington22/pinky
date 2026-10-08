@@ -25,7 +25,7 @@ import { FaceRow, lensKey } from '@/features/lens/FaceRow';
 import { MapControls, NeighborhoodTitle } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
-import { FriendsPanel, NycPanel, PersonPanel, SearchResults, YouPanel } from '@/features/sheet/panels';
+import { FriendsPanel, HoodPanel, NycPanel, PersonPanel, SearchResults, YouPanel } from '@/features/sheet/panels';
 import { bubbleHeight, nextTierZoom, type MergedBubble } from '@/lib/bubbles';
 import { BUBBLE_ZOOM, boundsCenter, distanceM, zoomToFit } from '@/lib/geo';
 import { itemsForLens } from '@/lib/lens';
@@ -71,6 +71,8 @@ export default function MapScreen() {
   const [query, setQuery] = useState('');
   const [zoom, setZoom] = useState(FALLBACK.zoom);
   const [viewCenter, setViewCenter] = useState<LatLng>(FALLBACK.center);
+  // A bubble you tapped open: its name and places, listed in the sheet.
+  const [openBubble, setOpenBubble] = useState<{ name: string; with: string[]; ids: string[] } | null>(null);
 
   // Location: the camera opens on you and "Drop a pin" lands where you're standing.
   const loc = useMyLocation();
@@ -217,18 +219,26 @@ export default function MapScreen() {
     map.current?.flyTo(coord, { zoom: Math.max(zoom, 17.4), offsetY: 270 });
   }, [zoom, startDraft]);
 
-  // Tapping a bubble opens it: fit its places, but always land at least one tier down
-  // (Brooklyn -> its neighborhoods -> Williamsburg's micro-neighborhoods -> places).
+  // Tapping a bubble opens it up: the sheet lists its places and the map flies in above
+  // the sheet until they spring out (a neighborhood or micro-neighborhood goes all the way
+  // to its places; a borough opens onto its neighborhoods).
   const onPressBubble = useCallback(
     (b: MergedBubble) => {
       const coords = b.memberIds.map((id) => places.get(id)?.coord).filter((c): c is LatLng => !!c);
-      // A neighborhood you haven't been to: just open it a tier down.
-      if (!coords.length) return map.current?.flyTo(b.center, { zoom: nextTierZoom(tier, BUBBLE_ZOOM), offsetY: peek / 2 - 40 });
-      const fit = zoomToFit(coords, screen.width, screen.height - peek - 140);
-      const zoomTo = Math.min(Math.max(fit, nextTierZoom(tier, BUBBLE_ZOOM)), 16);
-      map.current?.flyTo(boundsCenter(coords), { zoom: zoomTo, offsetY: peek / 2 - 40 });
+      if (!coords.length) return;
+      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setSelectedId(null);
+      setOpenBubble({ name: b.name, with: b.absorbed, ids: b.memberIds });
+      sheet.current?.snapToIndex(1);
+      const above = screen.height * 0.48; // the map left above the half-height sheet
+      const fit = zoomToFit(coords, screen.width, above - 120);
+      // Just past where places appear: a little closer for one neighborhood (its name has
+      // faded by then), just over the line for a bubble that folded several together.
+      const floor = tier === 'borough' ? nextTierZoom(tier, BUBBLE_ZOOM) : BUBBLE_ZOOM + (b.absorbed.length ? 0.15 : 0.6);
+      const zoomTo = Math.min(Math.max(fit, floor), 16.5);
+      map.current?.flyTo(boundsCenter(coords), { zoom: zoomTo, offsetY: screen.height / 2 - above / 2 - 20 });
     },
-    [places, peek, tier, screen.width, screen.height],
+    [places, tier, screen.width, screen.height],
   );
 
   const closeCard = useCallback(() => {
@@ -241,6 +251,7 @@ export default function MapScreen() {
 
   const changeLens = (l: Lens) => {
     setSelectedId(null);
+    setOpenBubble(null);
     setLens(l);
   };
 
@@ -302,7 +313,7 @@ export default function MapScreen() {
   const hoodCount = items.filter((i) => i.role !== 'context' && scope.has(i.place.neighborhoodId)).length;
   const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : lens.kind === 'nyc' ? 'top places' : 'places on this map';
 
-  const mode = draft ? 'add' : selectedId ? 'place' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : 'lens';
+  const mode = draft ? 'add' : selectedId ? 'place' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : openBubble ? 'bubble' : 'lens';
   // The assistant's picks as named dots on the map (matched to your places when they're yours).
   const askGhosts = useMemo(
     () =>
@@ -566,6 +577,20 @@ export default function MapScreen() {
               onClose={() => {
                 setListFrom(null);
                 sheet.current?.snapToIndex(1);
+              }}
+            />
+          )}
+          {mode === 'bubble' && openBubble && (
+            <HoodPanel
+              s={s}
+              name={openBubble.name}
+              alsoIn={openBubble.with}
+              items={items.filter((i) => openBubble.ids.includes(i.place.id))}
+              noun={noun}
+              onSelect={select}
+              onClose={() => {
+                setOpenBubble(null);
+                sheet.current?.snapToIndex(0);
               }}
             />
           )}
