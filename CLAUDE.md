@@ -6,9 +6,9 @@ NYC-first social map. Your map is your record of the city: every place you chose
 
 ```
 app/                    Expo SDK 57 + Expo Router + TypeScript (iOS first)
-  src/app/              routes: one map screen (index.tsx) + _layout
-  src/components/       shared UI; map/ has PlacesMap (MapLibre Native; .web: MapLibre GL JS), style.ts (our map style + neighborhood labels), ExpoGoMap (Expo Go-only fallback)
-  src/features/         add (press-and-hold flow), place (card), lens (face row), map (layer, overlay), sheet (panels)
+  src/app/              routes: (tabs)/ Home, Map (index.tsx, where the app opens), Friends; friend/[id]; _layout
+  src/components/       shared UI; map/ has PlacesMap (Apple Maps via react-native-maps; .web: MapLibre GL JS stand-in with style.ts)
+  src/features/         add (press-and-hold flow), place (card), lens (face row), map (layer, overlay, openOnMap), sheet (panels), tabs (tab bar), location
   src/lib/              PURE logic, no RN imports: score, taste, rank, bubbles, labels, lens, poi, search, geo, neighborhoods
   src/data/             store (state + mock backend), seed fixtures, nearby (dev POI lookup), storage
   src/theme/            tokens.ts: every color, font, radius. No hard-coded colors in components.
@@ -38,7 +38,8 @@ Database (needs Docker + Supabase CLI): `supabase start`, `supabase db reset`, `
 - `src/lib` stays pure TypeScript with `.ts` import extensions so `node --test` runs it without a bundler. Put math there and test it.
 - Taste match and leaderboard math are computed in SQL in production (`overlap`, `leaderboard_city`). `lib/taste.ts` and `lib/rank.ts` are reference implementations for tests and mock mode: keep constants in sync with `supabase/migrations/*_functions.sql`.
 - Zoom levels are Apple/Google (256 px tile) zoom everywhere. Both maps convert for MapLibre (512 px tiles: zoom - 1).
-- The map style is ours (components/map/style.ts, OpenFreeMap tiles). Neighborhood names are map labels, not views; bubbles hang at exact pixel offsets. Map fonts are SDF glyphs built by scripts/map and served from the Storage bucket `map`.
+- On iPhone the map is Apple's (muted, POIs hidden) and Apple names the neighborhoods: we only add pins and, zoomed out, bubbles (counts + icons, no names). The web preview's stand-in style is components/map/style.ts (OpenFreeMap tiles; fonts are SDF glyphs from scripts/map in the Storage bucket `map`).
+- Other tabs open things on the map with `openOnMap()` (features/map/openOnMap), never by duplicating map logic.
 - Platform files: `Foo.tsx` is native, `Foo.web.tsx` is the web preview. Keep their props identical (see `components/map/types.ts`).
 - Color encodes one thing per lens; ownership is also encoded by fill/size/label so it reads in grayscale. Person colors come from the colorblind-safe palette in tokens.
 
