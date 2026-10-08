@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToWatch } from './arrivals.ts';
 import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
-import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
+import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, toScreen, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, luminance } from './heat.ts';
 import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
 import { visibleLabels } from './labels.ts';
@@ -501,5 +501,18 @@ describe('bubble footprints', () => {
     assert.equal(near[0].key, 'East Village');
     const far = mergeOverlapping([b('West Village', 5, 40.7353, -74.0045), b('Astoria', 2, 40.77, -73.92)], 12.4, 4, true);
     assert.equal(far.length, 2);
+  });
+});
+
+describe('screen projection', () => {
+  it('center lands mid-screen; one tile east at zoom 0 is 256 px over', () => {
+    const cam = { center: { latitude: 40.72, longitude: -73.98 }, zoom: 14 };
+    const size = { width: 400, height: 800 };
+    const mid = toScreen(cam.center, cam, size);
+    assert.ok(Math.abs(mid.x - 200) < 1e-6 && Math.abs(mid.y - 400) < 1e-6);
+    const east = toScreen({ latitude: 0, longitude: 360 / 256 }, { center: { latitude: 0, longitude: 0 }, zoom: 8 }, size);
+    assert.ok(Math.abs(east.x - (200 + 256)) < 1e-6);
+    const north = toScreen({ latitude: 40.73, longitude: -73.98 }, cam, size);
+    assert.ok(north.y < 400);
   });
 });

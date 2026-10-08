@@ -67,3 +67,23 @@ export function lerp(a: LatLng, b: LatLng, t: number): LatLng {
     longitude: a.longitude + (b.longitude - a.longitude) * t,
   };
 }
+
+/**
+ * Where a coordinate lands on screen, in px from the top-left, for a camera looking
+ * straight down (Apple/Google zoom, 256 px tiles; `bearing` in degrees, clockwise).
+ * Used to lay out labels where the map can't tell us synchronously.
+ */
+export function toScreen(
+  c: LatLng,
+  camera: { center: LatLng; zoom: number; bearing?: number },
+  size: { width: number; height: number },
+): { x: number; y: number } {
+  const scale = 256 * 2 ** camera.zoom;
+  const mx = (lng: number) => ((lng + 180) / 360) * scale;
+  const my = (lat: number) => ((1 - Math.log(Math.tan(Math.PI / 4 + rad(lat) / 2)) / Math.PI) / 2) * scale;
+  let dx = mx(c.longitude) - mx(camera.center.longitude);
+  let dy = my(c.latitude) - my(camera.center.latitude);
+  const b = rad(camera.bearing ?? 0);
+  if (b) [dx, dy] = [dx * Math.cos(b) + dy * Math.sin(b), -dx * Math.sin(b) + dy * Math.cos(b)];
+  return { x: size.width / 2 + dx, y: size.height / 2 + dy };
+}
