@@ -62,8 +62,7 @@
         {
           "color": "#FF2D6F"
         }
-      ],
-      "@maplibre/maplibre-react-native"
+      ]
     ],
     "extra": {
       "router": {},

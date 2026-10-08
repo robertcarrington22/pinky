@@ -1,28 +1,14 @@
-// The map's own style, for MapLibre on every platform (web preview and the native app).
-// Modeled on how Apple Maps reads (calm land, soft water and parks, roads that recede,
-// neighborhood names set in tracked caps that hand off by zoom) in Places' own voice:
-// warm paper instead of cool gray, Instrument Sans, and darker names where you've been.
+// The web preview's map style: a calm stand-in for Apple Maps' muted map, which the
+// app uses on iPhone (calm land, soft water and parks, roads that recede, neighborhood
+// names in quiet tracked caps from the base map itself, as Apple names them).
 //
 // Base map: OpenFreeMap vector tiles (OpenMapTiles schema, © OpenStreetMap contributors).
-// Neighborhood names are ours (lib/neighborhoods), drawn as map labels so the engine
-// fades them, sizes them and keeps them from colliding.
 //
 // Zooms here are MapLibre's (512 px tiles): Apple/Google zoom minus one.
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 
-import { AREA_ZOOM, BOROUGH_ZOOM } from '@/lib/bubbles';
-import { BUBBLE_ZOOM } from '@/lib/geo';
-
 export const GLYPHS = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/map/glyphs/{fontstack}/{range}.pbf`;
 const TILES = 'https://tiles.openfreemap.org/planet';
-/**
- * Transparent images the size of a small, medium and large bubble (assets/bubble-space-*.png),
- * registered on the map. Fixed sizes, not a scaled icon: the engine measures scaled icons
- * for collisions at a different zoom, which made the box swallow the bubble's own name.
- */
-export const BUBBLE_SPACES = { 'bubble-space-s': [36, 44], 'bubble-space-m': [46, 56], 'bubble-space-l': [58, 70] } as const;
-
-const ml = (appleZoom: number) => appleZoom - 1;
 
 type Scheme = 'light' | 'dark';
 
@@ -191,6 +177,25 @@ export function baseStyle(scheme: Scheme): StyleSpecification {
       },
       paint: { 'text-color': c.roadLabel, 'text-halo-color': c.halo, 'text-halo-width': 1.4 },
     },
+    // Neighborhood names, the base map's own, quiet tracked caps (on iPhone Apple names them).
+    {
+      id: 'neighborhood-label',
+      type: 'symbol',
+      source: 'omt',
+      'source-layer': 'place',
+      minzoom: 10.5,
+      filter: cls('suburb', 'quarter', 'neighbourhood'),
+      layout: {
+        'text-field': NAME,
+        'text-font': FONT.semibold,
+        'text-transform': 'uppercase',
+        'text-size': ['interpolate', ['linear'], ['zoom'], 11, 10.5, 15, 12.5],
+        'text-letter-spacing': 0.18,
+        'text-max-width': 7,
+        'text-padding': 3,
+      },
+      paint: { 'text-color': c.hood, 'text-halo-color': c.halo, 'text-halo-width': 1.4 },
+    },
     // Towns across the river (Hoboken, Jersey City). "New York" itself is the title.
     {
       id: 'town-label',
@@ -210,121 +215,4 @@ export function baseStyle(scheme: Scheme): StyleSpecification {
     sources: { omt: { type: 'vector', url: TILES, attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' } },
     layers,
   };
-}
-
-/**
- * Neighborhood names, the part Apple does best: each tier fades in as the one above it
- * fades out, names wrap to two lines instead of running long, bigger places win a
- * collision, and the ones you've been to are set darker. Source: 'hoods' (hoodLabels()).
- * `hidden` is the name the title already shows, so it never appears twice.
- */
-export function hoodLabelLayers(scheme: Scheme, hidden: string | null): LayerSpecification[] {
-  const c = COLORS[scheme];
-  const fade = (from: number, to: number): ExpressionSpecification => [
-    'interpolate',
-    ['linear'],
-    ['zoom'],
-    ml(from) - 0.35,
-    0,
-    ml(from),
-    1,
-    ml(to) - 0.2,
-    1,
-    ml(to) + 0.2,
-    0,
-  ];
-  const named = (t: string, bubble: boolean): ExpressionSpecification => [
-    'all',
-    ['==', ['get', 'tier'], t],
-    ['!=', ['get', 'name'], hidden ?? ''],
-    ['==', ['get', 'bubble'], bubble],
-  ];
-  const color = (plain: string, been: string): ExpressionSpecification => ['case', ['get', 'been'], been, plain];
-  const base = {
-    'text-field': ['get', 'name'] as ExpressionSpecification,
-    'text-transform': 'uppercase' as const,
-    'symbol-sort-key': ['get', 'rank'] as ExpressionSpecification,
-    'text-padding': 3,
-    'text-max-width': 7,
-    'text-line-height': 1.15,
-  };
-  // Where a bubble is on screen, its name hangs just under the point (one line where it
-  // fits, since it shares the space below with the next bubble), and an invisible box the
-  // size of the bubble sits over the point so every other name flows around the bubble
-  // (the engine can't see the bubble itself, a view on top).
-  const underBubble = { ...base, 'text-anchor': 'top' as const, 'text-offset': [0, 0.2] as [number, number], 'text-padding': 1, 'text-max-width': 10 };
-  // The box that fits the bubble's height (from hoodLabels).
-  const bubbleBox = {
-    'icon-image': ['case', ['<=', ['get', 'box'], 44], 'bubble-space-s', ['<=', ['get', 'box'], 56], 'bubble-space-m', 'bubble-space-l'] as ExpressionSpecification,
-    'icon-anchor': 'bottom' as const,
-    'icon-allow-overlap': true,
-    'icon-padding': 0,
-  };
-  const tiers = [
-    { id: 'borough', from: 9, to: BOROUGH_ZOOM, font: FONT.bold, size: 14 as number | ExpressionSpecification, spacing: 0.28, color: c.borough, beenColor: c.borough, halo: 1.6 },
-    {
-      id: 'area',
-      from: BOROUGH_ZOOM,
-      to: AREA_ZOOM,
-      font: FONT.semibold,
-      size: ['interpolate', ['linear'], ['zoom'], ml(BOROUGH_ZOOM), 11, ml(AREA_ZOOM), 12.5] as ExpressionSpecification,
-      spacing: 0.2,
-      color: c.hood,
-      beenColor: c.hoodBeen,
-      halo: 1.4,
-    },
-    {
-      id: 'hood',
-      from: AREA_ZOOM,
-      to: BUBBLE_ZOOM,
-      font: FONT.semibold,
-      size: ['interpolate', ['linear'], ['zoom'], ml(AREA_ZOOM), 10.5, ml(BUBBLE_ZOOM), 12] as ExpressionSpecification,
-      spacing: 0.18,
-      color: c.hood,
-      beenColor: c.hoodBeen,
-      halo: 1.4,
-    },
-  ];
-  const plain: LayerSpecification[] = [];
-  const bubbled: LayerSpecification[] = [];
-  const boxes: LayerSpecification[] = [];
-  for (const t of tiers) {
-    // Micro-neighborhood names linger just past the point where places take over, then
-    // give the street to the places' own names.
-    const to = t.id === 'hood' ? t.to + 0.3 : t.to;
-    const text = { 'text-font': t.font, 'text-size': t.size, 'text-letter-spacing': t.spacing };
-    const paint = (textColor: string | ExpressionSpecification) => ({ 'text-color': textColor, 'text-halo-color': c.halo, 'text-halo-width': t.halo, 'text-opacity': fade(t.from, to) });
-    plain.push({
-      id: `hood-${t.id}`,
-      type: 'symbol',
-      source: 'hoods',
-      minzoom: ml(t.from) - 0.4,
-      maxzoom: ml(to) + 0.3,
-      filter: named(t.id, false),
-      layout: { ...base, ...text },
-      paint: paint(color(t.color, t.beenColor)),
-    });
-    bubbled.push({
-      id: `hood-${t.id}-been`,
-      type: 'symbol',
-      source: 'hoods',
-      minzoom: ml(t.from) - 0.4,
-      maxzoom: ml(t.to),
-      filter: named(t.id, true),
-      layout: { ...underBubble, ...text },
-      paint: paint(t.beenColor),
-    });
-    boxes.push({
-      id: `hood-${t.id}-box`,
-      type: 'symbol',
-      source: 'hoods',
-      minzoom: ml(t.from) - 0.4,
-      maxzoom: ml(t.to),
-      filter: named(t.id, true),
-      layout: bubbleBox,
-    });
-  }
-  // Later layers are placed first: names under bubbles (they only avoid each other), then
-  // the bubbles' boxes, then every other name, which flows around both.
-  return [...plain, ...boxes, ...bubbled];
 }

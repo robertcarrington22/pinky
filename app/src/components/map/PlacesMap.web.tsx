@@ -1,6 +1,6 @@
-// The map on web: MapLibre GL JS with Places' own style (style.ts), the same style the
-// native app draws with MapLibre Native. Markers are the same React Native views as on
-// device, rendered into map elements.
+// Web preview map: MapLibre GL JS with a quiet style standing in for Apple Maps' muted
+// map (style.ts), the base map's own neighborhood names standing in for Apple's.
+// Markers are the same React Native views as on device, rendered into map elements.
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import * as maplibregl from 'maplibre-gl';
@@ -14,7 +14,7 @@ import type { LatLng } from '@/lib/types';
 
 import { GHOST_DOT, GHOST_WIDTH, GhostMarker } from './GhostMarker';
 import { NeighborhoodBubble, bubbleBox } from './NeighborhoodBubble';
-import { BUBBLE_SPACES, baseStyle, hoodLabelLayers } from './style';
+import { baseStyle } from './style';
 import { MARKER_WIDTH, PlaceMarker, markerAnchor, markerSize } from './PlaceMarker';
 import type { LayerEntry, PlacesMapHandle, PlacesMapProps } from './types';
 
@@ -30,13 +30,6 @@ type Mounted = { marker: maplibregl.Marker; root: Root; el: HTMLDivElement; rend
 
 const toLngLat = (c: LatLng): [number, number] => [c.longitude, c.latitude];
 
-// Neighborhood names are map labels from our own data (style.ts), added on every style
-// load (the style is rebuilt when the system switches light and dark).
-function addHoodLabels(map: maplibregl.Map, scheme: 'light' | 'dark', names: PlacesMapProps['hoodNames'], hidden: string | null) {
-  if (!map.getSource('hoods')) map.addSource('hoods', { type: 'geojson', data: names as GeoJSON.FeatureCollection });
-  for (const [id, [w, h]] of Object.entries(BUBBLE_SPACES)) if (!map.hasImage(id)) map.addImage(id, { width: w, height: h, data: new Uint8Array(w * h * 4) });
-  for (const layer of hoodLabelLayers(scheme, hidden)) if (!map.getLayer(layer.id)) map.addLayer(layer);
-}
 
 export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function PlacesMap(props, ref) {
   const container = useRef<HTMLDivElement | null>(null);
@@ -91,10 +84,6 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
     });
     mapRef.current = map;
     if (__DEV__) (globalThis as { __placesMap?: maplibregl.Map }).__placesMap = map; // for driving the preview in tests
-    map.on('style.load', () => {
-      const p = propsRef.current;
-      addHoodLabels(map, p.palette.scheme, p.hoodNames, p.titleName);
-    });
 
     const emit = () => {
       const c = map.getCenter();
@@ -163,20 +152,6 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
     schemeRef.current = props.palette.scheme;
     map.setStyle(baseStyle(props.palette.scheme));
   }, [props.palette.scheme]);
-
-  // Keep the neighborhood names current: darker where you've been, never the title's.
-  useEffect(() => {
-    const map = mapRef.current;
-    const src = map?.getSource('hoods') as maplibregl.GeoJSONSource | undefined;
-    src?.setData(props.hoodNames as GeoJSON.FeatureCollection);
-  }, [props.hoodNames]);
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    for (const layer of hoodLabelLayers(props.palette.scheme, props.titleName)) {
-      if (map.getLayer(layer.id) && 'filter' in layer) map.setFilter(layer.id, layer.filter ?? null);
-    }
-  }, [props.titleName, props.palette.scheme]);
 
   // Screen-space label collision (MapKit does this natively on iOS).
   const labelsShown = useRef<Set<string>>(new Set());

@@ -10,7 +10,7 @@ import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
-import { bubbleGroup, hoodLabels, neighborhoodAt, scopeFor } from './neighborhoods.ts';
+import { bubbleGroup, neighborhoodAt, scopeFor } from './neighborhoods.ts';
 import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, labelPriority, scoreWord } from './score.ts';
@@ -474,33 +474,6 @@ describe('map title', () => {
   });
   it('off the edge of the city, still New York City', () => {
     assert.equal(scopeFor(14, { latitude: 40.0, longitude: -75.0 }).name, 'New York City');
-  });
-});
-
-describe('neighborhood labels', () => {
-  it('every tier is there, and where you have been ranks first', () => {
-    const fc = hoodLabels(new Set(['Manhattan:East Village']));
-    const tiers = new Set(fc.features.map((f) => f.properties.tier));
-    assert.deepEqual([...tiers].sort(), ['area', 'borough', 'hood']);
-    const ev = fc.features.find((f) => f.properties.tier === 'area' && f.properties.name === 'East Village')!;
-    assert.equal(ev.properties.been, true);
-    const others = fc.features.filter((f) => f.properties.tier === 'area' && !f.properties.been);
-    assert.ok(others.every((f) => f.properties.rank > ev.properties.rank));
-    assert.ok(fc.features.some((f) => f.properties.name === 'Tribeca'));
-  });
-});
-
-describe('bubble footprints', () => {
-  const b = (key: string, count: number, lat: number, lng: number) => ({
-    key, name: key, center: { latitude: lat, longitude: lng }, count, highlightCount: 0, topCategories: [], memberIds: [key],
-  });
-  it('side by side with long names: fold; far apart: both stay', () => {
-    // ~70 px apart at 12.4: the circles clear each other but "WEST VILLAGE" and "EAST VILLAGE" would not.
-    const near = mergeOverlapping([b('West Village', 5, 40.7353, -74.0045), b('East Village', 13, 40.7268, -73.9838)], 12.4, 4, true);
-    assert.equal(near.length, 1);
-    assert.equal(near[0].key, 'East Village');
-    const far = mergeOverlapping([b('West Village', 5, 40.7353, -74.0045), b('Astoria', 2, 40.77, -73.92)], 12.4, 4, true);
-    assert.equal(far.length, 2);
   });
 });
 

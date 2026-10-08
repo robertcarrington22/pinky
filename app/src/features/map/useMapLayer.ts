@@ -35,14 +35,13 @@ export function useMapLayer(opts: {
   people: Person[];
   /** Bump to replay the pop-in when the lens changes. */
   lensKey: string;
-}): { layer: LayerEntry[]; bubbles: MergedBubble[]; mode: 'bubbles' | 'places'; tier: BubbleTier; been: Set<string> } {
+}): { layer: LayerEntry[]; bubbles: MergedBubble[]; mode: 'bubbles' | 'places'; tier: BubbleTier } {
   const { items, zoom, selectedId, people, lensKey } = opts;
   const target: 'bubbles' | 'places' = zoom < BUBBLE_ZOOM ? 'bubbles' : 'places';
 
   // Bubbles count places that matter under this lens (context markers excluded), grouped
-  // by borough, neighborhood or micro-neighborhood depending on zoom. Each sits on its
-  // neighborhood's name, which the map itself draws (components/map/style.ts), so the
-  // name shows once. Bubbles that would overlap at this zoom fold together; the bucket
+  // by borough, neighborhood or micro-neighborhood depending on zoom. Each floats over
+  // its neighborhood, which the map itself names. Bubbles that would overlap at this zoom fold together; the bucket
   // keeps us from re-merging on every frame of a pinch.
   const tier = bubbleTier(zoom);
   const zoomBucket = Math.min(Math.round(zoom * 4) / 4, BUBBLE_ZOOM);
@@ -60,16 +59,9 @@ export function useMapLayer(opts: {
       ).map((b) => ({ ...b, center: landmarkCenter(tier, b.key) ?? b.center })),
     [counted, tier],
   );
-  // Bubbles whose footprints (the bubble plus its name under it) would collide fold into
-  // the bigger one; the rest stay on their own names. Zoom in and they split apart.
-  const bubbles = useMemo(() => mergeOverlapping(grouped, zoomBucket, 4, true), [grouped, zoomBucket]);
+  // Bubbles that would overlap fold into the bigger one; zoom in and they split apart.
+  const bubbles = useMemo(() => mergeOverlapping(grouped, zoomBucket), [grouped, zoomBucket]);
 
-  // Every neighborhood (at every tier) you have places in: the map sets those names darker.
-  const been = useMemo(() => {
-    const out = new Set<string>();
-    for (const i of counted) for (const t of ['borough', 'area', 'hood'] as const) out.add(bubbleGroup(i.place.neighborhoodId, t).group);
-    return out;
-  }, [counted]);
 
   // t = 0 → everything collapsed into bubbles, 1 → places at their real spots.
   const [t, setT] = useState(target === 'places' ? 1 : 0);
@@ -144,5 +136,5 @@ export function useMapLayer(opts: {
     });
   }, [t, bubbles, items, selectedId, zoom, people, pop]);
 
-  return { layer, bubbles, mode: target, tier, been };
+  return { layer, bubbles, mode: target, tier };
 }

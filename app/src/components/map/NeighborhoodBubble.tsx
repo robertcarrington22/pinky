@@ -1,7 +1,6 @@
 // Zoomed out: one frosted bubble per borough, neighborhood or micro-neighborhood (by
-// zoom) with your count and the category icons that define it there. It sits just above
-// the neighborhood's name, which the map itself draws (components/map/style.ts), so the
-// name is never repeated.
+// zoom) with your count and the category icons that define it there. No name: it floats
+// over the neighborhood, and the map (Apple's on iPhone) names it.
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 

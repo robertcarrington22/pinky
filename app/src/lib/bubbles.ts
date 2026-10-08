@@ -85,16 +85,6 @@ export function bubbleSize(count: number): number {
   return Math.round(30 + 5 * Math.sqrt(Math.max(0, count - 1)));
 }
 
-/** A bubble's full height on screen: its icons, the circle, and the gap above its name. */
-export function bubbleHeight(count: number): number {
-  return bubbleSize(count) + 12;
-}
-
-/** Room a bubble and its name take: width, height above the point, height below it. */
-export function footprint(count: number, name: string): { w: number; above: number; below: number } {
-  return { w: Math.max(bubbleSize(count), name.length * 8.5 + 6), above: bubbleHeight(count), below: 22 };
-}
-
 export type MergedBubble = Bubble & {
   /** Bubbles folded into this one besides its own (by name). */
   absorbed: string[];
@@ -108,7 +98,7 @@ export type MergedBubble = Bubble & {
  * (Alphabet City + East Village reads "East Village"); otherwise "Biggest +N".
  * `gapPx` is the minimum clear space between neighbouring bubbles.
  */
-export function mergeOverlapping(bubbles: Bubble[], zoom: number, gapPx = 18, withNames = false): MergedBubble[] {
+export function mergeOverlapping(bubbles: Bubble[], zoom: number, gapPx = 18): MergedBubble[] {
   const metersPerPx = (lat: number) => (156543.03 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
   const out: (MergedBubble & { parents: Set<string | undefined> })[] = [];
   for (const b of [...bubbles].sort((x, y) => y.count - x.count || x.key.localeCompare(y.key))) {
@@ -116,13 +106,7 @@ export function mergeOverlapping(bubbles: Bubble[], zoom: number, gapPx = 18, wi
       const mpp = metersPerPx(o.center.latitude);
       const dx = ((b.center.longitude - o.center.longitude) * 111_320 * Math.cos((o.center.latitude * Math.PI) / 180)) / mpp;
       const dy = -((b.center.latitude - o.center.latitude) * 110_540) / mpp;
-      if (!withNames) return Math.hypot(dx, dy) < (bubbleSize(o.count) + bubbleSize(b.count)) / 2 + gapPx;
-      // Each bubble's footprint: the bubble above its point and its one-line name below.
-      const fa = footprint(o.count, o.name);
-      const fb = footprint(b.count, b.name);
-      const overlapX = Math.abs(dx) < (fa.w + fb.w) / 2 + gapPx;
-      const overlapY = dy > 0 ? dy < fa.below + fb.above + gapPx : -dy < fb.below + fa.above + gapPx;
-      return overlapX && overlapY;
+      return Math.hypot(dx, dy) < (bubbleSize(o.count) + bubbleSize(b.count)) / 2 + gapPx;
     });
     if (!host) {
       out.push({ ...b, memberIds: [...b.memberIds], absorbed: [], label: b.name, parents: new Set([b.parent]) });
