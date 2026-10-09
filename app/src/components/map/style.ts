@@ -1,6 +1,6 @@
-// The web preview's map style: a stand-in for Apple Maps, which the app uses on iPhone,
-// with Apple's palette (warm gray land, clear blue water, green parks, white streets,
-// yellow highways) and neighborhood names in gray tracked caps, as Apple sets them.
+// The web preview's map style: a stand-in for Apple Maps' muted style, which the app uses
+// on iPhone. Low color on purpose (soft gray-blue water, faint parks, pale highways,
+// white streets) so your pins are the color on the map.
 //
 // Base map: OpenFreeMap vector tiles (OpenMapTiles schema, © OpenStreetMap contributors).
 //
@@ -12,18 +12,18 @@ const TILES = 'https://tiles.openfreemap.org/planet';
 
 type Scheme = 'light' | 'dark';
 
-// Apple Maps' palette (light and dark), so the web preview looks like the phone.
+// Apple Maps' muted palette (light and dark), so the web preview looks like the phone.
 const COLORS = {
   light: {
     land: '#F6F4F0',
     landAlt: '#F0EEEA', // commercial, industrial
-    park: '#C6E6B3',
-    parkDeep: '#B8DEA2', // woods
-    cemetery: '#D4E6C8',
-    sand: '#F4EBCB',
-    water: '#A6D3F6',
-    waterLabel: '#3F87C4',
-    parkLabel: '#4D8A3E',
+    park: '#DCEBD2',
+    parkDeep: '#D4E6C8', // woods
+    cemetery: '#E0EADA',
+    sand: '#F2EDDD',
+    water: '#C9DCEB',
+    waterLabel: '#6F93B3',
+    parkLabel: '#6E8F64',
     building: '#ECE9E4',
     buildingEdge: '#E0DCD6',
     building3d: '#EEEBE6',
@@ -31,8 +31,8 @@ const COLORS = {
     roadCase: '#E4E1DB',
     major: '#FFFFFF',
     majorCase: '#DAD6CE',
-    highway: '#FCD879',
-    highwayCase: '#EDB84F',
+    highway: '#F3E6C3',
+    highwayCase: '#E3D2A6',
     rail: '#D9D6D0',
     path: '#E4E1DB',
     roadLabel: '#6E6E73',
@@ -45,13 +45,13 @@ const COLORS = {
   dark: {
     land: '#242426',
     landAlt: '#28282A',
-    park: '#22382A',
-    parkDeep: '#203426',
+    park: '#25302A',
+    parkDeep: '#232D27',
     cemetery: '#253328',
     sand: '#353228',
-    water: '#1F3A56',
-    waterLabel: '#6EA6D6',
-    parkLabel: '#7BB06C',
+    water: '#1E2B38',
+    waterLabel: '#6F8DA8',
+    parkLabel: '#7E9877',
     building: '#2E2E31',
     buildingEdge: '#38383B',
     building3d: '#323235',
@@ -59,8 +59,8 @@ const COLORS = {
     roadCase: '#2C2C2F',
     major: '#4A4A4E',
     majorCase: '#2F2F32',
-    highway: '#8A6D35',
-    highwayCase: '#5E4A25',
+    highway: '#4E4636',
+    highwayCase: '#3A3428',
     rail: '#3A3A3D',
     path: '#38383B',
     roadLabel: '#A1A1A6',
