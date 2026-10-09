@@ -1,6 +1,6 @@
-// The web preview's map style: a calm stand-in for Apple Maps' muted map, which the
-// app uses on iPhone (calm land, soft water and parks, roads that recede, neighborhood
-// names in quiet tracked caps from the base map itself, as Apple names them).
+// The web preview's map style: a stand-in for Apple Maps, which the app uses on iPhone,
+// with Apple's palette (warm gray land, clear blue water, green parks, white streets,
+// yellow highways) and neighborhood names in gray tracked caps, as Apple sets them.
 //
 // Base map: OpenFreeMap vector tiles (OpenMapTiles schema, © OpenStreetMap contributors).
 //
@@ -12,62 +12,63 @@ const TILES = 'https://tiles.openfreemap.org/planet';
 
 type Scheme = 'light' | 'dark';
 
+// Apple Maps' palette (light and dark), so the web preview looks like the phone.
 const COLORS = {
   light: {
-    land: '#F3F0EA',
-    landAlt: '#EEEAE2', // commercial, industrial
-    park: '#D3E5C6',
-    parkDeep: '#C6DDB6', // woods
-    cemetery: '#DCE4D2',
-    sand: '#EFE6D2',
-    water: '#B4D3EA',
-    waterLabel: '#5A86B0',
-    parkLabel: '#5F8A57',
-    building: '#E5E0D7',
-    buildingEdge: '#DAD4C9',
-    building3d: '#EDE9E2',
+    land: '#F6F4F0',
+    landAlt: '#F0EEEA', // commercial, industrial
+    park: '#C6E6B3',
+    parkDeep: '#B8DEA2', // woods
+    cemetery: '#D4E6C8',
+    sand: '#F4EBCB',
+    water: '#A6D3F6',
+    waterLabel: '#3F87C4',
+    parkLabel: '#4D8A3E',
+    building: '#ECE9E4',
+    buildingEdge: '#E0DCD6',
+    building3d: '#EEEBE6',
     road: '#FFFFFF',
-    roadCase: '#E2DCD2',
+    roadCase: '#E4E1DB',
     major: '#FFFFFF',
-    majorCase: '#D9D1C4',
-    highway: '#F5DDAE',
-    highwayCase: '#E3C68E',
-    rail: '#D6D0C6',
-    path: '#E2DCD1',
-    roadLabel: '#7D776D',
-    town: '#6F6A61',
-    borough: '#57524A',
-    hood: '#9A948A',
-    hoodBeen: '#3B3731',
-    halo: '#F3F0EA',
+    majorCase: '#DAD6CE',
+    highway: '#FCD879',
+    highwayCase: '#EDB84F',
+    rail: '#D9D6D0',
+    path: '#E4E1DB',
+    roadLabel: '#6E6E73',
+    town: '#5E5E63',
+    borough: '#4A4A4F',
+    hood: '#8E8E93',
+    hoodBeen: '#3A3A3C',
+    halo: '#F6F4F0',
   },
   dark: {
-    land: '#16171B',
-    landAlt: '#1A1B20',
-    park: '#1B2820',
-    parkDeep: '#1D2B22',
-    cemetery: '#1C241F',
-    sand: '#22211D',
-    water: '#0F2131',
-    waterLabel: '#5F86A8',
-    parkLabel: '#6E9468',
-    building: '#1F2025',
-    buildingEdge: '#26272D',
-    building3d: '#24252B',
-    road: '#2A2B31',
-    roadCase: '#1E1F24',
-    major: '#33343B',
-    majorCase: '#222328',
-    highway: '#4A4232',
-    highwayCase: '#2E2A22',
-    rail: '#2C2D33',
-    path: '#2A2B30',
-    roadLabel: '#8E8B94',
-    town: '#9C99A3',
-    borough: '#B9B6C0',
-    hood: '#7E7B85',
-    hoodBeen: '#E6E3EC',
-    halo: '#16171B',
+    land: '#242426',
+    landAlt: '#28282A',
+    park: '#22382A',
+    parkDeep: '#203426',
+    cemetery: '#253328',
+    sand: '#353228',
+    water: '#1F3A56',
+    waterLabel: '#6EA6D6',
+    parkLabel: '#7BB06C',
+    building: '#2E2E31',
+    buildingEdge: '#38383B',
+    building3d: '#323235',
+    road: '#3E3E42',
+    roadCase: '#2C2C2F',
+    major: '#4A4A4E',
+    majorCase: '#2F2F32',
+    highway: '#8A6D35',
+    highwayCase: '#5E4A25',
+    rail: '#3A3A3D',
+    path: '#38383B',
+    roadLabel: '#A1A1A6',
+    town: '#B0B0B5',
+    borough: '#C7C7CC',
+    hood: '#8E8E93',
+    hoodBeen: '#E5E5EA',
+    halo: '#242426',
   },
 } as const;
 
@@ -132,7 +133,7 @@ export function baseStyle(scheme: Scheme): StyleSpecification {
       },
     },
     // Labels.
-    // Water in italic, the way maps have always set it: "East River" follows the river.
+    // Water names in blue, following the river where they can.
     ...(['point', 'line'] as const).map(
       (placement): LayerSpecification => ({
         id: `water-label-${placement}`,
@@ -142,9 +143,9 @@ export function baseStyle(scheme: Scheme): StyleSpecification {
         filter: ['match', ['geometry-type'], ['LineString', 'MultiLineString'], placement === 'line', placement === 'point'],
         layout: {
           'text-field': NAME,
-          'text-font': FONT.italic,
+          'text-font': FONT.medium,
           'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11, 15, 14],
-          'text-letter-spacing': 0.06,
+          'text-letter-spacing': 0.04,
           'symbol-placement': placement,
         },
         paint: { 'text-color': c.waterLabel, 'text-halo-color': c.water, 'text-halo-width': 1 },
