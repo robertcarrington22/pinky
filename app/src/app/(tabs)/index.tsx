@@ -11,7 +11,6 @@ import { SheetInput } from '@/components/SheetInput';
 import { PlacesMap } from '@/components/map/PlacesMap';
 import type { CameraState, PlacesMapHandle } from '@/components/map/types';
 import { fetchDirectoryPois } from '@/data/nearby';
-import { storage } from '@/data/storage';
 import { api, getState, mockRanking, useStore, type State } from '@/data/store';
 import { AddFooter, AddPlace, type AddBar } from '@/features/add/AddPlace';
 import { AskPanel, matchPick } from '@/features/ask/AskPanel';
@@ -24,6 +23,7 @@ import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { useMapRequests } from '@/features/map/openOnMap';
 import { useMyLocation } from '@/features/location/useMyLocation';
 import { lensKey } from '@/features/lens/FaceRow';
+import { HoldHint, useHoldHint } from '@/features/map/HoldHint';
 import { MapControls, NeighborhoodTitle, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
@@ -36,7 +36,6 @@ import { mergeNearby, type Poi } from '@/lib/poi';
 import type { LatLng, Lens } from '@/lib/types';
 import { radius, usePalette } from '@/theme';
 
-// Williamsburg: where most of Jess's first months happened. Used until we know where you are.
 const BOROUGH_ZOOM = 12.4;
 
 /** "where should I eat tonight?" goes to the assistant; "lucali" is a search. */
@@ -44,8 +43,9 @@ function looksLikeQuestion(q: string): boolean {
   const t = q.trim().toLowerCase();
   return t.endsWith('?') || /^(where|what|which|best|good|somewhere|any|recommend|plan|find me|i want|i need|show me)\b/.test(t) || t.split(/\s+/).length >= 5;
 }
-const INTRO_KEY = 'places.locationIntro';
-const FALLBACK: CameraState = { center: { latitude: 40.7128, longitude: -73.9555 }, zoom: 14.6 };
+// Until we know where you are: all of New York. The map flies to you the moment it can,
+// so opening the app is the city closing in on where you're standing.
+const FALLBACK: CameraState = { center: { latitude: 40.728, longitude: -73.965 }, zoom: 11.4 };
 
 export default function MapScreen() {
   const p = usePalette();
@@ -77,11 +77,15 @@ export default function MapScreen() {
 
   // Location: the camera opens on you and "Drop a pin" lands where you're standing.
   const loc = useMyLocation();
-  const [introDismissed, setIntroDismissed] = useState(() => storage.get(INTRO_KEY) === '1');
+  // Location is how Places works, so it asks every launch until it's on; "Not now" only lasts this session.
+  const [snoozed, setSnoozed] = useState(false);
+  // First open: "Press and hold anywhere", until you do.
+  const { show: showHoldHint, done: holdHintDone } = useHoldHint();
   const [offCard, setOffCard] = useState(false);
   const [askCard, setAskCard] = useState(false);
   const [locating, setLocating] = useState(false);
   const dropAfterAllow = useRef(false);
+  const [dropping, setDropping] = useState(false); // the card was opened by "Drop a pin"
   const [hoodId, setHoodId] = useState<string | null>(neighborhoodAt(FALLBACK.center)?.id ?? null);
   const [is3d, setIs3d] = useState(false);
   // Your list: open state and where the map was looking when it opened (for "Nearest").
@@ -149,15 +153,18 @@ export default function MapScreen() {
   // Open on you, close enough to see the places around you: straight to where the phone
   // last knew you were, then onto a fresh fix if you've moved since.
   const flewHome = useRef(false);
+  // Once you've pressed, opened or searched something, the camera is yours: a late GPS fix
+  // never yanks it away.
+  const tookOver = useRef(false);
   const { status: locStatus, fix: locFix, glance: locGlance } = loc;
   useEffect(() => {
     if (locStatus !== 'granted' || flewHome.current) return;
     flewHome.current = true;
     (async () => {
       const first = await locGlance();
-      if (first) map.current?.flyTo(first, { zoom: 15.4 });
+      if (first && !tookOver.current) map.current?.flyTo(first, { zoom: 15.4 });
       const f = await locFix();
-      if (f && (!first || distanceM(first, f.coord) > 60)) map.current?.flyTo(f.coord, { zoom: 15.4 });
+      if (f && !tookOver.current && (!first || distanceM(first, f.coord) > 60)) map.current?.flyTo(f.coord, { zoom: 15.4 });
     })().catch(() => undefined);
   }, [locStatus, locFix, locGlance]);
 
@@ -165,6 +172,7 @@ export default function MapScreen() {
     (placeId: string) => {
       const place = places.get(placeId);
       if (!place) return;
+      tookOver.current = true;
       startDraft(null);
       setSelectedId(placeId);
       sheet.current?.snapToIndex(1); // tall enough for the card's headline and actions
@@ -211,6 +219,8 @@ export default function MapScreen() {
 
   const onLongPress = useCallback((coord: LatLng) => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    holdHintDone();
+    tookOver.current = true;
     setSelectedId(null);
     setQuery('');
     startDraft(coord);
@@ -218,7 +228,7 @@ export default function MapScreen() {
     sheet.current?.snapToIndex(1); // 68%: the dropped pin stays visible above the form
     // Close enough that the places around your finger spread out and can be named.
     map.current?.flyTo(coord, { zoom: Math.max(zoom, 17.4), offsetY: halfOffset });
-  }, [zoom, startDraft, halfOffset]);
+  }, [zoom, startDraft, halfOffset, holdHintDone]);
 
   // Tapping a bubble opens it up: the sheet lists its places and the map flies in above
   // the sheet until they spring out (a neighborhood or micro-neighborhood goes all the way
@@ -261,16 +271,17 @@ export default function MapScreen() {
     if (coords.length) map.current?.fitTo(coords, { bottomInset: peek });
   };
 
-  const dismissIntro = () => {
-    storage.set(INTRO_KEY, '1');
-    setIntroDismissed(true);
+  const snooze = () => {
+    setSnoozed(true);
     setAskCard(false);
+    setOffCard(false);
   };
 
   // Not allowed yet: explain first (the card), then the system prompt. Turned off for
   // good: the card points to Settings.
   const needLocation = (thenDrop: boolean) => {
     dropAfterAllow.current = thenDrop;
+    setDropping(thenDrop);
     if (loc.status === 'undetermined' || (loc.status === 'denied' && loc.canAskAgain)) setAskCard(true);
     else setOffCard(true);
   };
@@ -287,7 +298,7 @@ export default function MapScreen() {
   };
 
   const allowLocation = async () => {
-    dismissIntro();
+    setAskCard(false);
     const ok = await loc.request();
     if (!ok) {
       if (dropAfterAllow.current) setOffCard(true);
@@ -307,8 +318,9 @@ export default function MapScreen() {
     if (f) map.current?.flyTo(f.coord, { zoom: Math.max(zoom, 15.4), pitch: is3d ? 55 : 0 });
   };
 
-  const showIntro = !introDismissed && loc.status === 'undetermined';
-  const locCard: 'ask' | 'off' | null = offCard ? 'off' : askCard || showIntro ? 'ask' : null;
+  const askable = loc.status === 'undetermined' || (loc.status === 'denied' && loc.canAskAgain);
+  const needsIt = !snoozed && (loc.status === 'undetermined' || loc.status === 'denied');
+  const locCard: 'ask' | 'off' | null = offCard ? 'off' : askCard ? 'ask' : needsIt ? (askable ? 'ask' : 'off') : null;
 
   const titleNeighborhood = neighborhoodById(focusHoodId ?? hoodId ?? '');
   const hoodCount = items.filter((i) => i.role !== 'context' && scope.has(i.place.neighborhoodId)).length;
@@ -452,18 +464,17 @@ export default function MapScreen() {
           <Text style={[styles.dropPinText, { color: p.accentInk }]}>{locating ? 'Finding you…' : 'Drop a pin'}</Text>
         </Pressable>
       )}
+      {showHoldHint && sheetIndex === 0 && !draft && !selectedId && !locCard && (
+        <HoldHint bottom={Math.round(screen.height * 0.46)} onDismiss={holdHintDone} />
+      )}
       {sheetIndex === 0 && !draft && !selectedId && locCard && (
         <LocationCard
           variant={locCard}
+          dropping={dropping}
           bottom={peek + 12}
           onAllow={allowLocation}
           onSecondary={() => {
-            if (locCard === 'off') {
-              setOffCard(false);
-              if (dropAfterAllow.current) onLongPress(cameraCenter.current);
-              return;
-            }
-            dismissIntro();
+            snooze();
             if (dropAfterAllow.current) onLongPress(cameraCenter.current);
           }}
         />
@@ -549,7 +560,7 @@ export default function MapScreen() {
               }}
             />
           )}
-          {mode === 'place' && selectedId && <PlaceCard s={s} placeId={selectedId} onClose={closeCard} />}
+          {mode === 'place' && selectedId && <PlaceCard key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
           {mode === 'search' && looksLikeQuestion(query) && (
             <Pressable onPress={() => openAsk(query)} style={({ pressed }) => [styles.askRow, { backgroundColor: p.accent + '14', opacity: pressed ? 0.7 : 1 }]}>
               <Icon name="creation" size={20} color={p.accent} />

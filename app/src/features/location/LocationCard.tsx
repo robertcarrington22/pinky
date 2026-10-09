@@ -1,4 +1,5 @@
-// Asks for location the friendly way: say why first, then show the system prompt.
+// Asks for location the friendly way: say why first, then show the system prompt. Places
+// opens where you're standing, so this comes back every launch until location is on.
 // Also the "location is off" card, with a way to Settings and a fallback.
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
@@ -11,13 +12,15 @@ import { fonts, radius, usePalette } from '@/theme';
 type Props = {
   /** 'ask': never asked. 'off': turned off (or can't be asked again). */
   variant: 'ask' | 'off';
+  /** Asked because you tapped "Drop a pin" (so the fallback drops at the map center). */
+  dropping?: boolean;
   bottom: number;
   onAllow: () => void;
   /** 'ask': not now. 'off': drop at the map center instead. */
   onSecondary: () => void;
 };
 
-export function LocationCard({ variant, bottom, onAllow, onSecondary }: Props) {
+export function LocationCard({ variant, dropping, bottom, onAllow, onSecondary }: Props) {
   const p = usePalette();
   const ask = variant === 'ask';
   return (
@@ -28,11 +31,13 @@ export function LocationCard({ variant, bottom, onAllow, onSecondary }: Props) {
             <Icon name="crosshairs-gps" size={20} color={p.accentInk} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: p.ink }]}>{ask ? 'Pin where you are' : 'Location is off'}</Text>
+            <Text style={[styles.title, { color: p.ink }]}>{ask ? 'Start where you are' : 'Location is off'}</Text>
             <Text style={[styles.body, { color: p.ink2 }]}>
               {ask
-                ? 'Turn on location so a pin lands right where you’re standing. Places never saves where you go, only the places you add.'
-                : 'Turn it on in Settings to pin where you’re standing, or drop this one at the middle of the map.'}
+                ? 'Places opens the map where you’re standing and drops pins right there. It never saves where you go, only the places you add.'
+                : dropping
+                  ? 'Turn it on in Settings to pin where you’re standing, or drop this one at the middle of the map.'
+                  : 'Places opens where you’re standing. Turn location on in Settings to start there every time.'}
             </Text>
           </View>
         </View>
@@ -42,7 +47,7 @@ export function LocationCard({ variant, bottom, onAllow, onSecondary }: Props) {
             style={({ pressed }) => [styles.button, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}
             accessibilityRole="button"
           >
-            <Text style={[styles.buttonText, { color: p.ink }]}>{ask ? 'Not now' : 'Use map center'}</Text>
+            <Text style={[styles.buttonText, { color: p.ink }]}>{!ask && dropping ? 'Use map center' : 'Not now'}</Text>
           </Pressable>
           <Pressable
             onPress={ask ? onAllow : () => Linking.openSettings().catch(() => undefined)}
