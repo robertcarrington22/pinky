@@ -2,8 +2,9 @@
 // screen: a score as a heat-colored chip, a date set like a postmark, and your own words
 // as a quote. Everything around them stays plain.
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { heat } from '@/lib/heat';
 import { formatScore } from '@/lib/score';
 import { fonts, usePalette } from '@/theme';

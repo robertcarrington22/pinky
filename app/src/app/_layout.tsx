@@ -1,10 +1,5 @@
-import {
-  InstrumentSans_400Regular,
-  InstrumentSans_500Medium,
-  InstrumentSans_600SemiBold,
-  InstrumentSans_700Bold,
-  useFonts,
-} from '@expo-google-fonts/instrument-sans';
+import { HedvigLettersSans_400Regular } from '@expo-google-fonts/hedvig-letters-sans';
+import { HedvigLettersSerif_400Regular, useFonts } from '@expo-google-fonts/hedvig-letters-serif';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
@@ -29,7 +24,7 @@ if (Platform.OS !== 'web') {
 
 export default function RootLayout() {
   const p = usePalette();
-  const [loaded, error] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold });
+  const [loaded, error] = useFonts({ HedvigLettersSerif_400Regular, HedvigLettersSans_400Regular });
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => undefined);

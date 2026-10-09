@@ -1,7 +1,9 @@
 // One place in a list: a soft category icon, the name, a line under it (where it is, or
 // what you wrote, as a quote), and the score as a heat chip. Used by every list in the app.
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { neighborhoodById } from '@/lib/neighborhoods';
 import type { Place } from '@/lib/types';
 import { categoryColor, fonts, usePalette } from '@/theme';
@@ -20,9 +22,11 @@ type Props = {
   /** Your words: shown as a quote instead of the subtitle. */
   quote?: string;
   hollow?: boolean;
+  /** A small control after the score (e.g. save to your list). */
+  accessory?: ReactNode;
 };
 
-export function PlaceRow({ place, onPress, trailing, trailingAccent, leading, subtitle, quote, hollow }: Props) {
+export function PlaceRow({ place, onPress, trailing, trailingAccent, leading, subtitle, quote, hollow, accessory }: Props) {
   const p = usePalette();
   const cat = categoryColor[place.category];
   return (
@@ -52,6 +56,7 @@ export function PlaceRow({ place, onPress, trailing, trailingAccent, leading, su
       ) : trailing === null ? (
         <ScoreChip score={null} />
       ) : null}
+      {accessory}
     </Pressable>
   );
 }

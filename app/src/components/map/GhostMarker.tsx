@@ -1,8 +1,9 @@
 // While adding: the real places around your finger, named on the map so you
 // can tap one. Quiet until picked, then accent.
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { CategoryGlyph } from '@/components/Glyph';
 import type { Poi } from '@/lib/poi';
 import { categoryColor, type Palette } from '@/theme';

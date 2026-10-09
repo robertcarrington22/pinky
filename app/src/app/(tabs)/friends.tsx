@@ -2,9 +2,10 @@
 // Friends' activity is never dated finer than a week.
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Text, TextInput } from '@/components/Text';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Glyph';
 import { Postmark, ScoreChip } from '@/components/Signature';

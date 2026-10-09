@@ -5,9 +5,10 @@
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
+import { Text } from '@/components/Text';
 import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';

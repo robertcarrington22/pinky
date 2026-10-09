@@ -2,8 +2,9 @@
 // the row; it joins your map and moves down to "Checked off".
 import * as Haptics from 'expo-haptics';
 import { useMemo, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { ScoreRow } from '@/components/ScoreRow';
 import { api, type State } from '@/data/store';

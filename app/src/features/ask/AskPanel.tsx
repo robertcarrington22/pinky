@@ -3,9 +3,10 @@
 // short reply plus a few picks, which also land on the map.
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
+import { Text } from '@/components/Text';
 import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { SheetInput } from '@/components/SheetInput';
 import { askPlaces, type AskTurn, type Pick } from '@/data/assistant';

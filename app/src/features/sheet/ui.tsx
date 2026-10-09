@@ -1,7 +1,8 @@
 // Small shared building blocks for sheet content.
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { Icon, type IconName } from '@/components/Glyph';
 import { fonts, radius, usePalette } from '@/theme';
 

@@ -1,5 +1,5 @@
 // A visit's photo: soft corners, 4:5 like the crop, and a hairline so pale food photos
-// still have an edge on paper.
+// still have an edge on paper. `size` is the width; the height follows the 4:5 crop.
 import { Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/Glyph';
@@ -7,7 +7,7 @@ import { radius, usePalette } from '@/theme';
 
 export function Photo({ uri, size, style, onRemove }: { uri: string; size?: number; style?: StyleProp<ViewStyle>; onRemove?: () => void }) {
   const p = usePalette();
-  const box = size ? { width: size, height: size, borderRadius: size < 80 ? 10 : radius.md } : { width: '100%' as const, aspectRatio: 4 / 5, borderRadius: radius.md };
+  const box = size ? { width: size, height: Math.round(size * 1.25), borderRadius: size < 80 ? 10 : 12 } : { width: '100%' as const, aspectRatio: 4 / 5, borderRadius: radius.md };
   return (
     <View style={style}>
       <Image source={{ uri }} style={[styles.image, box, { borderColor: p.hairline, backgroundColor: p.fill }]} resizeMode="cover" accessibilityIgnoresInvertColors />

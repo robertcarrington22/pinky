@@ -4,12 +4,13 @@
 // slide. A light haptic as you cross each whole number; a ruler of ticks underneath.
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { Text } from '@/components/Text';
 import { heat, heatText } from '@/lib/heat';
 import { formatScore, scoreWord } from '@/lib/score';
 import { fonts, radius, usePalette } from '@/theme';

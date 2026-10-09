@@ -2,8 +2,9 @@
 // zoom) with your count and the category icons that define it there. No name: it floats
 // over the neighborhood, and the map (Apple's on iPhone) names it.
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { CategoryGlyph } from '@/components/Glyph';
 import { bubbleSize, type MergedBubble as Bubble } from '@/lib/bubbles';
 import { categoryColor, fonts, type Palette } from '@/theme';

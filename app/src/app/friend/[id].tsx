@@ -1,20 +1,26 @@
-// A friend: how your maps meet, what they love that you haven't tried, and where you
-// both went. "See their map" lays their map over yours on the Map tab.
+// A friend: who they are, one sentence about how your tastes meet, their map, then what
+// they love that you haven't tried (save any of it to your list in one tap) and where
+// you both went. Their scores are the chips; yours is in words. Never dated finer than
+// a week (nothing here is dated at all).
+import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
+import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Glyph';
 import { PlaceRow } from '@/components/PlaceRow';
-import { useStore } from '@/data/store';
+import { Text } from '@/components/Text';
+import { api, useStore } from '@/data/store';
 import { openOnMap } from '@/features/map/openOnMap';
-import { Empty, PillButton, SectionLabel } from '@/features/sheet/ui';
+import { Empty, SectionLabel } from '@/features/sheet/ui';
 import { scoresFor } from '@/lib/lens';
 import { neighborhoodById } from '@/lib/neighborhoods';
-import { overlap } from '@/lib/taste';
-import { fonts, usePalette } from '@/theme';
+import { formatScore } from '@/lib/score';
+import { agreement, overlap } from '@/lib/taste';
+import { fonts, radius, usePalette } from '@/theme';
 
 export default function Friend() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,36 +40,75 @@ export default function Friend() {
       .filter((v) => mine.get(v.placeId)?.status === 'been')
       .map((v) => ({ v, my: mine.get(v.placeId)!.score }))
       .sort((a, b) => (b.my ?? 0) + (b.v.score ?? 0) - ((a.my ?? 0) + (a.v.score ?? 0)));
-    return { o: overlap(scoresFor(meId, visits), scoresFor(id, visits)), loves, both, count: theirs.length };
+    const listed = new Set([...mine.values()].filter((v) => v.status === 'want').map((v) => v.placeId));
+    return { o: overlap(scoresFor(meId, visits), scoresFor(id, visits)), loves, both, listed, count: theirs.length };
   }, [visits, places, meId, id]);
 
   if (!person) return null;
-  const showOnMap = (placeId?: string) =>
-    openOnMap(placeId ? { person: person.id, place: placeId } : { person: person.id });
+  const showOnMap = (placeId?: string) => openOnMap(placeId ? { person: person.id, place: placeId } : { person: person.id });
+  const agree = agreement(view.o.match);
+  const sentence =
+    view.o.inCommon === 0
+      ? `You haven’t been anywhere ${person.name} has. Yet.`
+      : `You’ve both been to ${view.o.inCommon} ${view.o.inCommon === 1 ? 'place' : 'places'}${agree ? `, and you ${agree}` : ''}.`;
+  const toggleList = (placeId: string) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    if (view.listed.has(placeId)) api.removePlace(placeId);
+    else api.wantToGo(placeId);
+  };
 
   return (
-    <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32 }}>
-      <Pressable onPress={() => router.back()} hitSlop={12} style={styles.back} accessibilityLabel="Back">
-        <Icon name="chevron-left" size={30} color={p.ink} />
+    <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }}>
+      <Pressable onPress={() => router.back()} hitSlop={12} style={styles.back} accessibilityRole="button" accessibilityLabel="Back">
+        <Glass style={styles.backGlass} intensity={60}>
+          <Icon name="chevron-left" size={24} color={p.ink} />
+        </Glass>
       </Pressable>
+
       <View style={styles.head}>
-        <Avatar person={person} size={76} ring />
+        <Avatar person={person} size={52} />
         <Text style={[styles.name, { color: p.ink }]}>{person.name}</Text>
-        <Text style={[styles.handle, { color: p.ink3 }]}>@{person.handle}</Text>
-        <Text style={[styles.lede, { color: p.ink2 }]}>
-          {view.count} places · <Text style={{ color: p.accent, fontWeight: '600' }}>{view.o.inCommon} in common</Text>
-          {view.o.match !== null ? ` · ${view.o.match}% taste match` : ' · taste match after 3 shared'}
+        <Text style={[styles.handle, { color: p.ink2 }]}>
+          @{person.handle} · {view.count} places
         </Text>
-        <View style={{ marginTop: 14 }}>
-          <PillButton icon="layers-outline" label="See their map" tone="accent" onPress={() => showOnMap()} />
-        </View>
+        <Text style={[styles.sentence, { color: p.ink }]}>{sentence}</Text>
+        <Pressable
+          onPress={() => showOnMap()}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.mapButton, { backgroundColor: p.ink, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+        >
+          <Icon name="map-outline" size={18} color={p.bg} />
+          <Text style={[styles.mapButtonText, { color: p.bg }]}>See {person.name}’s map</Text>
+        </Pressable>
       </View>
 
-      <SectionLabel>{person.name} loves, you haven&apos;t been</SectionLabel>
+      <SectionLabel>
+        {person.name} loves, you haven&apos;t been
+      </SectionLabel>
       {view.loves.length === 0 && <Empty>You&apos;ve been everywhere {person.name} loves.</Empty>}
-      {view.loves.slice(0, 15).map((v) => (
-        <PlaceRow key={v.placeId} place={places.get(v.placeId)!} trailing={v.score} onPress={() => showOnMap(v.placeId)} />
-      ))}
+      {view.loves.slice(0, 15).map((v) => {
+        const on = view.listed.has(v.placeId);
+        return (
+          <PlaceRow
+            key={v.placeId}
+            place={places.get(v.placeId)!}
+            trailing={v.score}
+            onPress={() => showOnMap(v.placeId)}
+            accessory={
+              <Pressable
+                onPress={() => toggleList(v.placeId)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={on ? 'On your list. Tap to remove.' : 'Save to your list'}
+                style={[styles.save, on ? { backgroundColor: p.ink } : { borderColor: p.hairline, borderWidth: StyleSheet.hairlineWidth }]}
+              >
+                <Icon name={on ? 'bookmark' : 'bookmark-outline'} size={16} color={on ? p.bg : p.ink} />
+              </Pressable>
+            }
+          />
+        );
+      })}
 
       {view.both.length > 0 && <SectionLabel>You both went</SectionLabel>}
       {view.both.slice(0, 15).map(({ v, my }) => {
@@ -72,9 +117,8 @@ export default function Friend() {
           <PlaceRow
             key={v.placeId}
             place={place}
-            trailing={`${my}·${v.score}`}
-            trailingAccent
-            subtitle={`You ${my} · ${person.name} ${v.score} · ${neighborhoodById(place.neighborhoodId)?.name ?? ''}`}
+            trailing={v.score}
+            subtitle={[`You gave it ${my !== null ? formatScore(my) : '?'}`, neighborhoodById(place.neighborhoodId)?.name].filter(Boolean).join(' · ')}
             onPress={() => showOnMap(v.placeId)}
           />
         );
@@ -84,9 +128,13 @@ export default function Friend() {
 }
 
 const styles = StyleSheet.create({
-  back: { paddingHorizontal: 8, alignSelf: 'flex-start' },
-  head: { alignItems: 'center', paddingHorizontal: 24, paddingBottom: 8 },
-  name: { ...fonts.display, fontSize: 30, letterSpacing: -0.8, marginTop: 10 },
-  handle: { fontSize: 15, marginTop: 1 },
-  lede: { fontSize: 15.5, lineHeight: 21, marginTop: 8, textAlign: 'center' },
+  back: { alignSelf: 'flex-start', marginLeft: 14 },
+  backGlass: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  head: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 6 },
+  name: { ...fonts.display, fontSize: 44, lineHeight: 48, letterSpacing: -1.4, marginTop: 14 },
+  handle: { fontSize: 15, marginTop: 2 },
+  sentence: { ...fonts.quote, fontSize: 21, lineHeight: 28, letterSpacing: -0.3, marginTop: 14 },
+  mapButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: radius.pill, marginTop: 18 },
+  mapButtonText: { fontSize: 16 },
+  save: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
 });

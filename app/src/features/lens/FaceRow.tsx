@@ -2,9 +2,10 @@
 // Swiping scrolls the row only; it never fights the map.
 import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
+import { Text } from '@/components/Text';
 import { Avatar, personColor } from '@/components/Avatar';
 import { Icon } from '@/components/Glyph';
 import type { Lens, Person } from '@/lib/types';

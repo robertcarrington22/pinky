@@ -2,8 +2,9 @@
 import BottomSheet, { BottomSheetFooter, BottomSheetScrollView, type BottomSheetFooterProps } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Glyph';
 import { SheetInput } from '@/components/SheetInput';
@@ -132,7 +133,8 @@ export default function MapScreen() {
   const SHEET_PEEK = 92; // handle + search
   const peek = SHEET_PEEK + tabBar;
   const snapPoints = useMemo(() => [SHEET_PEEK, '52%', '88%'], []);
-  const halfOffset = 150; // keep flown-to places above the half-height sheet
+  // Where a flown-to place should sit: the middle of the map left above the half-height sheet.
+  const halfOffset = Math.round(screen.height / 2 - (screen.height * 0.48) / 2 - 24);
 
   const onCamera = useCallback((c: CameraState) => {
     cameraCenter.current = c.center;
@@ -168,7 +170,7 @@ export default function MapScreen() {
       sheet.current?.snapToIndex(1); // tall enough for the card's headline and actions
       map.current?.flyTo(place.coord, { zoom: Math.max(zoom, 16.4), pitch: 52, offsetY: halfOffset });
     },
-    [places, zoom, startDraft],
+    [places, zoom, startDraft, halfOffset],
   );
 
   // Auto check-in: on open, count list places you've been at long enough; keep the
@@ -215,8 +217,8 @@ export default function MapScreen() {
     setSession((n) => n + 1);
     sheet.current?.snapToIndex(1); // 68%: the dropped pin stays visible above the form
     // Close enough that the places around your finger spread out and can be named.
-    map.current?.flyTo(coord, { zoom: Math.max(zoom, 17.4), offsetY: 270 });
-  }, [zoom, startDraft]);
+    map.current?.flyTo(coord, { zoom: Math.max(zoom, 17.4), offsetY: halfOffset });
+  }, [zoom, startDraft, halfOffset]);
 
   // Tapping a bubble opens it up: the sheet lists its places and the map flies in above
   // the sheet until they spring out (a neighborhood or micro-neighborhood goes all the way
@@ -418,7 +420,7 @@ export default function MapScreen() {
           startDraft(poi.coord, poi);
           setSession((n) => n + 1);
           sheet.current?.snapToIndex(1);
-          map.current?.flyTo(poi.coord, { zoom: 17.2, offsetY: 270 });
+          map.current?.flyTo(poi.coord, { zoom: 17.2, offsetY: halfOffset });
         }}
         initialCamera={FALLBACK}
         myLocation={loc.here}
@@ -570,7 +572,7 @@ export default function MapScreen() {
               }}
               onShow={(pk, place) => {
                 if (place) return select(place.id);
-                map.current?.flyTo({ latitude: pk.lat, longitude: pk.lng }, { zoom: 16.4, offsetY: 220 });
+                map.current?.flyTo({ latitude: pk.lat, longitude: pk.lng }, { zoom: 16.4, offsetY: halfOffset });
               }}
               onClose={() => {
                 setAsk(null);
@@ -597,11 +599,11 @@ export default function MapScreen() {
                 startDraft(poi.coord, { ...poi, distanceM: 0 });
                 setSession((n) => n + 1);
                 sheet.current?.snapToIndex(1);
-                map.current?.flyTo(poi.coord, { zoom: 17.2, offsetY: 270 });
+                map.current?.flyTo(poi.coord, { zoom: 17.2, offsetY: halfOffset });
               }}
             />
           )}
-          {mode === 'lens' && lens.kind === 'me' && (
+          {mode === 'lens' && lens.kind === 'me' && sheetIndex > 0 && (
             <InViewPanel
               s={s}
               title={scope.name}

@@ -1,9 +1,10 @@
 // The tab bar: Home, Map, Friends. Just the words, a small dot under the one you're on,
 // on frosted glass over the map. A light haptic on every switch.
 import * as Haptics from 'expo-haptics';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Text } from '@/components/Text';
 import { Glass } from '@/components/Glass';
 import { fonts, usePalette } from '@/theme';
 

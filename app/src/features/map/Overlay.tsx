@@ -2,10 +2,11 @@
 // paper color, so pins slide under it instead of colliding with it, and the map
 // controls (top-right).
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Text } from '@/components/Text';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Glyph';
 import { fonts, usePalette } from '@/theme';

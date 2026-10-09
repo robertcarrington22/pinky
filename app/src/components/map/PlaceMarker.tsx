@@ -1,8 +1,9 @@
 // A place drawn like a native POI: a glass-rimmed category glyph with the name
 // beneath it in a haloed label. Never a teardrop pin.
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { CategoryGlyph } from '@/components/Glyph';
 import type { MapItem } from '@/lib/lens';
 import { heat } from '@/lib/heat';

@@ -1,8 +1,9 @@
 // Asks for location the friendly way: say why first, then show the system prompt.
 // Also the "location is off" card, with a way to Settings and a fallback.
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
+import { Text } from '@/components/Text';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Glyph';
 import { fonts, radius, usePalette } from '@/theme';

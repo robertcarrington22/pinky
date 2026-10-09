@@ -1,5 +1,4 @@
 // Every color, radius and type style lives here. Components never hard-code colors.
-import { Platform } from 'react-native';
 
 import type { Category } from '@/lib/types';
 
@@ -110,22 +109,22 @@ export const CATEGORIES: Category[] = ['food', 'coffee', 'bar', 'music', 'museum
  */
 export const personColors = ['#0072B2', '#E69F00', '#009E73', '#56B4E9', '#D55E00', '#6C5CE7'];
 
-// Type: big titles in Instrument Sans Regular (large and light, modern rather than loud),
-// small numbers and labels in its semibold, your own words in a serif italic, and
-// everything else in the native system font. Loaded in app/_layout.tsx. Spread into a style:
-// `{ ...fonts.display, fontSize: 28 }`. Custom faces carry their own weight, so don't
-// add fontWeight next to them.
+// Type: Hedvig Letters, one weight, two voices. The serif for names of places and
+// neighborhoods, big scores, and your own words; the sans for everything else (the
+// default in components/Text). Hierarchy is size and ink, never bold. Loaded in
+// app/_layout.tsx. Spread into a style: `{ ...fonts.display, fontSize: 28 }`.
+const SERIF = 'HedvigLettersSerif_400Regular';
+const SANS = 'HedvigLettersSans_400Regular';
 export const fonts = {
-  /** Titles and big numbers: large, regular weight, tight tracking. */
-  display: { fontFamily: 'InstrumentSans_400Regular' },
-  displayBold: { fontFamily: 'InstrumentSans_600SemiBold' },
-  /** Longer text people wrote (comments, the assistant's reply). */
-  displayMedium: { fontFamily: 'InstrumentSans_500Medium' },
-  /** Your own words, quoted: the one expressive type moment in the app. */
-  quote: {
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, "Times New Roman", serif' }),
-    fontStyle: 'italic',
-  },
+  /** Titles, place names and big scores: the serif, large, tight tracking. */
+  display: { fontFamily: SERIF },
+  /** Small numbers and labels (score chips, pills). */
+  displayBold: { fontFamily: SANS },
+  displayMedium: { fontFamily: SANS },
+  /** Everything else; components/Text applies it by default. */
+  ui: { fontFamily: SANS },
+  /** Your own words, quoted, in the serif. */
+  quote: { fontFamily: SERIF },
 } as const;
 
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };
