@@ -12,6 +12,7 @@ import { askPlaces, type AskTurn, type Pick } from '@/data/assistant';
 import { api, type State } from '@/data/store';
 import { distanceM } from '@/lib/geo';
 import { heat } from '@/lib/heat';
+import { formatScore } from '@/lib/score';
 import { kindFromName } from '@/lib/kinds';
 import { buildSnapshot } from '@/lib/snapshot';
 import type { LatLng, Place } from '@/lib/types';
@@ -173,7 +174,7 @@ function PickCard({ s, pick, index, onShow }: { s: State; pick: Pick; index: num
   const c = categoryColor[pick.category] ?? categoryColor.other;
   const badge =
     mine?.status === 'been' && mine.score !== null
-      ? { text: `your ${mine.score}`, color: heat(mine.score).fill, ink: heat(mine.score).ink }
+      ? { text: `your ${formatScore(mine.score)}`, color: heat(mine.score).fill, ink: heat(mine.score).ink }
       : mine?.status === 'want'
         ? { text: 'on your list', color: p.ink, ink: p.bg }
         : pick.source === 'friend'

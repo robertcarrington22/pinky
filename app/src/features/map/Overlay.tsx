@@ -1,5 +1,7 @@
-// Floating chrome on top of the map: the live neighborhood title (top-left)
-// and the map controls (top-right).
+// Floating chrome on top of the map: the live title (top-left) over a soft fade of the
+// paper color, so pins slide under it instead of colliding with it, and the map
+// controls (top-right).
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,23 +10,48 @@ import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Glyph';
 import { fonts, usePalette } from '@/theme';
 
-export function NeighborhoodTitle({ name, borough, count, noun }: { name: string | null; borough?: string; count: number; noun: string }) {
+/** The paper color fading out under the status bar and title. */
+export function TopFade() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   return (
-    <View pointerEvents="none" style={[styles.title, { top: insets.top + 8 }]}>
+    <LinearGradient
+      pointerEvents="none"
+      colors={[p.bg + 'F2', p.bg + 'B3', p.bg + '00']}
+      locations={[0, 0.55, 1]}
+      style={[styles.fade, { height: insets.top + 104 }]}
+    />
+  );
+}
+
+/**
+ * The title: where you're looking ("Williamsburg", "8 of your places"), or whose map
+ * you're on ("Priya's map") with a way back to yours.
+ */
+export function NeighborhoodTitle({ name, sub, onClose, closeLabel }: { name: string | null; sub?: string; onClose?: () => void; closeLabel?: string }) {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <View pointerEvents="box-none" style={[styles.title, { top: insets.top + 8 }]}>
       {name && (
-        <Animated.View key={name} entering={FadeInDown.duration(260)} exiting={FadeOutUp.duration(180)}>
-          <Text
-            style={[styles.hood, { color: p.ink, textShadowColor: p.halo }, name.length > 9 && { fontSize: name.length > 16 ? 21 : name.length > 12 ? 24 : 27, lineHeight: 32 }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {name}
-          </Text>
-          <Text style={[styles.count, { color: p.ink2, textShadowColor: p.halo }]}>
-            {count > 0 ? `${count} ${noun}` : borough}
-          </Text>
+        <Animated.View key={name} entering={FadeInDown.duration(260)} exiting={FadeOutUp.duration(180)} pointerEvents="box-none">
+          <View style={styles.titleRow} pointerEvents="box-none">
+            <Text
+              style={[styles.hood, { color: p.ink, textShadowColor: p.halo }, name.length > 9 && { fontSize: name.length > 16 ? 21 : name.length > 12 ? 24 : 27, lineHeight: 32 }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {name}
+            </Text>
+            {onClose && (
+              <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={closeLabel ?? 'Close'} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                <Glass style={styles.close} intensity={70}>
+                  <Icon name="close" size={16} color={p.ink} />
+                </Glass>
+              </Pressable>
+            )}
+          </View>
+          {sub ? <Text style={[styles.count, { color: p.ink2, textShadowColor: p.halo }]}>{sub}</Text> : null}
         </Animated.View>
       )}
     </View>
@@ -53,9 +80,13 @@ export function MapControls({ onLocate, onToggle3d, is3d }: { onLocate: () => vo
 }
 
 const styles = StyleSheet.create({
-  title: { position: 'absolute', left: 18, right: 90 },
+  fade: { position: 'absolute', left: 0, right: 0, top: 0 },
+  title: { position: 'absolute', left: 18, right: 72 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   hood: {
     ...fonts.display,
+    flexShrink: 1,
     fontSize: 30,
     lineHeight: 35,
     letterSpacing: -0.8,

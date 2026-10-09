@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { CategoryGlyph } from '@/components/Glyph';
 import type { MapItem } from '@/lib/lens';
 import { heat } from '@/lib/heat';
+import { formatScore } from '@/lib/score';
 import { categoryColor, fonts, personColors, type Palette } from '@/theme';
 
 export const MARKER_WIDTH = 132;
@@ -86,13 +87,22 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
       borderStyle = 'dashed';
       break;
     case 'both':
-      fill = palette.accent;
-      border = palette.halo;
-      borderWidth = 2.5;
+    case 'theirs': {
+      // A friend's map: color is their score. Places you both went wear an ink ring.
+      if (item.theirScore === null) {
+        fill = ownerColor ?? personColors[0];
+      } else {
+        const h = heat(item.theirScore);
+        fill = h.fill;
+        glyph = h.ink;
+        border = item.theirScore <= 5 ? h.edge : palette.halo;
+      }
+      if (item.role === 'both') {
+        border = palette.ink;
+        borderWidth = 2.5;
+      }
       break;
-    case 'theirs':
-      fill = ownerColor ?? personColors[0];
-      break;
+    }
     case 'context':
       fill = palette.glassStrong;
       border = palette.ink3;
@@ -101,12 +111,12 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
   }
   const score =
     item.role === 'both' && item.myScore !== null && item.theirScore !== null
-      ? `${item.myScore}·${item.theirScore}`
+      ? `${formatScore(item.myScore)}·${formatScore(item.theirScore)}`
       : item.role === 'theirs'
-        ? (item.theirScore ?? '')
+        ? item.theirScore !== null ? formatScore(item.theirScore) : ''
         : item.role === 'mine' && item.myScore === null
           ? '?'
-          : (item.myScore ?? '');
+          : item.myScore !== null ? formatScore(item.myScore) : '';
 
   return (
     <View style={[styles.root, { height: size + LABEL_H }]} pointerEvents="box-none">
@@ -121,8 +131,8 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
             borderColor: border,
             borderWidth: dot ? Math.min(borderWidth, 1.5) : borderWidth,
             borderStyle,
-            shadowColor: item.role === 'both' ? palette.accent : '#000',
-            shadowOpacity: item.role === 'context' ? 0 : item.role === 'both' ? 0.55 : 0.25,
+            shadowColor: '#000',
+            shadowOpacity: item.role === 'context' ? 0 : item.role === 'both' ? 0.35 : 0.25,
             shadowRadius: item.role === 'both' ? 8 : dot ? 2 : 4,
           },
         ]}
@@ -140,7 +150,7 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
           style={[
             styles.label,
             {
-              color: item.role === 'both' ? palette.accent : palette.ink,
+              color: palette.ink,
               textShadowColor: palette.halo,
             },
           ]}

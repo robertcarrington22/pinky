@@ -66,8 +66,11 @@ export type Thought = {
   userId: string;
   placeId: string;
   visitedOn: string;
+  /** May be empty when the visit is just a photo. */
   body: string;
   shared: boolean;
+  /** A photo from the visit (your meal, the room): a local file URI. Private with the thought. */
+  photo?: string;
 };
 
 export type Lens =

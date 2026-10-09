@@ -4,10 +4,12 @@
 // out. Bubbles themselves stay pinned to their neighborhood at every zoom.
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { markerSize } from '@/components/map/PlaceMarker';
 import type { LayerEntry } from '@/components/map/types';
+import { labelWidth, placeLabels } from '@/lib/declutter';
 import { bubblesBy, bubbleTier, mergeOverlapping, type BubbleTier, type MergedBubble } from '@/lib/bubbles';
 import { BUBBLE_ZOOM, lerp } from '@/lib/geo';
-import { pinScale } from '@/lib/score';
+import { formatScore, pinScale } from '@/lib/score';
 import type { MapItem } from '@/lib/lens';
 import { bubbleGroup, landmarkCenter } from '@/lib/neighborhoods';
 import type { Person } from '@/lib/types';
@@ -27,6 +29,15 @@ export function showLabelFor(item: MapItem, zoom: number, selected: boolean): bo
   if (item.role === 'context') return zoom >= 17;
   if (zoom >= 15.6) return true;
   return item.priority >= 70 && zoom >= 14.2;
+}
+
+/** The number set after a pin's name, as PlaceMarker draws it. */
+function labelScore(item: MapItem): string {
+  const f = (s: number | null) => (s === null ? '' : formatScore(s));
+  if (item.role === 'both' && item.myScore !== null && item.theirScore !== null) return `${f(item.myScore)}·${f(item.theirScore)}`;
+  if (item.role === 'theirs') return f(item.theirScore);
+  if (item.role === 'mine') return item.myScore === null ? '?' : f(item.myScore);
+  return '';
 }
 
 export function useMapLayer(opts: {
@@ -66,6 +77,25 @@ export function useMapLayer(opts: {
   // Bubbles that would overlap fold into the bigger one; zoom in and they split apart.
   const bubbles = useMemo(() => mergeOverlapping(grouped, zoomBucket), [grouped, zoomBucket]);
 
+
+  // Names only where they fit (lib/declutter): the place you opened first, then shared
+  // places, then the ones you love. Recomputed per tenth of a zoom level.
+  const labelZoom = Math.round(zoom * 10) / 10;
+  const labeled = useMemo(() => {
+    const cands = items
+      .filter((i) => i.role !== 'context' && showLabelFor(i, labelZoom, i.place.id === selectedId))
+      .map((i) => {
+        const selected = i.place.id === selectedId;
+        return {
+          id: i.place.id,
+          coord: i.place.coord,
+          size: markerSize(i, selected, selected ? 1 : scale),
+          width: labelWidth(i.place.name, labelScore(i)),
+          priority: selected ? 1e6 : (i.role === 'both' ? 1000 : 0) + i.priority,
+        };
+      });
+    return placeLabels(cands, labelZoom);
+  }, [items, labelZoom, selectedId, scale]);
 
   // t = 0 → everything collapsed into bubbles, 1 → places at their real spots.
   const [t, setT] = useState(target === 'places' ? 1 : 0);
@@ -133,13 +163,13 @@ export function useMapLayer(opts: {
         coord: t >= 0.999 ? item.place.coord : lerp(from, item.place.coord, k),
         item,
         selected,
-        showLabel: t > 0.9 && showLabelFor(item, zoom, selected),
+        showLabel: t > 0.9 && labeled.has(item.place.id),
         ownerColor: item.friendIds[0] ? colorOf.get(item.friendIds[0]) : undefined,
         opacity: Math.min(t * 1.6, 1) * popT,
         scale: selected ? 1 : scale,
       };
     });
-  }, [t, bubbles, items, selectedId, zoom, people, pop, scale]);
+  }, [t, bubbles, items, selectedId, labeled, people, pop, scale]);
 
   return { layer, bubbles, mode: target, tier };
 }

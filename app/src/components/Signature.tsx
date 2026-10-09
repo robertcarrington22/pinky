@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 
 import { heat } from '@/lib/heat';
+import { formatScore } from '@/lib/score';
 import { fonts, usePalette } from '@/theme';
 
 /** A score, in its temperature. `null` is "not scored yet". */
@@ -20,7 +21,7 @@ export function ScoreChip({ score, size = 'md' }: { score: number | null; size?:
         h ? { backgroundColor: h.fill } : { borderWidth: 1.5, borderColor: p.ink3, borderStyle: 'dashed' },
       ]}
     >
-      <Text style={[styles.chipText, { fontSize: s.font, color: h ? h.ink : p.ink3 }]}>{score ?? '?'}</Text>
+      <Text style={[styles.chipText, { fontSize: s.font, color: h ? h.ink : p.ink3 }]}>{score !== null ? formatScore(score) : '?'}</Text>
     </View>
   );
 }

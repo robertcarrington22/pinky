@@ -1,4 +1,4 @@
-// The words that answer back while you scrub the 0–10 score row.
+// Scores run 0.0–10.0 in tenths (you slide to 8.7). The words answer back while you slide.
 const WORDS = [
   'never again',
   'rough',
@@ -15,11 +15,19 @@ const WORDS = [
 
 export function scoreWord(score: number | null): string {
   if (score === null) return 'want to go';
-  return WORDS[clampScore(score)];
+  // The word for the whole number you've reached: 8.7 is still "great", 9.0 is "obsessed".
+  return WORDS[Math.floor(clampScore(score) + 1e-9)];
 }
 
+/** 0–10, rounded to a tenth. */
 export function clampScore(score: number): number {
-  return Math.max(0, Math.min(10, Math.round(score)));
+  return Math.max(0, Math.min(10, Math.round(score * 10) / 10));
+}
+
+/** "9", "8.7": whole scores stay whole, others show their tenth. */
+export function formatScore(score: number): string {
+  const s = clampScore(score);
+  return Number.isInteger(s) ? String(s) : s.toFixed(1);
 }
 
 /**

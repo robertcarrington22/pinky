@@ -37,3 +37,12 @@ export function overlap(a: Map<string, number>, b: Map<string, number>): Overlap
   const shrunk = 0.5 + ((raw - 0.5) * n) / (n + MATCH_SHRINK);
   return { inCommon: n, match: Math.round(shrunk * 100) };
 }
+
+/** The match as words, for a sentence about two people ("you mostly agree"). */
+export function agreement(match: number | null): string | null {
+  if (match === null) return null;
+  if (match >= 85) return 'agree on almost everything';
+  if (match >= 70) return 'mostly agree';
+  if (match >= 55) return 'agree about half the time';
+  return 'rarely agree';
+}

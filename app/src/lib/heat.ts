@@ -24,8 +24,40 @@ const STOPS: Stop[] = [
   { fill: '#6E1A14', ink: LIGHT_INK, edge: '#52100B' }, // 10
 ];
 
+/** A score's colors. Tenths blend between the two whole stops around them. */
 export function heat(score: number): Stop {
-  return STOPS[Math.max(0, Math.min(10, Math.round(score)))];
+  const s = Math.max(0, Math.min(10, score));
+  const lo = Math.floor(s);
+  const t = s - lo;
+  if (t < 0.001 || lo >= 10) return STOPS[lo];
+  const a = STOPS[lo];
+  const b = STOPS[lo + 1];
+  const fill = mix(a.fill, b.fill, t);
+  // Whichever glyph ink reads better on the blended fill.
+  const ink = contrast(fill, a.ink) >= contrast(fill, b.ink) ? a.ink : b.ink;
+  return { fill, ink, edge: mix(a.edge, b.edge, t) };
+}
+
+/**
+ * The score's color as large text on `bg`: the fill, or its edge when the fill is too
+ * pale (cold scores, the neutral 5, sand), deepened toward `ink` if still too faint.
+ */
+export function heatText(score: number, bg: string, ink: string): string {
+  const h = heat(score);
+  const best = contrast(h.fill, bg) >= contrast(h.edge, bg) ? h.fill : h.edge;
+  return contrast(best, bg) >= 2.5 ? best : mix(best, ink, 0.4);
+}
+
+function mix(a: string, b: string, t: number): string {
+  const ch = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return (
+    '#' +
+    [1, 3, 5]
+      .map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t))
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  );
 }
 
 /** WCAG relative luminance of a #RRGGBB color. */

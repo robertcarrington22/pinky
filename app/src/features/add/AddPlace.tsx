@@ -1,26 +1,34 @@
 // Press-and-hold flow. The pin drops under your finger and the map names the
-// real places around it ("What's here?"). Tap one, or type your own name,
-// then score it (or "Not yet") and say what you thought. ~8 seconds.
+// real places around it ("What's here?"). Tap one, or type your own name, slide to a
+// score (or "Not yet"), and leave a line or a photo from the visit. Save stays pinned to
+// the bottom of the sheet (AddFooter) so it's always one tap away. ~8 seconds.
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { CategoryGlyph, Icon } from '@/components/Glyph';
-import { SheetInput } from '@/components/SheetInput';
+import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';
+import { SheetInput } from '@/components/SheetInput';
+import { Postmark } from '@/components/Signature';
 import { api, type State } from '@/data/store';
+import { pickPhoto } from '@/features/photo/pickPhoto';
+import { kindLabel } from '@/lib/kinds';
 import { neighborhoodAt } from '@/lib/neighborhoods';
 import { formatDistance, type Poi } from '@/lib/poi';
-import { kindLabel } from '@/lib/kinds';
+import { formatScore } from '@/lib/score';
 import { guessCategory } from '@/lib/search';
 import type { Category, LatLng } from '@/lib/types';
 import { CATEGORIES, categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
-import { PillButton, SectionLabel } from '../sheet/ui';
+import { SectionLabel } from '../sheet/ui';
 
 const PROMPTS = ['What did you think?', 'What to order next time…', 'Who were you with?', 'The vibe in five words…'];
+
+/** What the pinned Save bar shows. */
+export type AddBar = { label: string; hint: string; enabled: boolean; save: () => void };
 
 type Props = {
   s: State;
@@ -34,16 +42,29 @@ type Props = {
   picked: Poi | null;
   onPick: (poi: Poi | null) => void;
   onCancel: () => void;
+  /** The Save bar's state, rendered by the sheet as its footer. */
+  onBar: (bar: AddBar | null) => void;
   onSaved: (placeId: string) => void;
 };
 
-export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, onPick, onCancel, onSaved }: Props) {
+/** A soft, category-tinted glyph (the same one lists use). */
+function Glyph({ category, kind }: { category: Category; kind?: Poi['kind'] }) {
+  const c = categoryColor[category];
+  return (
+    <View style={[styles.glyph, { backgroundColor: c + '1F' }]}>
+      <CategoryGlyph category={category} kind={kind} size={16} color={c} />
+    </View>
+  );
+}
+
+export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, onPick, onCancel, onBar, onSaved }: Props) {
   const p = usePalette();
   const [typed, setTyped] = useState('');
   const [chosenCategory, setChosenCategory] = useState<Category | null>(null);
   const [score, setScore] = useState<number | null>(null);
   const [scored, setScored] = useState(false);
   const [thought, setThought] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
   const [address, setAddress] = useState<string | undefined>();
   const [prompt] = useState(() => PROMPTS[Math.floor(Math.random() * PROMPTS.length)]);
   const at = picked?.coord ?? coord;
@@ -82,42 +103,58 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
       address: picked?.address ?? address,
       score: scored ? score : null,
       thought,
+      photo: photo ?? undefined,
       existingPlaceId: picked?.placeId,
     });
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onSaved(id);
   };
 
+  // The pinned bar always calls the latest save.
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+  const label = wantToGo ? 'Save for later' : `Save · ${formatScore(score!)}`;
+  const hint = wantToGo ? 'No score yet, so it goes on your list.' : 'Your notes and photos stay private unless you share them.';
+  useEffect(() => {
+    onBar({ label, hint, enabled: canSave, save: () => saveRef.current() });
+  }, [label, hint, canSave, onBar]);
+  useEffect(() => () => onBar(null), [onBar]);
+
+  const addPhoto = async () => {
+    const uri = await pickPhoto().catch(() => null);
+    if (uri) setPhoto(uri);
+  };
+
   return (
     <View>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.kicker, { color: p.accent }]}>New place</Text>
+          <Postmark>New place</Postmark>
           <Text style={[styles.where, { color: p.ink2 }]} numberOfLines={1}>
             {[hood?.name ?? 'New York', picked?.address ?? address].filter(Boolean).join(' · ')}
           </Text>
         </View>
         <Pressable onPress={onCancel} hitSlop={12} style={[styles.close, { backgroundColor: p.fill }]} accessibilityLabel="Cancel">
-          <Icon name="close" size={18} color={p.ink2} />
+          <Icon name="close" size={17} color={p.ink2} />
         </Pressable>
       </View>
 
       {picked ? (
-        // Picked: the list collapses to the one place, so score and comments sit right under it.
-        <View style={[styles.picked, { backgroundColor: p.accent + '14', borderColor: p.accent }]}>
-          <View style={[styles.poiGlyph, { backgroundColor: p.accent }]}>
-            <CategoryGlyph category={picked.category} kind={picked.kind} size={15} color="#FFFFFF" />
-          </View>
+        // Picked: the list collapses to the one place, so the score sits right under it.
+        <View style={[styles.picked, { backgroundColor: p.fill }]}>
+          <Glyph category={picked.category} kind={picked.kind} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.pickedName, { color: p.ink }]} numberOfLines={1}>
+            <Text style={[styles.pickedName, { color: p.ink }]} numberOfLines={2}>
               {picked.name}
             </Text>
             <Text style={[styles.poiMeta, { color: p.ink2 }]} numberOfLines={1}>
-              {[formatDistance(picked.distanceM), kindLabel(picked.kind, picked.category, categoryLabel), picked.address].filter(Boolean).join(' · ')}
+              {[kindLabel(picked.kind, picked.category, categoryLabel), formatDistance(picked.distanceM), picked.address].filter(Boolean).join(' · ')}
             </Text>
           </View>
           <Pressable onPress={() => onPick(null)} hitSlop={10} accessibilityRole="button">
-            <Text style={[styles.change, { color: p.accent }]}>Change</Text>
+            <Text style={[styles.change, { color: p.ink2 }]}>Change</Text>
           </Pressable>
         </View>
       ) : (
@@ -135,13 +172,13 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
           {nearby !== null && lookFailed && (
             <Pressable onPress={onRetryLook} style={styles.none} accessibilityRole="button">
               <Text style={[styles.lookingText, { color: p.ink3 }]}>
-                Couldn&apos;t look around just now. <Text style={{ color: p.accent, fontWeight: '600' }}>Try again</Text>
+                Couldn&apos;t look around just now. <Text style={{ color: p.ink, fontWeight: '600' }}>Try again</Text>
               </Text>
             </Pressable>
           )}
           {nearby?.map((poi) => {
-            const c = categoryColor[poi.category];
             const friends = goers(poi.placeId);
+            const yours = mine(poi.placeId);
             return (
               <Pressable
                 key={poi.id}
@@ -151,23 +188,22 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
                 }}
                 style={({ pressed }) => [styles.poi, { backgroundColor: pressed ? p.fill : 'transparent' }]}
               >
-                <View style={[styles.poiGlyph, { backgroundColor: c }]}>
-                  <CategoryGlyph category={poi.category} kind={poi.kind} size={15} color="#FFFFFF" />
-                </View>
+                <Glyph category={poi.category} kind={poi.kind} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.poiName, { color: p.ink }]} numberOfLines={1}>
                     {poi.name}
                   </Text>
                   <Text style={[styles.poiMeta, { color: p.ink2 }]} numberOfLines={1}>
                     {[
-                      formatDistance(poi.distanceM),
                       kindLabel(poi.kind, poi.category, categoryLabel),
-                      mine(poi.placeId) ? 'already on your map' : friends > 0 ? `${friends} friend${friends > 1 ? 's' : ''} went` : null,
+                      formatDistance(poi.distanceM),
+                      yours ? 'on your map' : friends > 0 ? `${friends} friend${friends > 1 ? 's' : ''} went` : null,
                     ]
                       .filter(Boolean)
                       .join(' · ')}
                   </Text>
                 </View>
+                <Icon name="plus" size={18} color={p.ink3} />
               </Pressable>
             );
           })}
@@ -190,10 +226,10 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
                   <Pressable
                     key={c}
                     onPress={() => setChosenCategory(c)}
-                    style={[styles.cat, { backgroundColor: on ? categoryColor[c] : p.fill }]}
+                    style={[styles.cat, on ? { backgroundColor: p.ink } : { backgroundColor: p.fill }]}
                   >
-                    <CategoryGlyph category={c} size={15} color={on ? '#FFFFFF' : categoryColor[c]} />
-                    <Text style={[styles.catText, { color: on ? '#FFFFFF' : p.ink }]}>{categoryLabel[c]}</Text>
+                    <CategoryGlyph category={c} size={15} color={on ? p.bg : categoryColor[c]} />
+                    <Text style={[styles.catText, { color: on ? p.bg : p.ink }]}>{categoryLabel[c]}</Text>
                   </Pressable>
                 );
               })}
@@ -213,8 +249,8 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
         />
       </View>
 
-      <SectionLabel>Comments</SectionLabel>
-      <View style={[styles.thoughtBox, { backgroundColor: p.fill, borderColor: p.hairline }]}>
+      <SectionLabel>Your visit</SectionLabel>
+      <View style={[styles.visit, { backgroundColor: p.fill }]}>
         <SheetInput
           value={thought}
           onChangeText={setThought}
@@ -224,60 +260,68 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
           multiline
           maxLength={500}
         />
-      </View>
-
-      <View style={styles.footer}>
-        <Text style={[styles.private, { color: p.ink3 }]}>
-          <Icon name="lock" size={12} color={p.ink3} />{' '}
-          {wantToGo ? 'No score yet: saves to your want-to-go list. ' : ''}Comments are private unless you share them.
-        </Text>
-        <View style={{ opacity: canSave ? 1 : 0.4 }}>
-          <PillButton icon="map-marker-check" label={wantToGo ? 'Save for later' : 'Save'} tone="accent" onPress={save} />
+        <View style={styles.visitRow}>
+          {photo ? (
+            <Photo uri={photo} size={72} onRemove={() => setPhoto(null)} />
+          ) : (
+            <Pressable onPress={addPhoto} style={({ pressed }) => [styles.addPhoto, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button">
+              <Icon name="camera-outline" size={18} color={p.ink} />
+              <Text style={[styles.addPhotoText, { color: p.ink }]}>Add a photo</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </View>
   );
 }
 
+/** The Save bar, pinned to the bottom of the sheet while adding. */
+export function AddFooter({ bar }: { bar: AddBar }) {
+  const p = usePalette();
+  return (
+    <View style={[styles.bar, { backgroundColor: p.glassStrong, borderTopColor: p.hairline }]}>
+      <Text style={[styles.hint, { color: p.ink3 }]} numberOfLines={2}>
+        {bar.hint}
+      </Text>
+      <Pressable
+        onPress={bar.save}
+        disabled={!bar.enabled}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !bar.enabled }}
+        style={({ pressed }) => [styles.save, { backgroundColor: p.ink, opacity: bar.enabled ? 1 : 0.3, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+      >
+        <Text style={[styles.saveText, { color: p.bg }]}>{bar.label}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 2 },
-  kicker: { fontSize: 12, fontWeight: '600', letterSpacing: 0.9, textTransform: 'uppercase' },
-  where: { fontSize: 14, marginTop: 2 },
-  close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  where: { fontSize: 14.5, marginTop: 3 },
+  close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   looking: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 },
   lookingText: { fontSize: 14.5 },
   none: { paddingHorizontal: 16, paddingVertical: 6 },
-  poi: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginHorizontal: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 7,
-    borderRadius: radius.md,
-  },
-  poiGlyph: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  poiName: { fontSize: 16, fontWeight: '600' },
-  poiMeta: { fontSize: 13, marginTop: 1 },
-  picked: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginHorizontal: 12,
-    marginTop: 12,
-    padding: 10,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-  },
-  pickedName: { ...fonts.displayBold, fontSize: 20, letterSpacing: -0.4 },
+  glyph: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  poi: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 6, paddingHorizontal: 10, paddingVertical: 8, borderRadius: radius.md },
+  poiName: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
+  poiMeta: { fontSize: 13.5, marginTop: 1 },
+  picked: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 12, marginTop: 12, padding: 12, borderRadius: radius.md },
+  pickedName: { ...fonts.displayBold, fontSize: 20, lineHeight: 24, letterSpacing: -0.4 },
   change: { fontSize: 14.5, fontWeight: '600' },
   name: { ...fonts.display, fontSize: 26, letterSpacing: -0.8, paddingHorizontal: 16, paddingVertical: 10, marginTop: 4 },
   cats: { paddingHorizontal: 16, gap: 8 },
   cat: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: radius.pill },
   catText: { fontSize: 14, fontWeight: '600' },
-  block: { paddingHorizontal: 16, marginTop: 18 },
-  thoughtBox: { marginHorizontal: 16, marginTop: 14, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 8 },
+  block: { paddingHorizontal: 16, marginTop: 20 },
+  visit: { marginHorizontal: 16, borderRadius: radius.md, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12 },
   thought: { fontSize: 16, minHeight: 44, maxHeight: 120 },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 14 },
-  private: { fontSize: 12.5, flex: 1, marginRight: 8 },
+  visitRow: { flexDirection: 'row', marginTop: 8 },
+  addPhoto: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  addPhotoText: { fontSize: 14, fontWeight: '600' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  hint: { flex: 1, fontSize: 12.5, lineHeight: 16 },
+  save: { height: 46, paddingHorizontal: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  saveText: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
 });

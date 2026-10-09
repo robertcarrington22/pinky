@@ -1,5 +1,5 @@
 // The app is one screen: the map, floating chrome, and one sheet.
-import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
+import BottomSheet, { BottomSheetFooter, BottomSheetScrollView, type BottomSheetFooterProps } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -12,7 +12,7 @@ import type { CameraState, PlacesMapHandle } from '@/components/map/types';
 import { fetchDirectoryPois } from '@/data/nearby';
 import { storage } from '@/data/storage';
 import { api, getState, mockRanking, useStore, type State } from '@/data/store';
-import { AddPlace } from '@/features/add/AddPlace';
+import { AddFooter, AddPlace, type AddBar } from '@/features/add/AddPlace';
 import { AskPanel, matchPick } from '@/features/ask/AskPanel';
 import type { Pick as AskPick } from '@/data/assistant';
 import { processDueArrivals, refreshRegions } from '@/features/autopin/autopin';
@@ -23,7 +23,7 @@ import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { useMapRequests } from '@/features/map/openOnMap';
 import { useMyLocation } from '@/features/location/useMyLocation';
 import { lensKey } from '@/features/lens/FaceRow';
-import { MapControls, NeighborhoodTitle } from '@/features/map/Overlay';
+import { MapControls, NeighborhoodTitle, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
 import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, SearchResults } from '@/features/sheet/panels';
@@ -88,6 +88,8 @@ export default function MapScreen() {
   // Ask Places: open state (with an optional question from the search box) and the picks on the map.
   const [ask, setAsk] = useState<{ question?: string; key: number; near: LatLng } | null>(null);
   const [askPicks, setAskPicks] = useState<AskPick[]>([]);
+  // The add sheet's Save, pinned to the bottom of the sheet so it's always in reach.
+  const [addBar, setAddBar] = useState<AddBar | null>(null);
   // Where the map was looking when you started typing, for nearest-first search results.
   const [searchFrom, setSearchFrom] = useState<LatLng>(FALLBACK.center);
 
@@ -308,7 +310,7 @@ export default function MapScreen() {
 
   const titleNeighborhood = neighborhoodById(focusHoodId ?? hoodId ?? '');
   const hoodCount = items.filter((i) => i.role !== 'context' && scope.has(i.place.neighborhoodId)).length;
-  const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : lens.kind === 'nyc' ? 'top places' : 'places on this map';
+  const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : hoodCount === 1 ? 'place' : 'places';
 
   const mode = draft ? 'add' : selectedId ? 'place' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : openBubble ? 'bubble' : 'lens';
 
@@ -349,11 +351,39 @@ export default function MapScreen() {
     sheet.current?.snapToIndex(1);
   };
   const person = lens.kind === 'person' ? people.find((x) => x.id === lens.id) : undefined;
+  const renderAddFooter = useCallback(
+    (props: BottomSheetFooterProps) => (
+      <BottomSheetFooter {...props}>{addBar && <AddFooter bar={addBar} />}</BottomSheetFooter>
+    ),
+    [addBar],
+  );
+
+  // A friend's map: their places in their score colors, places you both went ringed in
+  // ink, the camera fitted to all of them, and the title says whose map it is.
+  const showPerson = (id: string, fit = true) => {
+    Keyboard.dismiss();
+    setQuery('');
+    setListFrom(null);
+    setAsk(null);
+    changeLens({ kind: 'person', id });
+    sheet.current?.snapToIndex(0);
+    if (!fit) return;
+    const coords = visits
+      .filter((v) => v.userId === id && v.status === 'been')
+      .map((v) => places.get(v.placeId)?.coord)
+      .filter((c): c is LatLng => !!c);
+    if (coords.length) map.current?.fitTo(coords, { bottomInset: peek + 20 });
+  };
+  const theirCount = person ? visits.filter((v) => v.userId === person.id && v.status === 'been').length : 0;
+  const bothCount = person ? items.filter((i) => i.role === 'both').length : 0;
+  const title = person
+    ? { name: `${person.name}’s map`, sub: `${theirCount} places · ${bothCount} you’ve both been`, onClose: () => changeLens({ kind: 'me' }), closeLabel: 'Back to your map' }
+    : { name: scope.name, sub: hoodCount > 0 ? `${hoodCount} ${noun}` : scope.borough };
 
   // Arriving from Home or Friends: open a place, lay a friend's map over yours, open your
   // list, ask, or fly to a neighborhood.
   useMapRequests((r) => {
-    if (r.person) changeLens({ kind: 'person', id: r.person });
+    if (r.person) showPerson(r.person, !r.place);
     if (r.place) select(r.place);
     else if (r.list) {
       setListFrom(cameraCenter.current);
@@ -402,12 +432,8 @@ export default function MapScreen() {
         onDraftMoved={startDraft}
       />
 
-      <NeighborhoodTitle
-        name={scope.name}
-        borough={scope.borough}
-        count={hoodCount}
-        noun={noun}
-      />
+      <TopFade />
+      <NeighborhoodTitle {...title} />
       {/* Drop a pin where you're standing; press-and-hold anywhere does the same at your finger. */}
       {sheetIndex === 0 && !draft && !selectedId && !locCard && (
         <Pressable
@@ -463,6 +489,7 @@ export default function MapScreen() {
         backgroundComponent={({ style }) => <Glass style={[style, { borderRadius: 28 }]} intensity={80} />}
         handleIndicatorStyle={{ backgroundColor: p.ink3, width: 40 }}
         style={styles.sheetShadow}
+        footerComponent={mode === 'add' && addBar ? renderAddFooter : undefined}
       >
         {(mode === 'lens' || mode === 'search') && (
           <View>
@@ -496,7 +523,7 @@ export default function MapScreen() {
             </View>
           </View>
         )}
-        <BottomSheetScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <BottomSheetScrollView contentContainerStyle={{ paddingBottom: mode === 'add' ? 120 : 40 }} keyboardShouldPersistTaps="handled">
           {mode === 'add' && draft && (
             <AddPlace
               key={session}
@@ -511,6 +538,7 @@ export default function MapScreen() {
               picked={picked}
               onPick={setPicked}
               onCancel={closeCard}
+              onBar={setAddBar}
               onSaved={(id) => {
                 startDraft(null);
                 setLens({ kind: 'me' });
@@ -560,12 +588,7 @@ export default function MapScreen() {
                 setQuery('');
                 select(id);
               }}
-              onSelectPerson={(id) => {
-                Keyboard.dismiss();
-                setQuery('');
-                changeLens({ kind: 'person', id });
-                sheet.current?.snapToIndex(1);
-              }}
+              onSelectPerson={(id) => showPerson(id)}
               onPickCity={(poi) => {
                 // A place from the city search: open the add sheet with it already picked.
                 Keyboard.dismiss();

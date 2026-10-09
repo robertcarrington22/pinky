@@ -10,6 +10,7 @@ import { api, type State } from '@/data/store';
 import { disableAutopin, enableAutopin, isAutopinOn } from '@/features/autopin/autopin';
 import { shortDate } from '@/lib/dates';
 import { heat } from '@/lib/heat';
+import { formatScore } from '@/lib/score';
 import { formatMiles, listView, type ListEntry, type ListSort } from '@/lib/list';
 import { neighborhoodById } from '@/lib/neighborhoods';
 import type { LatLng } from '@/lib/types';
@@ -166,7 +167,7 @@ function Row({ entry, checked, onSelect, onCheck }: { entry: ListEntry; checked:
             {meta}
           </Text>
         </View>
-        {checked && visit.score !== null && <Text style={[styles.score, { color: h?.edge ?? p.ink }]}>{visit.score}</Text>}
+        {checked && visit.score !== null && <Text style={[styles.score, { color: h?.edge ?? p.ink }]}>{formatScore(visit.score)}</Text>}
         {checked && visit.score === null && (
           <View style={[styles.scoreIt, { backgroundColor: p.accent }]}>
             <Text style={[styles.scoreItText, { color: p.accentInk }]}>Score it</Text>

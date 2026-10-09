@@ -13,6 +13,7 @@ import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { highlight, searchPeople, searchPlaces } from '@/lib/search';
 import { useCitySearch, withoutMine } from '@/data/citySearch';
 import { heat } from '@/lib/heat';
+import { formatScore } from '@/lib/score';
 import { formatMiles } from '@/lib/list';
 import type { Poi } from '@/lib/poi';
 import { overlap } from '@/lib/taste';
@@ -165,9 +166,8 @@ export function PersonPanel({ s, person, items, onSelect, onFitShared }: {
         <PlaceRow
           key={i.place.id}
           place={i.place}
-          trailing={`${i.myScore}·${i.theirScore}`}
-          trailingAccent
-          subtitle={`You ${i.myScore} · ${person.name} ${i.theirScore}`}
+          trailing={i.theirScore}
+          subtitle={`You gave it ${i.myScore !== null ? formatScore(i.myScore) : '?'}`}
           onPress={() => onSelect(i.place.id)}
         />
       ))}
@@ -449,8 +449,8 @@ export function SearchResults({
             category={place.category}
             kind={place.kind}
             query={q}
-            meta={[who ? `${who.name}’s ${b.score}` : null, neighborhoodById(place.neighborhoodId)?.name].filter(Boolean).join(' · ')}
-            trailing={who ? <Avatar person={who} size={24} /> : <Text style={[styles.suggestScore, { color: hh.fill }]}>{b.score}</Text>}
+            meta={[who ? `${who.name}’s ${formatScore(b.score)}` : null, neighborhoodById(place.neighborhoodId)?.name].filter(Boolean).join(' · ')}
+            trailing={who ? <Avatar person={who} size={24} /> : <Text style={[styles.suggestScore, { color: hh.fill }]}>{formatScore(b.score)}</Text>}
             onPress={() => onSelect(h.placeId)}
           />
         );

@@ -5,8 +5,9 @@ import { describe, it } from 'node:test';
 import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToWatch } from './arrivals.ts';
 import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
 import { weekLabel } from './dates.ts';
+import { labelWidth, placeLabels } from './declutter.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, toScreen, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
-import { contrast, heat, luminance } from './heat.ts';
+import { contrast, heat, heatText, luminance } from './heat.ts';
 import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
@@ -14,10 +15,10 @@ import { formatMiles, listView } from './list.ts';
 import { bubbleGroup, neighborhoodAt, scopeFor } from './neighborhoods.ts';
 import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
-import { applePriority, labelPriority, pinScale, scoreWord } from './score.ts';
+import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
 import { buildSnapshot } from './snapshot.ts';
-import { overlap } from './taste.ts';
+import { agreement, overlap } from './taste.ts';
 import type { Place, Thought, Visit } from './types.ts';
 
 describe('score', () => {
@@ -507,5 +508,69 @@ describe('pin size by zoom', () => {
     assert.equal(pinScale(9.6), 0.4);
     assert.ok(pinScale(12.5) > 0.4 && pinScale(12.5) < 0.7);
     assert.ok(pinScale(13.5) < pinScale(14));
+  });
+});
+
+describe('label declutter', () => {
+  const at = (lng: number) => ({ latitude: 40.72, longitude: lng });
+  it('the more important of two colliding labels wins', () => {
+    const a = { id: 'a', coord: at(-73.95), size: 27, width: 110, priority: 50 };
+    const b = { id: 'b', coord: at(-73.95002), size: 27, width: 110, priority: 90 };
+    assert.deepEqual([...placeLabels([a, b], 16)], ['b']);
+  });
+  it('both show once zoomed in enough to make room', () => {
+    const a = { id: 'a', coord: at(-73.95), size: 27, width: 110, priority: 50 };
+    const b = { id: 'b', coord: at(-73.9484), size: 27, width: 110, priority: 90 };
+    assert.equal(placeLabels([a, b], 14).size, 1);
+    assert.equal(placeLabels([a, b], 17).size, 2);
+  });
+  it('a label never covers another pin', () => {
+    // b sits right under a, where a's label would go.
+    const a = { id: 'a', coord: { latitude: 40.72, longitude: -73.95 }, size: 27, width: 110, priority: 90 };
+    const b = { id: 'b', coord: { latitude: 40.71992, longitude: -73.95 }, size: 27, width: 20, priority: 10 };
+    assert.ok(!placeLabels([a, b], 17).has('a'));
+  });
+  it('estimates width from the name and score, capped', () => {
+    assert.ok(labelWidth('Lilia', '10') < labelWidth('Maison Premiere', '9'));
+    assert.equal(labelWidth('A very long restaurant name that goes on', '10'), 132);
+  });
+});
+
+describe('agreement', () => {
+  it('says the match in words', () => {
+    assert.equal(agreement(null), null);
+    assert.equal(agreement(90), 'agree on almost everything');
+    assert.equal(agreement(73), 'mostly agree');
+    assert.equal(agreement(40), 'rarely agree');
+  });
+});
+
+describe('decimal scores', () => {
+  it('rounds to a tenth and prints whole scores without one', () => {
+    assert.equal(clampScore(8.74), 8.7);
+    assert.equal(clampScore(12), 10);
+    assert.equal(formatScore(9), '9');
+    assert.equal(formatScore(8.7), '8.7');
+    assert.equal(formatScore(9.96), '10');
+  });
+  it('a word for the whole number reached', () => {
+    assert.equal(scoreWord(8.7), 'great');
+    assert.equal(scoreWord(9), 'obsessed');
+    assert.equal(scoreWord(9.9), 'obsessed');
+  });
+  it('blends color between whole stops, glyphs stay readable', () => {
+    assert.equal(heat(8).fill, heat(8.0).fill);
+    assert.notEqual(heat(8.5).fill, heat(8).fill);
+    assert.notEqual(heat(8.5).fill, heat(9).fill);
+    for (let s = 0; s <= 100; s++) {
+      const h = heat(s / 10);
+      assert.ok(contrast(h.fill, h.ink) >= 3, `score ${s / 10}: ${contrast(h.fill, h.ink)}`);
+    }
+  });
+  it('score text stays readable on paper', () => {
+    for (let s = 0; s <= 100; s++) {
+      assert.ok(contrast(heatText(s / 10, '#F6F4F0', '#1C1A17'), '#F6F4F0') >= 2.5, `light ${s / 10}`);
+      assert.ok(contrast(heatText(s / 10, '#121214', '#F2EFE9'), '#121214') >= 2.5, `dark ${s / 10}`);
+    }
   });
 });

@@ -111,6 +111,8 @@ export type PinInput = {
   /** null = "Not yet" (want to go). */
   score: number | null;
   thought?: string;
+  /** A photo from the visit, saved with the thought. */
+  photo?: string;
   existingPlaceId?: string;
 };
 
@@ -146,10 +148,11 @@ export const api = {
       listedOn: been ? (prev?.listedOn ?? null) : (prev?.listedOn ?? today()),
       checkedOffOn: been && prev?.status === 'want' ? today() : (prev?.checkedOffOn ?? null),
     });
-    const body = input.thought?.trim();
-    const thoughts = body
-      ? [...s.thoughts, { id: uid('t'), userId: s.meId, placeId, visitedOn: today(), body, shared: false }]
-      : s.thoughts;
+    const body = input.thought?.trim() ?? '';
+    const thoughts =
+      body || input.photo
+        ? [...s.thoughts, { id: uid('t'), userId: s.meId, placeId, visitedOn: today(), body, shared: false, ...(input.photo ? { photo: input.photo } : {}) }]
+        : s.thoughts;
     commit({ ...s, places, visits, thoughts });
     return placeId;
   },
@@ -216,10 +219,11 @@ export const api = {
     });
   },
 
-  addThought(placeId: string, body: string) {
+  addThought(placeId: string, body: string, photo?: string) {
     const s = state;
-    if (!body.trim()) return;
-    commit({ ...s, thoughts: [...s.thoughts, { id: uid('t'), userId: s.meId, placeId, visitedOn: today(), body: body.trim(), shared: false }] });
+    if (!body.trim() && !photo) return;
+    const t: Thought = { id: uid('t'), userId: s.meId, placeId, visitedOn: today(), body: body.trim(), shared: false, ...(photo ? { photo } : {}) };
+    commit({ ...s, thoughts: [...s.thoughts, t] });
   },
 
   toggleThoughtShared(id: string) {
