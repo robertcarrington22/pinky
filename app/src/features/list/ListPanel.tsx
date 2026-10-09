@@ -110,7 +110,7 @@ export function ListPanel({ s, from, onSelect, onClose }: Props) {
           {checking === e.place.id && (
             <View style={[styles.checkIn, { backgroundColor: p.fill, borderColor: p.hairline }]}>
               <Text style={[styles.checkInTitle, { color: p.ink }]}>You went! How was it?</Text>
-              <ScoreRow value={undefined} compact onChange={(v) => checkOff(e.place.id, v)} />
+              <ScoreRow value={undefined} compact onCommit={(v) => checkOff(e.place.id, v)} />
               <Pressable onPress={() => api.removePlace(e.place.id)} hitSlop={8} style={{ alignSelf: 'flex-start' }}>
                 <Text style={[styles.remove, { color: p.ink2 }]}>Remove from list</Text>
               </Pressable>
