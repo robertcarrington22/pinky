@@ -14,7 +14,7 @@ import { formatMiles, listView } from './list.ts';
 import { bubbleGroup, neighborhoodAt, scopeFor } from './neighborhoods.ts';
 import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
-import { applePriority, labelPriority, scoreWord } from './score.ts';
+import { applePriority, labelPriority, pinScale, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { overlap } from './taste.ts';
@@ -498,5 +498,14 @@ describe('week labels', () => {
     assert.equal(weekLabel('2026-09-30', today), 'last week');
     assert.equal(weekLabel('2026-09-17', today), '3 weeks ago');
     assert.equal(weekLabel('2026-07-04', today), 'in July');
+  });
+});
+
+describe('pin size by zoom', () => {
+  it('full close in, small dots over all of Manhattan, never gone', () => {
+    assert.equal(pinScale(15), 1);
+    assert.equal(pinScale(9.6), 0.4);
+    assert.ok(pinScale(12.5) > 0.4 && pinScale(12.5) < 0.7);
+    assert.ok(pinScale(13.5) < pinScale(14));
   });
 });

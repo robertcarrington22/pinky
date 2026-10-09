@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, padding: 16, gap: 14 },
   row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   icon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  title: { ...fonts.display, fontSize: 19, letterSpacing: -0.3 },
+  title: { ...fonts.displayBold, fontSize: 19, letterSpacing: -0.3 },
   body: { fontSize: 14.5, lineHeight: 20, marginTop: 3 },
   actions: { flexDirection: 'row', gap: 10 },
   button: { flex: 1, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

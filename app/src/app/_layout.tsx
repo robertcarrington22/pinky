@@ -1,4 +1,5 @@
 import {
+  InstrumentSans_400Regular,
   InstrumentSans_500Medium,
   InstrumentSans_600SemiBold,
   InstrumentSans_700Bold,
@@ -28,7 +29,7 @@ if (Platform.OS !== 'web') {
 
 export default function RootLayout() {
   const p = usePalette();
-  const [loaded, error] = useFonts({ InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold });
+  const [loaded, error] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold });
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => undefined);

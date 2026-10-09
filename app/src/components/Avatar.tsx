@@ -17,8 +17,9 @@ export function Avatar({ person, size = 44, ring = false }: { person: Person; si
         { width: size + 8, height: size + 8, borderRadius: (size + 8) / 2, borderColor: ring ? c : 'transparent' },
       ]}
     >
-      <View style={[styles.face, { width: size, height: size, borderRadius: size / 2, backgroundColor: c }]}>
-        <Text style={[styles.initial, { fontSize: size * 0.42, color: p.scheme === 'dark' ? '#0B0B0F' : '#FFFFFF' }]}>
+      {/* A soft tint with the initial in the person's color: identity without shouting. */}
+      <View style={[styles.face, { width: size, height: size, borderRadius: size / 2, backgroundColor: c + (p.scheme === 'dark' ? '38' : '24') }]}>
+        <Text style={[styles.initial, { fontSize: size * 0.42, color: c }]}>
           {person.name.slice(0, 1)}
         </Text>
       </View>

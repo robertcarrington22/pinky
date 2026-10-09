@@ -1,4 +1,6 @@
 // Every color, radius and type style lives here. Components never hard-code colors.
+import { Platform } from 'react-native';
+
 import type { Category } from '@/lib/types';
 
 export type Palette = {
@@ -20,18 +22,19 @@ export type Palette = {
   blurTint: 'light' | 'dark';
 };
 
+// Warm paper and ink: calm surfaces so your places and your words carry the color.
 const light: Palette = {
   scheme: 'light',
-  bg: '#F4F2EE',
-  ink: '#121216',
-  ink2: '#5C5C66',
-  ink3: '#9A9AA3',
-  hairline: 'rgba(18,18,22,0.08)',
-  glass: 'rgba(255,255,255,0.62)',
-  glassStrong: 'rgba(255,255,255,0.86)',
-  fill: 'rgba(18,18,22,0.05)',
+  bg: '#F6F4F0',
+  ink: '#1C1A17',
+  ink2: '#6B675F',
+  ink3: '#9C978E',
+  hairline: 'rgba(28,26,23,0.10)',
+  glass: 'rgba(250,248,245,0.66)',
+  glassStrong: 'rgba(252,251,249,0.92)',
+  fill: 'rgba(28,26,23,0.05)',
   halo: 'rgba(255,255,255,0.95)',
-  accent: '#FF2D6F',
+  accent: '#E2366C',
   accentInk: '#FFFFFF',
   gold: '#E2A72E',
   you: '#2F7CF6',
@@ -40,16 +43,16 @@ const light: Palette = {
 
 const dark: Palette = {
   scheme: 'dark',
-  bg: '#0B0B0F',
-  ink: '#F6F3EC',
-  ink2: '#A7A6AE',
-  ink3: '#6B6A73',
-  hairline: 'rgba(255,255,255,0.09)',
-  glass: 'rgba(20,20,26,0.55)',
-  glassStrong: 'rgba(24,24,30,0.86)',
+  bg: '#121214',
+  ink: '#F2EFE9',
+  ink2: '#A9A49B',
+  ink3: '#6F6B64',
+  hairline: 'rgba(255,255,255,0.10)',
+  glass: 'rgba(24,24,26,0.62)',
+  glassStrong: 'rgba(28,28,30,0.92)',
   fill: 'rgba(255,255,255,0.07)',
-  halo: 'rgba(11,11,15,0.92)',
-  accent: '#FF3D7F',
+  halo: 'rgba(18,18,20,0.92)',
+  accent: '#FF5287',
   accentInk: '#FFFFFF',
   gold: '#F2C14E',
   you: '#4C93FF',
@@ -105,17 +108,22 @@ export const CATEGORIES: Category[] = ['food', 'coffee', 'bar', 'music', 'museum
  */
 export const personColors = ['#0072B2', '#E69F00', '#009E73', '#56B4E9', '#D55E00', '#6C5CE7'];
 
-// Type: Instrument Sans for names, titles and numbers (confident, not shouting), and for
-// the map's own labels (components/map/style.ts); everything else is the native system
-// font. Loaded in app/_layout.tsx. Spread into a style:
+// Type: big titles in Instrument Sans Regular (large and light, modern rather than loud),
+// small numbers and labels in its semibold, your own words in a serif italic, and
+// everything else in the native system font. Loaded in app/_layout.tsx. Spread into a style:
 // `{ ...fonts.display, fontSize: 28 }`. Custom faces carry their own weight, so don't
 // add fontWeight next to them.
 export const fonts = {
-  /** Place names, titles, big numbers. */
-  display: { fontFamily: 'InstrumentSans_700Bold' },
+  /** Titles and big numbers: large, regular weight, tight tracking. */
+  display: { fontFamily: 'InstrumentSans_400Regular' },
   displayBold: { fontFamily: 'InstrumentSans_600SemiBold' },
   /** Longer text people wrote (comments, the assistant's reply). */
   displayMedium: { fontFamily: 'InstrumentSans_500Medium' },
+  /** Your own words, quoted: the one expressive type moment in the app. */
+  quote: {
+    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, "Times New Roman", serif' }),
+    fontStyle: 'italic',
+  },
 } as const;
 
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LayerEntry } from '@/components/map/types';
 import { bubblesBy, bubbleTier, mergeOverlapping, type BubbleTier, type MergedBubble } from '@/lib/bubbles';
 import { BUBBLE_ZOOM, lerp } from '@/lib/geo';
+import { pinScale } from '@/lib/score';
 import type { MapItem } from '@/lib/lens';
 import { bubbleGroup, landmarkCenter } from '@/lib/neighborhoods';
 import type { Person } from '@/lib/types';
@@ -37,7 +38,10 @@ export function useMapLayer(opts: {
   lensKey: string;
 }): { layer: LayerEntry[]; bubbles: MergedBubble[]; mode: 'bubbles' | 'places'; tier: BubbleTier } {
   const { items, zoom, selectedId, people, lensKey } = opts;
-  const target: 'bubbles' | 'places' = zoom < BUBBLE_ZOOM ? 'bubbles' : 'places';
+  // Pins at every zoom, shrinking as you zoom out (all of Manhattan is a field of small
+  // dots in their score colors). Bubbles are off; the tier still names the title.
+  const target: 'bubbles' | 'places' = 'places';
+  const scale = Math.round(pinScale(zoom) * 10) / 10;
 
   // Bubbles count places that matter under this lens (context markers excluded), grouped
   // by borough, neighborhood or micro-neighborhood depending on zoom. Each floats over
@@ -132,9 +136,10 @@ export function useMapLayer(opts: {
         showLabel: t > 0.9 && showLabelFor(item, zoom, selected),
         ownerColor: item.friendIds[0] ? colorOf.get(item.friendIds[0]) : undefined,
         opacity: Math.min(t * 1.6, 1) * popT,
+        scale: selected ? 1 : scale,
       };
     });
-  }, [t, bubbles, items, selectedId, zoom, people, pop]);
+  }, [t, bubbles, items, selectedId, zoom, people, pop, scale]);
 
   return { layer, bubbles, mode: target, tier };
 }

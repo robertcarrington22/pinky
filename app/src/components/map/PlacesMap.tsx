@@ -143,7 +143,7 @@ const LayerMarker = memo(function LayerMarker({
   return (
     <Marker
       coordinate={entry.coord}
-      anchor={markerAnchor(entry.item, entry.selected)}
+      anchor={markerAnchor(entry.item, entry.selected, entry.scale)}
       onPress={() => onPressPlace(entry.item.place.id)}
       displayPriority={entry.item.role === 'context' ? 'low' : applePriority(Math.max(entry.item.priority, 75))}
       opacity={entry.opacity}
@@ -155,6 +155,7 @@ const LayerMarker = memo(function LayerMarker({
         showLabel={entry.showLabel}
         selected={entry.selected}
         ownerColor={entry.ownerColor}
+        scale={entry.scale}
       />
     </Marker>
   );

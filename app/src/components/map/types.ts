@@ -13,6 +13,8 @@ export type LayerPlace = {
   selected: boolean;
   ownerColor?: string;
   opacity: number;
+  /** Pin size at this zoom, 0.4 to 1 (lib/score pinScale). */
+  scale: number;
 };
 
 export type LayerBubble = { kind: 'bubble'; key: string; coord: LatLng; bubble: Bubble };

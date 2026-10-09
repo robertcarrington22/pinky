@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   glyph: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 16, fontWeight: '600' },
   meta: { fontSize: 13, marginTop: 1 },
-  score: { ...fonts.display, fontSize: 22 },
+  score: { ...fonts.displayBold, fontSize: 22 },
   scoreIt: { height: 28, paddingHorizontal: 12, borderRadius: radius.pill, justifyContent: 'center' },
   scoreItText: { fontSize: 13, fontWeight: '600' },
   checkIn: { marginLeft: 54, marginRight: 16, marginBottom: 8, padding: 12, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, gap: 10 },

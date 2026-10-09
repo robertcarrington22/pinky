@@ -68,7 +68,7 @@ export function ScoreRow({ value, onChange, allowNotYet = false, compact = false
       <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
         <View
           onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
-          style={[styles.row, { backgroundColor: p.fill, borderColor: p.hairline }]}
+          style={[styles.row, { backgroundColor: p.fill }]}
         >
           {cells.map((c) => {
             const active = c === value;
@@ -79,14 +79,15 @@ export function ScoreRow({ value, onChange, allowNotYet = false, compact = false
                 style={[
                   styles.cell,
                   { flex: c === null ? notYetUnits : 1 },
-                  filled && h && { backgroundColor: active ? h.fill : h.fill + '40' },
+                  // Only your score carries color; the numbers below it just darken.
+                  active && h && { backgroundColor: h.fill },
                   active && c === null && { backgroundColor: p.ink },
                 ]}
               >
                 <Text
                   style={[
                     c === null ? styles.notYet : styles.digit,
-                    { color: active ? (c === null ? p.bg : (h?.ink ?? p.accentInk)) : p.ink2 },
+                    { color: active ? (c === null ? p.bg : (h?.ink ?? p.accentInk)) : filled ? p.ink : p.ink3 },
                   ]}
                 >
                   {c === null ? 'Not yet' : c}
@@ -108,7 +109,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     height: 44,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     padding: 3,
   },

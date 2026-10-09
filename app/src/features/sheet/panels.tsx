@@ -82,6 +82,52 @@ export function YouPanel({ s, onSelect, onOpenList }: { s: State; onSelect: Sele
   );
 }
 
+/**
+ * The sheet pulled up on your map: the places in view right now, your best first, like
+ * a map app's list of what's on screen. Your list is one tap away.
+ */
+export function InViewPanel({
+  s,
+  title,
+  items,
+  onSelect,
+  onOpenList,
+}: {
+  s: State;
+  title: string;
+  items: MapItem[];
+  onSelect: Select;
+  onOpenList: () => void;
+}) {
+  const p = usePalette();
+  const want = s.visits.filter((v) => v.userId === s.meId && v.status === 'want').length;
+  const been = items.filter((i) => i.role === 'mine').sort((a, b) => (b.myScore ?? -1) - (a.myScore ?? -1) || a.place.name.localeCompare(b.place.name));
+  return (
+    <View>
+      <SheetTitle title={title} subtitle={been.length ? `${been.length} of your places here` : 'None of your places here yet'} />
+      <Pressable
+        onPress={onOpenList}
+        style={({ pressed }) => [styles.listButton, { backgroundColor: p.fill, borderColor: p.hairline, opacity: pressed ? 0.7 : 1, marginTop: 0, marginBottom: 6 }]}
+        accessibilityRole="button"
+        accessibilityLabel={`Your list, ${want} to try`}
+      >
+        <View style={[styles.listIcon, { backgroundColor: p.ink }]}>
+          <Icon name="format-list-checks" size={20} color={p.bg} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.listTitle, { color: p.ink }]}>Your list</Text>
+          <Text style={[styles.listSub, { color: p.ink2 }]}>{want} to try</Text>
+        </View>
+        <Icon name="chevron-right" size={22} color={p.ink3} />
+      </Pressable>
+      {been.length === 0 && <Empty>Press and hold anywhere on the map, or Drop a pin, to add a place you went.</Empty>}
+      {been.map((i) => (
+        <PlaceRow key={i.place.id} place={i.place} trailing={i.myScore ?? '?'} onPress={() => onSelect(i.place.id)} />
+      ))}
+    </View>
+  );
+}
+
 export function PersonPanel({ s, person, items, onSelect, onFitShared }: {
   s: State;
   person: Person;
@@ -462,7 +508,7 @@ const styles = StyleSheet.create({
   suggestGlyph: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   suggestName: { fontSize: 16.5, fontWeight: '600', letterSpacing: -0.2 },
   suggestMeta: { fontSize: 13, marginTop: 1 },
-  suggestScore: { ...fonts.display, fontSize: 22, minWidth: 26, textAlign: 'right' },
+  suggestScore: { ...fonts.displayBold, fontSize: 22, minWidth: 26, textAlign: 'right' },
   cityHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   snippet: { marginLeft: 64, marginRight: 16, marginTop: -4, marginBottom: 8, fontSize: 13.5, lineHeight: 19 },
 });

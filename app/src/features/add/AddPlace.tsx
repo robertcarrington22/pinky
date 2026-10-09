@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1.5,
   },
-  pickedName: { ...fonts.display, fontSize: 20, letterSpacing: -0.4 },
+  pickedName: { ...fonts.displayBold, fontSize: 20, letterSpacing: -0.4 },
   change: { fontSize: 14.5, fontWeight: '600' },
   name: { ...fonts.display, fontSize: 26, letterSpacing: -0.8, paddingHorizontal: 16, paddingVertical: 10, marginTop: 4 },
   cats: { paddingHorizontal: 16, gap: 8 },

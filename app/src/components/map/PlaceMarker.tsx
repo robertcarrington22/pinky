@@ -11,7 +11,8 @@ import { categoryColor, fonts, personColors, type Palette } from '@/theme';
 export const MARKER_WIDTH = 132;
 const LABEL_H = 30;
 
-export function markerSize(item: MapItem, selected = false): number {
+/** Diameter in px; `scale` shrinks pins as you zoom out (lib/score pinScale). */
+export function markerSize(item: MapItem, selected = false, scale = 1): number {
   const base = (() => {
     switch (item.role) {
       case 'both':
@@ -27,12 +28,15 @@ export function markerSize(item: MapItem, selected = false): number {
       }
     }
   })();
-  return selected ? Math.round(base * 1.22) : base;
+  return Math.max(9, Math.round((selected ? base * 1.22 : base) * scale));
 }
 
+/** Below this a pin is a dot in its score color: no room for the icon. */
+const MIN_ICON = 17;
+
 /** Where the coordinate sits inside the marker view (center of the circle). */
-export function markerAnchor(item: MapItem, selected = false) {
-  const s = markerSize(item, selected);
+export function markerAnchor(item: MapItem, selected = false, scale = 1) {
+  const s = markerSize(item, selected, scale);
   return { x: 0.5, y: s / 2 / (s + LABEL_H) };
 }
 
@@ -42,10 +46,13 @@ type Props = {
   showLabel: boolean;
   selected?: boolean;
   ownerColor?: string;
+  /** 1 close in; smaller as you zoom out. */
+  scale?: number;
 };
 
-export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel, selected, ownerColor }: Props) {
-  const size = markerSize(item, selected);
+export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel, selected, ownerColor, scale = 1 }: Props) {
+  const size = markerSize(item, selected, scale);
+  const dot = size < MIN_ICON;
   const cat = categoryColor[item.place.category];
 
   let fill = cat;
@@ -112,16 +119,16 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
             borderRadius: size / 2,
             backgroundColor: fill,
             borderColor: border,
-            borderWidth,
+            borderWidth: dot ? Math.min(borderWidth, 1.5) : borderWidth,
             borderStyle,
             shadowColor: item.role === 'both' ? palette.accent : '#000',
             shadowOpacity: item.role === 'context' ? 0 : item.role === 'both' ? 0.55 : 0.25,
-            shadowRadius: item.role === 'both' ? 8 : 4,
+            shadowRadius: item.role === 'both' ? 8 : dot ? 2 : 4,
           },
         ]}
       >
-        {item.role !== 'context' && <CategoryGlyph category={item.place.category} kind={item.place.kind} size={size * 0.5} color={glyph} />}
-        {item.rank !== undefined && item.rank <= 10 && (
+        {item.role !== 'context' && !dot && <CategoryGlyph category={item.place.category} kind={item.place.kind} size={size * 0.5} color={glyph} />}
+        {item.rank !== undefined && item.rank <= 10 && !dot && (
           <View style={[styles.rank, { backgroundColor: palette.ink, borderColor: palette.halo }]}>
             <Text style={[styles.rankText, { color: palette.bg }]}>{item.rank}</Text>
           </View>

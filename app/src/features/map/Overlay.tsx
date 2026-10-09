@@ -16,7 +16,7 @@ export function NeighborhoodTitle({ name, borough, count, noun }: { name: string
       {name && (
         <Animated.View key={name} entering={FadeInDown.duration(260)} exiting={FadeOutUp.duration(180)}>
           <Text
-            style={[styles.hood, { color: p.ink, textShadowColor: p.halo }, name.length > 13 && { fontSize: name.length > 17 ? 24 : 28, lineHeight: 34 }]}
+            style={[styles.hood, { color: p.ink, textShadowColor: p.halo }, name.length > 9 && { fontSize: name.length > 16 ? 21 : name.length > 12 ? 24 : 27, lineHeight: 32 }]}
             numberOfLines={1}
             adjustsFontSizeToFit
           >

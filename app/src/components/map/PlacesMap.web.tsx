@@ -162,7 +162,7 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
     for (const e of propsRef.current.layer) {
       if (e.kind !== 'place' || !e.showLabel) continue;
       const p = map.project(toLngLat(e.coord));
-      const s = markerSize(e.item, e.selected);
+      const s = markerSize(e.item, e.selected, e.scale);
       const w = Math.min(MARKER_WIDTH, e.item.place.name.length * 7 + 26);
       boxes.push({ id: e.key, x: p.x - w / 2, y: p.y + s / 2 + 2, width: w, height: 16, priority: e.selected ? 999 : e.item.priority });
     }
@@ -215,7 +215,7 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
         continue;
       }
       const showLabel = entry.showLabel && labelsShown.current.has(entry.key);
-      const a = markerAnchor(entry.item, entry.selected);
+      const a = markerAnchor(entry.item, entry.selected, entry.scale);
       const key = [
         palette.scheme,
         entry.item.role,
@@ -226,15 +226,16 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
         showLabel,
         entry.selected,
         entry.ownerColor,
+        entry.scale,
       ].join('|');
       m.el.style.opacity = String(entry.opacity);
       m.el.style.zIndex = String(entry.selected ? 1000 : Math.round(entry.item.priority));
       if (key !== m.renderKey) {
         m.renderKey = key;
         m.root.render(
-          <PlaceMarker item={entry.item} palette={palette} showLabel={showLabel} selected={entry.selected} ownerColor={entry.ownerColor} />,
+          <PlaceMarker item={entry.item} palette={palette} showLabel={showLabel} selected={entry.selected} ownerColor={entry.ownerColor} scale={entry.scale} />,
         );
-        const s = markerSize(entry.item, entry.selected);
+        const s = markerSize(entry.item, entry.selected, entry.scale);
         m.marker.setOffset([-MARKER_WIDTH * a.x, -(s / 2)]);
       }
     }

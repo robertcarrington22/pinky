@@ -39,3 +39,12 @@ export function applePriority(priority: number): 'required' | 'high' | 'low' {
   if (priority >= 50) return 'high';
   return 'low';
 }
+
+/**
+ * How big a pin draws at this zoom (1 = full size). Pins never fold away: zoomed out
+ * over all of Manhattan they shrink to small dots in their score color, close in they're
+ * full icons with names.
+ */
+export function pinScale(zoom: number): number {
+  return Math.max(0.4, Math.min(1, 0.4 + (zoom - 11.6) * 0.21));
+}

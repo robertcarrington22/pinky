@@ -57,16 +57,15 @@ export function Empty({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10, gap: 12 },
-  title: { ...fonts.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.8 },
-  subtitle: { marginTop: 3, fontSize: 14.5 },
+  title: { ...fonts.display, fontSize: 28, lineHeight: 33, letterSpacing: -0.7 },
+  subtitle: { marginTop: 3, fontSize: 15, lineHeight: 20 },
+  // Sentence case, quiet: a section is a pause, not a banner.
   section: {
     paddingHorizontal: 16,
-    marginTop: 18,
-    marginBottom: 6,
-    fontSize: 12,
+    marginTop: 22,
+    marginBottom: 4,
+    fontSize: 13.5,
     fontWeight: '600',
-    letterSpacing: 0.9,
-    textTransform: 'uppercase',
   },
   pill: {
     flexDirection: 'row',

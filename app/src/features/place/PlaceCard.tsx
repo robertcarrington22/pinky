@@ -1,14 +1,14 @@
-// The place card, as a magazine page: the top washes in the place's temperature,
-// your score is the headline, then actions, your comments as a dated timeline, and
-// who else went.
+// The place card: the name and your score as the headline (the score in its temperature),
+// how many times you've been, three plain actions, then your visits as dated quotes and
+// the friends who went. No washes or badges: your words and your score carry it.
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/Avatar';
-import { CategoryGlyph, Icon, type IconName } from '@/components/Glyph';
+import { Icon, type IconName } from '@/components/Glyph';
+import { Postmark, Quote, ScoreChip } from '@/components/Signature';
 import { SheetInput } from '@/components/SheetInput';
 import { ScoreRow } from '@/components/ScoreRow';
 import { api, type State } from '@/data/store';
@@ -17,7 +17,7 @@ import { heat } from '@/lib/heat';
 import { neighborhoodById } from '@/lib/neighborhoods';
 import { scoreWord } from '@/lib/score';
 import { kindLabel } from '@/lib/kinds';
-import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
+import { categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 import { SectionLabel } from '../sheet/ui';
 
@@ -25,14 +25,22 @@ const success = () => {
   if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 };
 
+/** A plain pill: icon and word. `active` fills it in ink. */
 function Action({ icon, label, onPress, active }: { icon: IconName; label: string; onPress: () => void; active?: boolean }) {
   const p = usePalette();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.action, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
-      <View style={[styles.actionCircle, { backgroundColor: active ? p.ink : p.glassStrong, borderColor: p.hairline }]}>
-        <Icon name={icon} size={22} color={active ? p.bg : p.ink} />
-      </View>
-      <Text style={[styles.actionLabel, { color: p.ink2 }]}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.action,
+        active ? { backgroundColor: p.ink } : { borderColor: p.hairline, borderWidth: StyleSheet.hairlineWidth },
+        { opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <Icon name={icon} size={17} color={active ? p.bg : p.ink} />
+      <Text style={[styles.actionLabel, { color: active ? p.bg : p.ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -48,11 +56,8 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
     .sort((a, b) => b.visitedOn.localeCompare(a.visitedOn));
   const others = s.visits.filter((v) => v.placeId === placeId && v.userId !== s.meId && v.status === 'been');
   const hood = neighborhoodById(place.neighborhoodId);
-  const cat = categoryColor[place.category];
   const score = mine?.status === 'been' ? mine.score : null;
   const h = score !== null ? heat(score) : null;
-  // The wash: your temperature if you've scored it, the category color otherwise.
-  const wash = h?.fill ?? cat;
 
   const directions = () => {
     const { latitude, longitude } = place.coord;
@@ -70,55 +75,44 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
 
   return (
     <View>
-      {/* Hero */}
-      <View style={styles.hero}>
-        <LinearGradient
-          colors={[wash + (p.scheme === 'dark' ? '66' : '55'), wash + '18', 'transparent']}
-          locations={[0, 0.55, 1]}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
-        <View style={styles.heroTop}>
-          <View style={[styles.kicker, { backgroundColor: p.glassStrong }]}>
-            <View style={[styles.kickerDot, { backgroundColor: cat }]}>
-              <CategoryGlyph category={place.category} kind={place.kind} size={12} color="#FFFFFF" />
-            </View>
-            <Text style={[styles.kickerText, { color: p.ink }]} numberOfLines={1}>
-              {kindLabel(place.kind, place.category, categoryLabel)}
-              {hood ? ` · ${hood.name}` : ''}
-            </Text>
-          </View>
-          <Pressable onPress={onClose} hitSlop={12} style={[styles.close, { backgroundColor: p.glassStrong }]} accessibilityLabel="Close">
-            <Icon name="close" size={18} color={p.ink} />
+      <View style={styles.head}>
+        <View style={styles.headTop}>
+          <Text style={[styles.kind, { color: p.ink2 }]} numberOfLines={1}>
+            {kindLabel(place.kind, place.category, categoryLabel)}
+            {hood ? ` · ${hood.name}` : ''}
+          </Text>
+          <Pressable onPress={onClose} hitSlop={12} style={[styles.close, { backgroundColor: p.fill }]} accessibilityLabel="Close">
+            <Icon name="close" size={17} color={p.ink2} />
           </Pressable>
         </View>
-
         <View style={styles.titleRow}>
           <View style={{ flex: 1 }}>
-            <Animated.Text entering={FadeInDown.duration(320)} style={[styles.name, { color: p.ink }]} numberOfLines={3}>
+            <Animated.Text entering={FadeInDown.duration(300)} style={[styles.name, { color: p.ink }]} numberOfLines={3}>
               {place.name}
             </Animated.Text>
-            {place.address ? <Text style={[styles.address, { color: p.ink2 }]}>{place.address}</Text> : null}
+            {place.address ? <Text style={[styles.address, { color: p.ink3 }]}>{place.address}</Text> : null}
           </View>
-          {/* The score is the headline: big, in its temperature, with its word. */}
-          <Animated.View entering={FadeInDown.delay(80).duration(360)} style={styles.scoreCol}>
+          {/* The score is the headline: large, light, in its temperature, with its word. */}
+          <View style={styles.scoreCol}>
             <Text style={[styles.bigScore, { color: h ? (score! >= 6 || score === 4 ? h.fill : h.edge) : p.ink3 }]}>
-              {score !== null ? score : mine?.status === 'want' ? '–' : mine ? '?' : '–'}
+              {score !== null ? score : mine?.status === 'been' ? '?' : '–'}
             </Text>
-            <Text style={[styles.word, { color: p.ink }]} numberOfLines={1}>
+            <Text style={[styles.word, { color: p.ink2 }]} numberOfLines={1}>
               {score !== null ? scoreWord(score) : mine?.status === 'want' ? 'on your list' : mine ? 'how was it?' : 'not yours yet'}
             </Text>
-          </Animated.View>
+          </View>
         </View>
-        <Text style={[styles.visits, { color: p.ink2 }]}>
-          {mine?.status === 'been'
-            ? `${mine.visitCount > 1 ? `Been ${mine.visitCount} times` : 'Been once'}${mine.firstVisitedOn ? ` · since ${shortDate(mine.firstVisitedOn)}` : ''}`
-            : mine?.status === 'want' && mine.listedOn
-              ? `Saved ${shortDate(mine.listedOn)}`
-              : others.length
-                ? `${others.length} friend${others.length > 1 ? 's' : ''} went`
-                : ''}
-        </Text>
+        <View style={styles.visits}>
+          <Postmark>
+            {mine?.status === 'been'
+              ? `${mine.visitCount > 1 ? `${mine.visitCount} visits` : '1 visit'}${mine.firstVisitedOn ? ` · since ${shortDate(mine.firstVisitedOn)}` : ''}`
+              : mine?.status === 'want' && mine.listedOn
+                ? `Saved ${shortDate(mine.listedOn)}`
+                : others.length
+                  ? `${others.length} friend${others.length > 1 ? 's' : ''} went`
+                  : 'New to you'}
+          </Postmark>
+        </View>
       </View>
 
       {mine?.status === 'been' && mine.score === null && (
@@ -165,7 +159,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
       </View>
 
       <SectionLabel>Comments</SectionLabel>
-      <View style={[styles.compose, { backgroundColor: p.fill, borderColor: p.hairline }]}>
+      <View style={[styles.compose, { backgroundColor: p.fill }]}>
         <SheetInput
           value={draft}
           onChangeText={setDraft}
@@ -191,24 +185,18 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
       </View>
       <View style={styles.timeline}>
         {thoughts.map((t, i) => (
-          <Animated.View key={t.id} entering={FadeInDown.delay(60 * i).duration(280)} style={styles.thought}>
-            <View style={styles.rail}>
-              <View style={[styles.dot, { backgroundColor: i === 0 ? wash : p.ink3 }]} />
-              {i < thoughts.length - 1 && <View style={[styles.line, { backgroundColor: p.hairline }]} />}
+          <Animated.View key={t.id} entering={FadeInDown.delay(50 * i).duration(260)} style={[styles.thought, { borderBottomColor: p.hairline }]}>
+            <View style={styles.thoughtHead}>
+              <Postmark>{shortDate(t.visitedOn)}</Postmark>
+              <Pressable
+                onPress={() => api.toggleThoughtShared(t.id)}
+                hitSlop={10}
+                accessibilityLabel={t.shared ? 'Shared with friends. Tap to make private.' : 'Private. Tap to share with friends.'}
+              >
+                <Icon name={t.shared ? 'account-multiple' : 'lock'} size={14} color={t.shared ? p.accent : p.ink3} />
+              </Pressable>
             </View>
-            <View style={{ flex: 1, paddingBottom: 14 }}>
-              <View style={styles.thoughtHead}>
-                <Text style={[styles.date, { color: p.ink3 }]}>{shortDate(t.visitedOn).toUpperCase()}</Text>
-                <Pressable
-                  onPress={() => api.toggleThoughtShared(t.id)}
-                  hitSlop={10}
-                  accessibilityLabel={t.shared ? 'Shared with friends. Tap to make private.' : 'Private. Tap to share with friends.'}
-                >
-                  <Icon name={t.shared ? 'account-multiple' : 'lock'} size={14} color={t.shared ? p.accent : p.ink3} />
-                </Pressable>
-              </View>
-              <Text style={[styles.body, { color: p.ink }]}>{t.body}</Text>
-            </View>
+            <Quote style={styles.body}>{t.body}</Quote>
           </Animated.View>
         ))}
       </View>
@@ -220,14 +208,11 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             {others.map((v) => {
               const person = s.people.find((x) => x.id === v.userId);
               if (!person) return null;
-              const fh = v.score !== null ? heat(v.score) : null;
               return (
                 <View key={v.userId} style={styles.friend}>
-                  <Avatar person={person} size={38} />
-                  <View style={[styles.friendScore, { backgroundColor: fh?.fill ?? p.fill }]}>
-                    <Text style={[styles.friendScoreText, { color: fh?.ink ?? p.ink }]}>{v.score ?? '?'}</Text>
-                  </View>
-                  <Text style={[styles.friendName, { color: p.ink2 }]}>{person.name}</Text>
+                  <Avatar person={person} size={30} />
+                  <Text style={[styles.friendName, { color: p.ink }]}>{person.name}</Text>
+                  <ScoreChip score={v.score} size="sm" />
                 </View>
               );
             })}
@@ -239,30 +224,26 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
 }
 
 const styles = StyleSheet.create({
-  hero: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 4, overflow: 'hidden' },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  kicker: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 30, paddingLeft: 4, paddingRight: 12, borderRadius: radius.pill, flexShrink: 1 },
-  kickerDot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  kickerText: { fontSize: 13, fontWeight: '600', letterSpacing: 0.2 },
-  close: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 12 },
-  name: { ...fonts.display, fontSize: 34, lineHeight: 37, letterSpacing: -1.1 },
-  scoreCol: { alignItems: 'flex-end', marginTop: -10 },
+  head: { paddingHorizontal: 18, paddingTop: 2 },
+  headTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  kind: { flex: 1, fontSize: 14, fontWeight: '500' },
+  close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 6 },
+  name: { ...fonts.display, fontSize: 34, lineHeight: 38, letterSpacing: -1.2 },
   address: { fontSize: 14, marginTop: 4 },
-  bigScore: { ...fonts.display, fontSize: 84, lineHeight: 88, letterSpacing: -4 },
-  word: { ...fonts.displayBold, fontSize: 15, letterSpacing: -0.2, marginTop: -6 },
-  visits: { marginTop: 6, marginBottom: 6, fontSize: 13.5 },
-  block: { paddingHorizontal: 16, marginTop: 6 },
+  scoreCol: { alignItems: 'flex-end', marginTop: -6 },
+  bigScore: { ...fonts.display, fontSize: 64, lineHeight: 66, letterSpacing: -3 },
+  word: { fontSize: 13.5, fontWeight: '500', marginTop: -2 },
+  visits: { marginTop: 10, marginBottom: 2 },
+  block: { paddingHorizontal: 16, marginTop: 10 },
   arrived: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 10, padding: 12, borderRadius: radius.md, borderWidth: 1.5 },
   arrivedText: { flex: 1, fontSize: 15.5, fontWeight: '600' },
-  actions: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 24, marginTop: 18 },
-  action: { alignItems: 'center', width: 84 },
-  actionCircle: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
-  actionLabel: { fontSize: 12.5, fontWeight: '600', marginTop: 6 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, marginTop: 16 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 13, borderRadius: radius.pill },
+  actionLabel: { fontSize: 14.5, fontWeight: '600' },
   compose: {
     marginHorizontal: 16,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'flex-end',
     paddingLeft: 14,
@@ -272,17 +253,11 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, fontSize: 16, paddingVertical: 6, maxHeight: 120 },
   send: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  timeline: { paddingHorizontal: 16, marginTop: 16 },
-  thought: { flexDirection: 'row', gap: 12 },
-  rail: { width: 14, alignItems: 'center' },
-  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 4 },
-  line: { width: 2, flex: 1, marginTop: 4, borderRadius: 1 },
+  timeline: { paddingHorizontal: 18, marginTop: 8 },
+  thought: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   thoughtHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  date: { fontSize: 11.5, fontWeight: '600', letterSpacing: 1 },
-  body: { ...fonts.displayMedium, fontSize: 18, lineHeight: 25, letterSpacing: -0.2, marginTop: 4 },
-  friends: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, paddingHorizontal: 16 },
-  friend: { alignItems: 'center', width: 56 },
-  friendScore: { marginTop: -10, minWidth: 26, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-  friendScoreText: { ...fonts.display, fontSize: 13 },
-  friendName: { fontSize: 12, marginTop: 3 },
+  body: { marginTop: 6, fontSize: 17, lineHeight: 24 },
+  friends: { paddingHorizontal: 16, gap: 10 },
+  friend: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  friendName: { flex: 1, fontSize: 15.5, fontWeight: '500' },
 });
