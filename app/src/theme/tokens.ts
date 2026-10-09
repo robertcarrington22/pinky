@@ -23,6 +23,8 @@ export type Palette = {
 };
 
 // Warm paper and ink: calm surfaces so your places and your words carry the color.
+// The accent is the ink itself (never a hue): actions read as confident black on paper,
+// and the only color in the app is your scores.
 const light: Palette = {
   scheme: 'light',
   bg: '#F6F4F0',
@@ -34,8 +36,8 @@ const light: Palette = {
   glassStrong: 'rgba(252,251,249,0.92)',
   fill: 'rgba(28,26,23,0.05)',
   halo: 'rgba(255,255,255,0.95)',
-  accent: '#E2366C',
-  accentInk: '#FFFFFF',
+  accent: '#1C1A17',
+  accentInk: '#F6F4F0',
   gold: '#E2A72E',
   you: '#2F7CF6',
   blurTint: 'light',
@@ -52,8 +54,8 @@ const dark: Palette = {
   glassStrong: 'rgba(28,28,30,0.92)',
   fill: 'rgba(255,255,255,0.07)',
   halo: 'rgba(18,18,20,0.92)',
-  accent: '#FF5287',
-  accentInk: '#FFFFFF',
+  accent: '#F2EFE9',
+  accentInk: '#121214',
   gold: '#F2C14E',
   you: '#4C93FF',
   blurTint: 'dark',
@@ -61,17 +63,17 @@ const dark: Palette = {
 
 export const palettes = { light, dark };
 
-/** Category hues, tuned to read on both the muted light and dark base maps. */
+/** Category hues: quiet, earthy, never pink. Used as soft tints behind glyphs. */
 export const categoryColor: Record<Category, string> = {
-  food: '#FF7A2E',
-  coffee: '#B9824F',
-  bar: '#7C5CFF',
-  music: '#C03BE0',
-  museum: '#4A86F7',
-  park: '#25A35F',
-  view: '#12A8B8',
-  shop: '#E0A100',
-  other: '#8A8A94',
+  food: '#C9703F',
+  coffee: '#9C7553',
+  bar: '#6F62B8',
+  music: '#4F66A8',
+  museum: '#5B86B8',
+  park: '#5A8A5E',
+  view: '#3F8E97',
+  shop: '#B8932F',
+  other: '#8A877F',
 };
 
 /** MaterialCommunityIcons glyph names. */
@@ -102,8 +104,8 @@ export const categoryLabel: Record<Category, string> = {
 export const CATEGORIES: Category[] = ['food', 'coffee', 'bar', 'music', 'museum', 'park', 'view', 'shop', 'other'];
 
 /**
- * Person colors: Okabe-Ito derived, colorblind-safe, and kept clear of the
- * accent pink so "shared" never reads as "theirs". Ownership is also encoded
+ * Person colors: Okabe-Ito derived, colorblind-safe, and kept clear of
+ * pink. Ownership is also encoded
  * by fill and size, never hue alone.
  */
 export const personColors = ['#0072B2', '#E69F00', '#009E73', '#56B4E9', '#D55E00', '#6C5CE7'];

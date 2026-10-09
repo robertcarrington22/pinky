@@ -1,5 +1,6 @@
 // Score as temperature on your own map: the palest ice blue is a 0, blues deepen
-// toward "meh", 5 is neutral, and reds deepen to a 10. The places you love burn;
+// toward "meh", 5 is a warm gray, and warm earth tones deepen from sand through
+// terracotta to oxblood at a 10 (never pink). The places you love burn;
 // the ones you didn't fade into the map. Blue-vs-red plus the lightness ramp
 // stay readable for red-green colorblind people (unlike red/amber/green).
 
@@ -15,12 +16,12 @@ const STOPS: Stop[] = [
   { fill: '#B2D0EC', ink: DARK_INK, edge: '#7FA9D6' }, // 2
   { fill: '#8CB8E2', ink: DARK_INK, edge: '#5F93CB' }, // 3
   { fill: '#4F8FCC', ink: LIGHT_INK, edge: '#3A76B0' }, // 4
-  { fill: '#B4AEBD', ink: DARK_INK, edge: '#8E879A' }, // 5 neutral
-  { fill: '#F5B2A3', ink: '#40140E', edge: '#E08B78' }, // 6
-  { fill: '#EE7C64', ink: '#40140E', edge: '#D65E45' }, // 7
-  { fill: '#DE4B35', ink: LIGHT_INK, edge: '#BD3420' }, // 8
-  { fill: '#BE2620', ink: LIGHT_INK, edge: '#981812' }, // 9
-  { fill: '#8C1013', ink: LIGHT_INK, edge: '#6A080B' }, // 10
+  { fill: '#B8B2A8', ink: DARK_INK, edge: '#948E84' }, // 5 neutral
+  { fill: '#EBC48E', ink: '#3A2408', edge: '#CFA568' }, // 6
+  { fill: '#DE9150', ink: '#3A1A08', edge: '#C07434' }, // 7
+  { fill: '#C55A30', ink: LIGHT_INK, edge: '#A4431D' }, // 8
+  { fill: '#9E3420', ink: LIGHT_INK, edge: '#7E2414' }, // 9
+  { fill: '#6E1A14', ink: LIGHT_INK, edge: '#52100B' }, // 10
 ];
 
 export function heat(score: number): Stop {
