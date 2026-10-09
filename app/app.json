@@ -60,7 +60,15 @@
       [
         "expo-notifications",
         {
-          "color": "#FF2D6F"
+          "color": "#1C1A17"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Take a photo of your meal or the room to keep with your notes. Photos stay private unless you share them.",
+          "photosPermission": "Pick a photo from your visit to keep with your notes. Photos stay private unless you share them.",
+          "microphonePermission": false
         }
       ]
     ],
