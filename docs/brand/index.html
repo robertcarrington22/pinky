@@ -1,0 +1,817 @@
+<title>Pinky Brand Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Hedvig+Letters+Sans&family=Nanum+Pen+Script&family=Fragment+Mono&display=swap">
+<style>
+/* Layout: paper and ink, alternating with night, like a zine left on a bar. One hot pink, used a pinky's worth at a time. Stickers and scribbles carry the funk. */
+:root {
+  --paper: #F6F4F0;
+  --ink: #1C1A17;
+  --ink-2: #6B675F;
+  --ink-3: #9C978E;
+  --night: #121214;
+  --moon: #F2EFE9;
+  --moon-2: #A9A49B;
+  --pinky: #FF5C9D;
+  --blush: #FBD9E6;
+  --rule-p: rgba(28,26,23,0.12);
+  --rule-n: rgba(255,255,255,0.10);
+  --h8: #C55A30; --h9: #9E3420; --h10: #6E1A14; --h6: #EBC48E; --h3: #8CB8E2;
+
+  --serif: "Hedvig Letters Serif", Georgia, "Times New Roman", serif;
+  --sans: "Hedvig Letters Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --hand: "Nanum Pen Script", "Comic Sans MS", cursive;
+  --mono: "Fragment Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1140px; margin: 0 auto; padding-inline: clamp(16px, 4vw, 44px); }
+h1, h2, h3 { font-family: var(--serif); font-weight: 400; margin: 0; text-wrap: balance; letter-spacing: -0.02em; }
+h2 { font-size: clamp(38px, 6vw, 72px); line-height: .98; letter-spacing: -0.035em; }
+h3 { font-size: 24px; line-height: 1.15; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--pinky); outline-offset: 3px; border-radius: 6px; }
+.label { font: 400 12px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.night .label { color: var(--moon-2); }
+.label i { font-style: normal; color: var(--pinky); }
+.lede { font-size: clamp(18px, 2vw, 21px); line-height: 1.5; color: var(--ink-2); max-width: 60ch; }
+.night .lede { color: var(--moon-2); }
+.dot { color: var(--pinky); }
+.hand { font-family: var(--hand); font-size: 1.5em; line-height: 1; color: var(--pinky); }
+
+section { padding-block: clamp(72px, 10vw, 128px); position: relative; }
+.night { background: var(--night); color: var(--moon); }
+.paper + .paper { border-top: 1px solid var(--rule-p); }
+.head { display: grid; gap: 16px; margin-bottom: clamp(36px, 5vw, 56px); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+
+/* nav */
+.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--paper) 86%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--rule-p); }
+.nav .wrap { display: flex; align-items: center; gap: 20px; height: 54px; }
+.nav .wm-s { font: 400 26px/1 var(--serif); letter-spacing: -0.04em; text-decoration: none; }
+.nav ul { list-style: none; display: flex; gap: 18px; margin: 0 0 0 auto; padding: 0; }
+.nav a.l { font: 400 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+.nav a.l:hover { color: var(--ink); }
+@media (max-width: 760px) { .nav ul { display: none; } }
+
+/* hero */
+.hero { padding-block: clamp(48px, 8vw, 96px) clamp(64px, 9vw, 112px); overflow: hidden; }
+.hero .wrap { position: relative; display: grid; gap: 22px; }
+.wm { font: 400 clamp(120px, 26vw, 330px)/.8 var(--serif); letter-spacing: -0.065em; margin-left: -0.04em; padding-bottom: .2em; position: relative; display: inline-block; justify-self: start; }
+.wm .pd { position: relative; display: inline-block; color: var(--pinky); }
+.wm .pd::after { content: ""; position: absolute; left: 50%; bottom: .09em; width: .16em; height: .16em; margin-left: -.08em; border-radius: 50%; border: 2px solid var(--pinky); animation: ripple 2.8s cubic-bezier(.2,.6,.3,1) infinite; }
+@keyframes ripple { from { transform: scale(1); opacity: .9; } to { transform: scale(4); opacity: 0; } }
+.hero .swear { font: 400 clamp(28px, 4vw, 48px)/1.05 var(--serif); letter-spacing: -0.03em; }
+.hero .lede { max-width: 44ch; }
+.stickers-hero { position: absolute; inset: 0; pointer-events: none; }
+.stk { position: absolute; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 10px 16px; border-radius: 999px; font: 400 18px/1.05 var(--serif); letter-spacing: -0.01em; box-shadow: 0 0 0 5px #fff, 0 14px 26px -12px rgba(28,26,23,.45); transform: rotate(var(--r, -6deg)); white-space: nowrap; pointer-events: auto; transition: transform .35s cubic-bezier(.3,1.7,.5,1); }
+.stk:hover { transform: rotate(calc(var(--r, -6deg) * -1)) scale(1.06); }
+.stk.circle { border-radius: 50%; width: var(--s, 116px); height: var(--s, 116px); padding: 12px; white-space: normal; }
+.stk.star { clip-path: polygon(50% 0%, 61% 18%, 82% 10%, 80% 32%, 100% 40%, 86% 56%, 98% 76%, 76% 78%, 70% 100%, 50% 88%, 30% 100%, 24% 78%, 2% 76%, 14% 56%, 0% 40%, 20% 32%, 18% 10%, 39% 18%); box-shadow: none; width: var(--s, 120px); height: var(--s, 120px); border-radius: 0; white-space: normal; padding: 22px; }
+.stk.hand-t { font: 400 26px/1 var(--hand); }
+.stk.mono-t { font: 400 12px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+@media (max-width: 860px) {
+  .stickers-hero { position: static; display: flex; flex-wrap: wrap; gap: 18px 14px; padding-top: 18px; }
+  .stickers-hero .stk { position: static; }
+  .stickers-hero .stk.circle { --s: 96px !important; font-size: 15px; }
+}
+.scribble { position: absolute; pointer-events: none; }
+
+/* vibe */
+.vibe { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+@media (max-width: 900px) { .vibe { grid-template-columns: 1fr; } }
+.truths { display: grid; gap: 0; border-top: 1px solid var(--rule-n); }
+.truths div { padding-block: 16px; border-bottom: 1px solid var(--rule-n); display: grid; gap: 4px; }
+.truths b { font: 400 22px/1.2 var(--serif); }
+.truths span { color: var(--moon-2); font-size: 15.5px; }
+.mood { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 10px; }
+@media (max-width: 560px) { .mood { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tile { border-radius: 14px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; position: relative; min-width: 0; }
+.tile .label { color: inherit; opacity: .7; }
+.tile.big { grid-row: span 2; }
+.t-deli { background: #fff; color: #D6203A; }
+.t-deli p { font: 400 30px/.95 var(--serif); text-transform: uppercase; letter-spacing: .02em; text-align: center; margin-top: 10px; }
+.t-nail { background: var(--blush); color: var(--ink); }
+.t-nail .bottle { width: 40px; height: 62px; margin: 6px auto 0; position: relative; }
+.t-nail .bottle::before { content: ""; position: absolute; left: 13px; top: 0; width: 14px; height: 24px; background: var(--ink); border-radius: 3px; }
+.t-nail .bottle::after { content: ""; position: absolute; left: 0; bottom: 0; width: 40px; height: 40px; background: var(--pinky); border-radius: 10px; }
+.t-notes { background: #FFFDF7; color: var(--ink); border: 1px solid #E8E2D3; }
+.t-notes ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; line-height: 1.5; }
+.t-notes li::before { content: "– "; color: var(--ink-3); }
+.t-notes .tm { font: 400 11px/1 var(--mono); color: var(--ink-3); }
+.t-flowers { background: radial-gradient(circle at 30% 40%, #FF8FB8 0 10%, transparent 11%), radial-gradient(circle at 62% 32%, #F6C14E 0 9%, transparent 10%), radial-gradient(circle at 48% 62%, #FF5C9D 0 12%, transparent 13%), radial-gradient(circle at 74% 66%, #fff 0 8%, transparent 9%), #2E4A2F; color: #F2EFE9; }
+.t-walk { background: linear-gradient(180deg, #1E2140 0%, #121214 70%); color: var(--moon); }
+.t-walk .lamp { position: absolute; right: 18px; top: 22px; width: 10px; height: 10px; border-radius: 50%; background: #F6C14E; box-shadow: 0 0 40px 18px rgba(246,193,78,.35); }
+.t-chat { background: #E9E6E0; color: var(--ink); gap: 6px; justify-content: flex-end; }
+.t-chat .b { align-self: flex-start; background: #fff; padding: 6px 10px; border-radius: 14px; font-size: 13px; max-width: 90%; }
+.t-chat .b.me { align-self: flex-end; background: #0A84FF; color: #fff; }
+
+/* why */
+.why { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 900px) { .why { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .why { grid-template-columns: 1fr; } }
+.why div { border-top: 2px solid var(--ink); padding-top: 16px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.why p { color: var(--ink-2); font-size: 15.5px; }
+.note { margin-top: 36px; padding: 18px 20px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px var(--rule-p); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; max-width: 820px; }
+.note b { font-weight: 400; color: var(--ink); }
+.note p { color: var(--ink-2); font-size: 15px; }
+.note .label { padding-top: 3px; }
+
+/* logo */
+.logo-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 860px) { .logo-grid { grid-template-columns: 1fr; } }
+.plate { border-radius: 22px; padding: clamp(24px, 4vw, 44px); display: grid; gap: 18px; align-content: space-between; min-height: 300px; position: relative; overflow: hidden; min-width: 0; }
+.plate.p { background: #fff; box-shadow: 0 0 0 1px var(--rule-p); }
+.plate.n { background: var(--night); color: var(--moon); }
+.plate.k { background: var(--pinky); color: var(--ink); }
+.plate .wm-m { font: 400 clamp(84px, 13vw, 168px)/.8 var(--serif); letter-spacing: -0.065em; }
+.plate .cap { font: 400 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; opacity: .65; }
+.marks { display: grid; grid-template-rows: 1fr 1fr; gap: 16px; }
+.mark-row { display: flex; align-items: center; gap: 22px; }
+.mark-row svg { width: clamp(84px, 11vw, 128px); height: auto; flex: none; }
+.rules-list { margin-top: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .rules-list { grid-template-columns: 1fr; } }
+.rules-list div { border-radius: 14px; padding: 16px 18px; background: #fff; box-shadow: 0 0 0 1px var(--rule-p); display: grid; gap: 6px; }
+.rules-list .no { font: 400 22px/1.1 var(--serif); }
+.rules-list .no s { text-decoration-color: var(--pinky); text-decoration-thickness: 2px; }
+.rules-list p { color: var(--ink-2); font-size: 14.5px; }
+
+/* icons */
+.icons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+@media (max-width: 760px) { .icons { grid-template-columns: repeat(2, minmax(0, 1fr)); } .icons > div:last-child { grid-column: 1 / -1; } }
+.icons > div { display: grid; gap: 12px; justify-items: start; min-width: 0; }
+.tile-i { width: min(100%, 196px); aspect-ratio: 1; border-radius: 22.4%; overflow: hidden; box-shadow: 0 22px 44px -22px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.08); }
+.tile-i svg { width: 100%; height: 100%; display: block; }
+.icons .tag { font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--pinky); }
+.icons p { color: var(--moon-2); font-size: 15px; }
+.home { margin-top: 48px; display: flex; gap: 22px; align-items: flex-end; flex-wrap: wrap; padding: 22px 24px; border-radius: 20px; background: linear-gradient(160deg, #3A2E3A, #151316); }
+.home .app { display: grid; justify-items: center; gap: 6px; }
+.home .app > div { width: 60px; height: 60px; border-radius: 13.5px; overflow: hidden; display: grid; place-items: center; }
+.home .app svg { width: 100%; height: 100%; display: block; }
+.home .app span { font: 400 11px/1 var(--sans); color: #F2EFE9; }
+.home .g1 { background: #fff; color: #111; font: 700 26px/1 Georgia, serif; }
+.home .g2 { background: linear-gradient(135deg, #7B5CFF, #FF6B9E); }
+.home .g3 { background: radial-gradient(circle at 30% 110%, #FDBB4C, #E1306C 50%, #833AB4); }
+.home .note2 { color: rgba(242,239,233,.6); font: 400 12px/1.4 var(--mono); margin-left: auto; align-self: center; max-width: 24ch; }
+
+/* color */
+.sw { display: grid; grid-template-columns: 1.4fr 1.4fr 1fr 1fr .7fr; gap: 12px; }
+@media (max-width: 860px) { .sw { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sw > div { border-radius: 16px; padding: 16px; min-height: 170px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; box-shadow: 0 0 0 1px var(--rule-p); min-width: 0; }
+.sw h3 { font-size: 22px; }
+.sw p { font-size: 13.5px; line-height: 1.4; opacity: .82; }
+.sw .mono { font: 400 12px/1 var(--mono); opacity: .75; }
+.heat { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); margin-top: 12px; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px var(--rule-p); }
+.heat div { padding: 14px 2px 12px; display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.heat b { font: 400 22px/1 var(--serif); font-weight: 400; }
+.heat span { font: 400 10px/1.1 var(--mono); opacity: .8; text-align: center; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .heat span { display: none; } .heat b { font-size: 16px; } }
+.pinky-rule { margin-top: 34px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
+@media (max-width: 860px) { .pinky-rule { grid-template-columns: 1fr; } }
+.pinky-rule .big { font: 400 clamp(36px, 5vw, 60px)/1 var(--serif); letter-spacing: -0.035em; }
+.pinky-rule .prose { display: grid; gap: 12px; color: var(--ink-2); max-width: 58ch; }
+.pinky-rule .prose b { color: var(--ink); font-weight: 400; }
+.hand-nails { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; }
+.hand-nails i { display: block; width: 34px; border-radius: 17px 17px 10px 10px; background: #E9D6C8; box-shadow: inset 0 -6px 0 rgba(0,0,0,.05); }
+.hand-nails i:nth-child(1) { height: 66px; } .hand-nails i:nth-child(2) { height: 86px; } .hand-nails i:nth-child(3) { height: 94px; } .hand-nails i:nth-child(4) { height: 84px; }
+.hand-nails i:nth-child(5) { height: 56px; width: 28px; background: var(--pinky); }
+
+/* type */
+.type-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 56px); align-items: end; }
+@media (max-width: 860px) { .type-grid { grid-template-columns: 1fr; } }
+.specimen { font: 400 clamp(84px, 15vw, 196px)/.82 var(--serif); letter-spacing: -0.06em; }
+.specimen small { display: block; font-size: .3em; letter-spacing: -0.02em; color: var(--ink-2); margin-top: .25em; }
+.specimen .h { color: var(--h9); }
+.type-grid dl { margin: 0; display: grid; gap: 20px; }
+.type-grid dt { font: 400 12px/1.3 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+.type-grid dd { margin: 5px 0 0; color: var(--ink-2); font-size: 15.5px; }
+.type-grid dd b { font-weight: 400; color: var(--ink); }
+
+/* voice */
+.lex { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 960px) { .lex { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .lex { grid-template-columns: 1fr; } }
+.lex > div { border-radius: 16px; padding: 18px; background: #1C1B1F; box-shadow: 0 0 0 1px var(--rule-n); display: grid; gap: 8px; align-content: start; min-width: 0; }
+.lex .w { font: 400 34px/1 var(--serif); letter-spacing: -0.035em; }
+.lex .w.pk { color: var(--pinky); }
+.lex .m { color: var(--moon-2); font-size: 14.5px; }
+.lex .u { font: 400 13px/1.4 var(--mono); color: var(--moon); opacity: .8; }
+.voice2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 56px); margin-top: 64px; align-items: start; }
+@media (max-width: 860px) { .voice2 { grid-template-columns: 1fr; } }
+.pushes { display: grid; gap: 10px; padding: 22px; border-radius: 24px; background: linear-gradient(170deg, #4A3A48, #1A1619); }
+.push { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 12px; border-radius: 18px; background: rgba(245,240,242,.82); color: #1C1A17; backdrop-filter: blur(10px); }
+.push svg { width: 38px; height: 38px; border-radius: 9px; display: block; }
+.push b { font: 600 13.5px/1.2 var(--sans); display: block; }
+.push span { font-size: 13.5px; line-height: 1.3; color: #3D3A35; }
+.push time { font: 400 11px/1 var(--sans); color: #77736B; align-self: start; }
+.saydont { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--rule-n); }
+.saydont ul { list-style: none; margin: 0; padding: 0; }
+.saydont li { padding-block: 10px; border-bottom: 1px solid var(--rule-n); font-size: 15.5px; padding-right: 10px; }
+.saydont .dont li { color: var(--moon-2); text-decoration: line-through; text-decoration-color: rgba(255,92,157,.7); }
+.saydont .label { display: block; padding-block: 12px 6px; border-bottom: 1px solid var(--rule-n); }
+
+/* phones */
+.phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 3vw, 32px); justify-items: center; }
+@media (max-width: 900px) { .phones { grid-template-columns: 1fr; } }
+.phone { width: min(100%, 300px); border-radius: 46px; padding: 11px; background: #1B1A1D; box-shadow: 0 40px 70px -40px rgba(28,26,23,.75), inset 0 0 0 1px rgba(255,255,255,.08); }
+.screen { border-radius: 36px; min-height: 560px; padding: 54px 18px 22px; display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden; }
+.screen::before { content: ""; position: absolute; top: 12px; left: 50%; width: 92px; height: 26px; margin-left: -46px; background: #000; border-radius: 20px; z-index: 3; }
+.cap-p { text-align: center; margin-top: 14px; font: 400 13px/1.4 var(--mono); color: var(--ink-3); letter-spacing: .04em; }
+.s-on { background: var(--paper); color: var(--ink); }
+.s-on h4 { font: 400 32px/1.02 var(--serif); letter-spacing: -0.03em; margin: 8px 0 6px; }
+.s-on .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 0; border-bottom: 1px solid var(--rule-p); }
+.s-on .row span { font: 400 18px/1.15 var(--serif); }
+.s-on .row em { font-style: normal; font: 400 15px/1 var(--serif); padding: 7px 9px; border-radius: 10px; color: #fff; }
+.s-on .btn { margin-top: auto; background: var(--ink); color: var(--paper); border-radius: 999px; padding: 15px; text-align: center; font: 400 16px/1 var(--sans); }
+.s-on .small { font-size: 13px; color: var(--ink-2); text-align: center; }
+.s-dare { background: #23242A; color: var(--moon); }
+.s-dare .grid { position: absolute; inset: 0; opacity: .5; background: repeating-linear-gradient(61deg, transparent 0 30px, rgba(255,255,255,.05) 30px 31px), repeating-linear-gradient(151deg, transparent 0 84px, rgba(255,255,255,.09) 84px 86px); }
+.s-dare .ghost { position: absolute; top: 150px; left: 54%; display: flex; gap: 7px; align-items: center; font: 400 14px/1 var(--serif); color: var(--moon); }
+.s-dare .ghost i { width: 18px; height: 18px; border-radius: 50%; border: 2px dashed var(--moon); }
+.s-dare .card { margin-top: auto; position: relative; background: var(--paper); color: var(--ink); border-radius: 26px; padding: 20px; display: grid; gap: 10px; }
+.s-dare .card .who { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink-2); }
+.s-dare .card .who svg { width: 34px; height: 34px; }
+.s-dare .card h4 { font: 400 28px/1.02 var(--serif); letter-spacing: -0.03em; margin: 0; }
+.s-dare .card .q { font: 400 16px/1.35 var(--serif); color: var(--ink-2); }
+.s-dare .card .yes { background: var(--pinky); color: var(--ink); border-radius: 999px; padding: 14px; text-align: center; font: 400 16px/1 var(--sans); margin-top: 4px; }
+.s-dare .card .meh { text-align: center; font-size: 14px; color: var(--ink-2); }
+.s-jinx { background: #EDEAE4; color: var(--ink); }
+.s-jinx .grid { position: absolute; inset: 0; opacity: .7; background: repeating-linear-gradient(61deg, transparent 0 30px, rgba(28,26,23,.05) 30px 31px), repeating-linear-gradient(151deg, transparent 0 84px, rgba(28,26,23,.08) 84px 86px); }
+.s-jinx .pin { position: absolute; display: flex; align-items: center; gap: 6px; font: 400 13px/1 var(--serif); }
+.s-jinx .pin i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 3px #EDEAE4; }
+.s-jinx .pin.big i { width: 24px; height: 24px; background: var(--ink); box-shadow: 0 0 0 3px #EDEAE4, 0 0 0 5px var(--pinky); }
+.s-jinx .pin.big { font-size: 16px; }
+.s-jinx .banner { position: relative; margin-top: auto; background: var(--paper); border-radius: 26px; padding: 20px; display: grid; gap: 8px; box-shadow: 0 20px 40px -24px rgba(28,26,23,.5); }
+.s-jinx .banner h4 { font: 400 52px/.85 var(--serif); letter-spacing: -0.05em; margin: 0; }
+.s-jinx .banner p { font: 400 17px/1.3 var(--serif); }
+.s-jinx .banner .faces { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); }
+.s-jinx .banner .faces i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 400 12px/1 var(--serif); font-style: normal; color: #fff; }
+.s-jinx .banner .faces i + i { margin-left: -14px; box-shadow: 0 0 0 2px var(--paper); }
+
+/* campaign */
+.camp-line { font: 400 clamp(56px, 11vw, 150px)/.86 var(--serif); letter-spacing: -0.06em; max-width: 11ch; }
+.camp-line .dot { font-size: 1em; }
+.lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; margin-top: 40px; border-top: 1px solid var(--rule-p); }
+@media (max-width: 760px) { .lines { grid-template-columns: 1fr; } }
+.lines div { padding-block: 16px; border-bottom: 1px solid var(--rule-p); display: grid; gap: 4px; }
+.lines b { font: 400 24px/1.1 var(--serif); font-weight: 400; letter-spacing: -0.02em; }
+.lines span { font-size: 14.5px; color: var(--ink-2); }
+.posters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 72px; }
+@media (max-width: 980px) { .posters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .posters { grid-template-columns: 1fr; } }
+.poster { aspect-ratio: 4 / 5.4; max-width: 100%; border-radius: 4px; padding: 18px; display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; box-shadow: 0 30px 60px -34px rgba(28,26,23,.6), 0 0 0 1px rgba(28,26,23,.06); }
+.poster .ft { margin-top: auto; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-top: 10px; border-top: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 22%, transparent); }
+.poster .ft span { font-size: 11.5px; }
+.poster .ft b { font: 400 22px/1 var(--serif); font-weight: 400; letter-spacing: -0.05em; }
+.pp-notes { background: #FFFDF7; color: var(--ink); }
+.pp-notes .bar { display: flex; justify-content: space-between; font: 400 11px/1 var(--sans); color: #C8A43A; }
+.pp-notes h5 { margin: 4px 0 0; font: 600 20px/1.1 var(--sans); letter-spacing: -0.01em; }
+.pp-notes .tm { font: 400 11px/1 var(--sans); color: var(--ink-3); }
+.pp-notes ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.3; }
+.pp-notes li { display: flex; justify-content: space-between; gap: 8px; }
+.pp-notes li em { font-style: normal; font-family: var(--serif); white-space: nowrap; }
+.pp-notes .scr { font: 400 24px/1 var(--hand); color: var(--pinky); transform: rotate(-4deg); margin-top: 4px; }
+.pp-score { background: var(--night); color: var(--moon); }
+.pp-score .top { display: flex; justify-content: space-between; font: 400 10.5px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+.pp-score .n { font: 400 clamp(96px, 11vw, 142px)/.8 var(--serif); letter-spacing: -0.07em; color: var(--h8); margin-top: auto; }
+.pp-score .w { font: 400 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--h6); }
+.pp-score .pl { font: 400 19px/1.1 var(--serif); margin-top: 8px; }
+.pp-score .q { font-size: 13.5px; opacity: .78; }
+.pp-ick { background: var(--paper); color: var(--ink); }
+.pp-ick .n { font: 400 clamp(96px, 11vw, 142px)/.8 var(--serif); letter-spacing: -0.07em; color: #5F93CB; margin-top: auto; }
+.pp-ick h5 { margin: 0; font: 400 34px/.95 var(--serif); letter-spacing: -0.04em; }
+.pp-ick .pl { font: 400 15px/1.25 var(--serif); color: var(--ink-2); }
+.pp-jinx { background: var(--pinky); color: var(--ink); }
+.pp-jinx h5 { margin: auto 0 0; font: 400 clamp(76px, 9vw, 112px)/.8 var(--serif); letter-spacing: -0.06em; }
+.pp-jinx p { font: 400 18px/1.2 var(--serif); }
+.pp-jinx .hk { position: absolute; right: -24px; top: -18px; width: 150px; opacity: .9; }
+
+.merch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 72px; }
+@media (max-width: 900px) { .merch { grid-template-columns: 1fr; } }
+.merch > div { border-radius: 22px; padding: 22px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.merch .stage { height: 250px; display: grid; place-items: center; position: relative; }
+.merch h3 { font-size: 26px; }
+.merch p { font-size: 15px; color: var(--ink-2); }
+.m-tote { background: #fff; box-shadow: 0 0 0 1px var(--rule-p); }
+.tote { width: 180px; height: 230px; background: #FAFAF8; border-radius: 8px 8px 22px 22px; position: relative; display: grid; place-items: center; align-content: center; gap: 2px; box-shadow: 0 18px 36px -20px rgba(28,26,23,.45), inset 0 0 0 1px rgba(28,26,23,.06); padding-top: 36px; }
+.tote::before { content: ""; position: absolute; top: 18px; left: 50%; width: 64px; height: 26px; margin-left: -32px; border-radius: 14px; background: #fff; box-shadow: inset 0 2px 4px rgba(28,26,23,.18); }
+.tote p { font: 400 21px/1 var(--serif); color: var(--pinky); letter-spacing: .02em; }
+.tote svg { width: 40px; margin: 6px 0; }
+.tote small { font: 400 10px/1 var(--mono); letter-spacing: .1em; color: var(--pinky); }
+.m-ring { background: var(--night); color: var(--moon); }
+.m-ring p { color: var(--moon-2); }
+.m-nail { background: var(--blush); }
+.m-nail .hand-nails i { width: 40px; } .m-nail .hand-nails i:nth-child(5) { width: 32px; }
+
+.sheet { margin-top: 72px; position: relative; min-height: 360px; border-radius: 26px; background: #fff; box-shadow: 0 0 0 1px var(--rule-p); overflow: hidden; }
+.sheet .stk { position: absolute; }
+.sheet .label { position: absolute; left: 22px; top: 20px; }
+@media (max-width: 760px) { .sheet { display: flex; flex-wrap: wrap; gap: 22px 16px; padding: 64px 22px 28px; } .sheet .stk { position: static; } }
+
+.tiktok { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 72px; }
+@media (max-width: 960px) { .tiktok { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .tiktok { grid-template-columns: 1fr; } }
+.tt { aspect-ratio: 9 / 14; max-width: 100%; border-radius: 18px; background: var(--night); color: var(--moon); padding: 16px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; min-width: 0; }
+.tt .hook { font: 400 22px/1.08 var(--serif); letter-spacing: -0.02em; }
+.tt .hook span { background: var(--paper); color: var(--ink); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 1px 6px; border-radius: 4px; line-height: 1.5; }
+.tt p { font-size: 13.5px; color: var(--moon-2); }
+.tt .tag { font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--pinky); }
+.tt.v1 { background: linear-gradient(180deg, #2A1E26, #121214); }
+.tt.v2 { background: linear-gradient(180deg, #1F2330, #121214); }
+.tt.v3 { background: linear-gradient(180deg, #2C2418, #121214); }
+.tt.v4 { background: linear-gradient(180deg, #1E2A22, #121214); }
+
+/* rollout */
+.roll { display: grid; border-top: 1px solid var(--rule-n); }
+.ph { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, .8fr); gap: 26px; padding-block: 26px; border-bottom: 1px solid var(--rule-n); }
+@media (max-width: 900px) { .ph { grid-template-columns: 1fr; gap: 10px; } }
+.ph .when { display: grid; gap: 6px; align-content: start; }
+.ph .when b { font: 400 30px/1 var(--serif); font-weight: 400; letter-spacing: -0.03em; }
+.ph ul { margin: 0; padding-left: 18px; color: var(--moon-2); display: grid; gap: 6px; font-size: 15.5px; }
+.ph .gate { font-size: 14.5px; color: var(--moon-2); }
+.ph .gate b { color: var(--moon); font-weight: 400; }
+.money { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 56px); margin-top: 64px; }
+@media (max-width: 860px) { .money { grid-template-columns: 1fr; } }
+.kv { display: grid; border-top: 1px solid var(--rule-n); }
+.kv div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding-block: 12px; border-bottom: 1px solid var(--rule-n); align-items: baseline; }
+.kv span { color: var(--moon-2); font-size: 15.5px; }
+.kv b { font: 400 15px/1 var(--mono); font-variant-numeric: tabular-nums; font-weight: 400; color: var(--moon); white-space: nowrap; }
+.kv .tot span, .kv .tot b { color: var(--pinky); }
+
+/* decide */
+.asks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .asks { grid-template-columns: 1fr; } }
+.ask { border-radius: 18px; padding: 24px; background: #fff; box-shadow: 0 0 0 1px var(--rule-p); display: grid; gap: 8px; align-content: start; }
+.ask .label { color: var(--pinky); }
+.ask p { color: var(--ink-2); font-size: 15.5px; }
+.next { margin-top: 44px; display: grid; border-top: 1px solid var(--rule-p); }
+.next div { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding-block: 13px; border-bottom: 1px solid var(--rule-p); }
+.next .mono { font: 400 13px/1.6 var(--mono); color: var(--pinky); }
+.next span { color: var(--ink-2); }
+.next b { color: var(--ink); font-weight: 400; }
+footer { background: var(--night); color: var(--moon-2); padding-block: 44px 64px; font-size: 14px; }
+footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; align-items: baseline; }
+footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: var(--moon); }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- The swear: two pinkies hooked. Hook A curls down over hook B, hook B curls up under hook A. -->
+    <symbol id="swear" viewBox="0 0 120 120">
+      <path d="M34 104 V58 A18 18 0 0 1 70 58 V67" fill="none" stroke="var(--a, #1C1A17)" stroke-width="14" stroke-linecap="round"/>
+      <path d="M86 16 V62 A18 18 0 0 1 50 62 V53" fill="none" stroke="var(--b, #FF5C9D)" stroke-width="14" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<nav class="nav" aria-label="Sections">
+  <div class="wrap">
+    <a class="wm-s" href="#top">pinky<span class="dot">.</span></a>
+    <ul>
+      <li><a class="l" href="#vibe">vibe</a></li>
+      <li><a class="l" href="#why">why pinky</a></li>
+      <li><a class="l" href="#logo">logo</a></li>
+      <li><a class="l" href="#color">color</a></li>
+      <li><a class="l" href="#voice">voice</a></li>
+      <li><a class="l" href="#app">in the app</a></li>
+      <li><a class="l" href="#campaign">campaign</a></li>
+      <li><a class="l" href="#decide">next</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero paper" id="top">
+  <div class="wrap">
+    <span class="label">brand book v2 · new york · oct 2026</span>
+    <h1 class="wm" aria-label="pinky.">pinky<span class="pd">.</span></h1>
+    <p class="swear">pinky swear you'll go<span class="dot">.</span></p>
+    <p class="lede">the group chat, but it's a map. every place you've been in new york and what you thought, laid over your friends' maps. for the girls who just moved here and want to stop feeling new.</p>
+    <div class="stickers-hero" aria-hidden="true">
+      <span class="stk circle" style="right:2%;top:2%;--s:132px;--r:9deg;background:var(--pinky);color:var(--ink)">pinky swear</span>
+      <span class="stk" style="right:3%;top:38%;--r:-8deg;background:var(--ink);color:var(--paper)">lowkey a 10</span>
+      <span class="stk star" style="right:15%;top:52%;--s:128px;--r:14deg;background:var(--h9);color:#fff;font-size:20px">dibs</span>
+      <span class="stk hand-t" style="right:2%;top:72%;--r:6deg;background:#fff;color:var(--pinky)">jinx!</span>
+      <span class="stk mono-t" style="right:24%;top:80%;--r:-4deg;background:var(--blush);color:var(--ink)">new in town</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- VIBE -->
+<section class="night" id="vibe">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>01</i> · the vibe</span>
+      <h2>downtown, a little unhinged, never try-hard.</h2>
+    </div>
+    <div class="vibe">
+      <div class="truths">
+        <div><b>she just moved here.</b><span>23, bushwick sublet, out three nights a week on recs from the group chat and tiktok.</span></div>
+        <div><b>she forgets everything.</b><span>the name of the bar with the red booths, whether the pizza was good or she was just hungry.</span></div>
+        <div><b>her friends are the algorithm.</b><span>she trusts mo's taste over any review. she wants to see where her people actually go.</span></div>
+        <div><b>she's allergic to cringe.</b><span>no "hidden gems," no foodie talk, no sparkle emojis. it has to feel like her notes app, not an ad.</span></div>
+      </div>
+      <div class="mood" aria-label="mood board">
+        <div class="tile t-deli big"><span class="label">deli paper</span><p>thank<br>you<br>pinky<br>swear</p><span class="label" style="text-align:center">have a nice day</span></div>
+        <div class="tile t-nail"><span class="label">nail salon pink</span><div class="bottle"></div></div>
+        <div class="tile t-notes"><span class="tm">2:14 am</span><ul><li>red booths bar?? les</li><li>lilia 9.4 sit at the bar</li><li>rooftop = the ick</li></ul></div>
+        <div class="tile t-chat"><span class="b">where was that place</span><span class="b me">check my pinky</span><span class="label" style="margin-top:6px">the group chat</span></div>
+        <div class="tile t-flowers"><span class="label">bodega flowers</span><span class="label">$12.99</span></div>
+        <div class="tile t-walk"><i class="lamp"></i><span class="label">the walk home</span><span style="font:400 18px/1.1 var(--serif)">3:40am, still talking about it</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHY -->
+<section class="paper" id="why">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>02</i> · why pinky</span>
+      <h2>the smallest finger makes the biggest promise.</h2>
+    </div>
+    <div class="why">
+      <div><h3>it's a promise.</h3><p>a pinky swear is the oldest deal between friends. our growth loop is literally that: you dare a friend to go somewhere, she swears she will.</p></div>
+      <div><h3>it's small on purpose.</h3><p>pinky is your close circle, not the whole internet. we're niche, and the name says it.</p></div>
+      <div><h3>it's pink, lowkey.</h3><p>the name carries the color, so the design doesn't have to shout it. a pinky's worth of pink is enough.</p></div>
+      <div><h3>it's fun to say.</h3><p>"check my pinky." "send me a pinky." "pinky swear you'll go." it works as a noun, a verb and a promise.</p></div>
+    </div>
+    <div class="note">
+      <span class="label">heads up</span>
+      <p><b>A social app called "Pinky: Make New Friends" is already on the App Store.</b> It's a video app for meeting people, not a map, but it means three things before launch: a trademark search in our category, an App Store title that sets us apart (<b>pinky: nyc places map</b>), and handles like @pinky.nyc or @pinkymap. Our lowercase "pinky." with the pink period becomes the thing people remember.</p>
+    </div>
+  </div>
+</section>
+
+<!-- LOGO -->
+<section class="paper" id="logo">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>03</i> · logo</span>
+      <h2>the period is the pin.</h2>
+      <p class="lede">a lowercase wordmark in the app's own serif, ending in a hot pink dot. it reads as "pinky. period." and it's the pin you drop on the map. the mark is two pinkies hooked: ours in pink, yours in ink.</p>
+    </div>
+    <div class="logo-grid">
+      <div class="plate p"><span class="cap">primary · on paper</span><span class="wm-m">pinky<span class="dot">.</span></span><span class="cap">hedvig letters serif · tracked −6.5%</span></div>
+      <div class="marks">
+        <div class="plate n" style="min-height:0"><div class="mark-row"><svg viewBox="0 0 120 120" style="--a:#F2EFE9;--b:#FF5C9D" aria-label="the swear mark"><use href="#swear"/></svg><span class="wm-m" style="font-size:clamp(56px,7vw,84px)">pinky<span class="dot">.</span></span></div><span class="cap">lockup · on night</span></div>
+        <div class="plate k" style="min-height:0"><div class="mark-row"><svg viewBox="0 0 120 120" style="--a:#1C1A17;--b:#F6F4F0" aria-label="the swear mark on pink"><use href="#swear"/></svg><span style="font:400 15px/1.4 var(--sans);max-width:24ch">the swear, alone: stickers, the app icon, the dare button.</span></div><span class="cap">mark · on pink</span></div>
+      </div>
+    </div>
+    <div class="rules-list">
+      <div><span class="no">always lowercase.</span><p>we text, we don't announce. "Pinky" with a capital only at the start of a sentence in body copy.</p></div>
+      <div><span class="no"><s>bubble letters</s></span><p>no puffy fonts, no sparkles, no hearts. the funk comes from the stickers and the words, never from the logo.</p></div>
+      <div><span class="no"><s>barbie pink</s></span><p>pink never floods a screen or a poster background, except a sticker or one loud poster. it's nail polish, not paint.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ICON -->
+<section class="night" id="icon">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>04</i> · app icon</span>
+      <h2>quiet on the home screen, until you look twice.</h2>
+    </div>
+    <div class="icons">
+      <div>
+        <div class="tile-i"><svg viewBox="0 0 200 200" role="img" aria-label="Icon A: the swear on paper"><rect width="200" height="200" fill="#F6F4F0"/><svg x="30" y="30" width="140" height="140" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#FF5C9D"><use href="#swear"/></svg></svg></div>
+        <span class="tag">a · the swear · my pick</span>
+        <p>paper and ink with one pink pinky. lowkey, instantly ours, and it matches the app's paper.</p>
+      </div>
+      <div>
+        <div class="tile-i"><svg viewBox="0 0 200 200" role="img" aria-label="Icon B: p period on ink"><rect width="200" height="200" fill="#1C1A17"/><text x="44" y="148" font-family="Hedvig Letters Serif, Georgia, serif" font-size="150" fill="#F6F4F0" letter-spacing="-8">p</text><circle cx="150" cy="140" r="15" fill="#FF5C9D"/></svg></div>
+        <span class="tag">b · p.</span>
+        <p>the wordmark shrunk to one letter and the dot. the most fashion-brand of the three.</p>
+      </div>
+      <div>
+        <div class="tile-i"><svg viewBox="0 0 200 200" role="img" aria-label="Icon C: the swear on pink"><rect width="200" height="200" fill="#FF5C9D"/><svg x="30" y="30" width="140" height="140" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#F6F4F0"><use href="#swear"/></svg></svg></div>
+        <span class="tag">c · loud</span>
+        <p>the one place pink goes full. pops hardest, but it's the least lowkey.</p>
+      </div>
+    </div>
+    <div class="home" aria-label="Icon A on a home screen">
+      <div class="app"><div class="g1">H</div><span>Hinge</span></div>
+      <div class="app"><div><svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#F6F4F0"/><svg x="30" y="30" width="140" height="140" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#FF5C9D"><use href="#swear"/></svg></svg></div><span>pinky</span></div>
+      <div class="app"><div class="g2"></div><span>Partiful</span></div>
+      <div class="app"><div class="g3"></div><span>Instagram</span></div>
+      <p class="note2">icon a at real size, next to the apps she already has.</p>
+    </div>
+  </div>
+</section>
+
+<!-- COLOR -->
+<section class="paper" id="color">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>05</i> · color</span>
+      <h2>a pinky's worth of pink.</h2>
+    </div>
+    <div class="sw">
+      <div style="background:var(--paper);color:var(--ink)"><h3>paper</h3><p>the ground. the app's own warm paper.</p><span class="mono">#F6F4F0</span></div>
+      <div style="background:var(--ink);color:var(--paper)"><h3>ink</h3><p>words, buttons, the hooked pinky that's yours.</p><span class="mono">#1C1A17</span></div>
+      <div style="background:var(--night);color:var(--moon)"><h3>night</h3><p>dark mode and the 2am posters.</p><span class="mono">#121214</span></div>
+      <div style="background:var(--pinky);color:var(--ink)"><h3>pinky</h3><p>the dot, the swear, the dare. that's it.</p><span class="mono">#FF5C9D</span></div>
+      <div style="background:var(--blush);color:var(--ink)"><h3>blush</h3><p>stickers and merch only.</p><span class="mono">#FBD9E6</span></div>
+    </div>
+    <div class="heat" id="heat" aria-label="score colors, 0 to 10"></div>
+    <div class="pinky-rule">
+      <div>
+        <p class="big">pink is a promise.<br>heat is your opinion.</p>
+        <div class="hand-nails" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="prose">
+        <p><b>Scores stay earth-toned</b>, from ice blue to oxblood, exactly as the app has them now. Pink never colors a score, so the two can't be confused.</p>
+        <p><b>Pink only shows up where there's a promise between people</b>: the dot in the logo, the swear mark, the "pinky swear" button on a dare, and the ring around a jinx. Picture one painted nail on a bare hand.</p>
+        <p><b>This bends one rule in the app.</b> The code currently says "never pink anywhere." Under this brand, the dare button and the app icon are the two exceptions. Everything else stays ink.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TYPE -->
+<section class="paper">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>06</i> · type</span>
+      <h2>one family, one weight, plus a sharpie.</h2>
+    </div>
+    <div class="type-grid">
+      <div class="specimen" aria-hidden="true"><span class="h">8.7</span><small>obsessed. the dumpling spot on eldridge.</small></div>
+      <dl>
+        <div><dt>hedvig letters serif</dt><dd><b>The wordmark, place names, big scores, and your own words.</b> It's already the app's serif, quirky but calm. One weight, always.</dd></div>
+        <div><dt>hedvig letters sans</dt><dd><b>Everything else.</b> Buttons, labels, body copy. Hierarchy comes from size and ink, never bold, same as the app.</dd></div>
+        <div><dt>nanum pen script</dt><dd><b>Marketing only.</b> Scribbles on posters and stickers, like a note on a napkin. <span class="hand">sit at the bar</span></dd></div>
+        <div><dt>fragment mono</dt><dd><b>The receipt details.</b> Dates, neighborhoods, prices. "BUSHWICK · SEP 12 · $12.99"</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- VOICE -->
+<section class="night" id="voice">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>07</i> · voice</span>
+      <h2>talk about places like you talk about people.</h2>
+      <p class="lede">lowercase, short, a little dramatic, never mean. we borrow the words she already uses for dating and friendship, and make them the names of features.</p>
+    </div>
+    <div class="lex">
+      <div><span class="w pk">pinky</span><span class="m">a dare. you send a place, she swears she'll go.</span><span class="u">"mo sent you a pinky."</span></div>
+      <div><span class="w pk">jinx</span><span class="m">you've both been, and you both loved it.</span><span class="u">"jinx. you both gave lilia a 9."</span></div>
+      <div><span class="w">dibs</span><span class="m">save a place for later. your list.</span><span class="u">"dibs on lilia."</span></div>
+      <div><span class="w">your type</span><span class="m">your 9s and 10s.</span><span class="u">"candlelit. cash only. your type."</span></div>
+      <div><span class="w">the ick</span><span class="m">anything 3 or under.</span><span class="u">"the ick. noted."</span></div>
+      <div><span class="w">situationship</span><span class="m">four visits, still a 6.</span><span class="u">"we're not judging."</span></div>
+      <div><span class="w">your ex</span><span class="m">dropped three points or more.</span><span class="u">"lilia used to be a 9. what happened."</span></div>
+      <div><span class="w">era</span><span class="m">five places in one neighborhood.</span><span class="u">"you're in your greenpoint era."</span></div>
+    </div>
+    <div class="voice2">
+      <div class="pushes" aria-label="notification examples">
+        <div class="push"><svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#F6F4F0"/><svg x="30" y="30" width="140" height="140" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#FF5C9D"><use href="#swear"/></svg></svg><div><b>pinky</b><span>mo sent you a pinky. the dumpling spot on eldridge.</span></div><time>now</time></div>
+        <div class="push"><svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#F6F4F0"/><svg x="30" y="30" width="140" height="140" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#FF5C9D"><use href="#swear"/></svg></svg><div><b>pinky</b><span>at lucali? how is it?</span></div><time>9:41</time></div>
+        <div class="push"><svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#F6F4F0"/><svg x="30" y="30" width="140" height="140" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#FF5C9D"><use href="#swear"/></svg></svg><div><b>pinky</b><span>jinx. you and ari both love devoción.</span></div><time>sat</time></div>
+        <div class="push"><svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#F6F4F0"/><svg x="30" y="30" width="140" height="140" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#FF5C9D"><use href="#swear"/></svg></svg><div><b>pinky</b><span>5 places in greenpoint. you're in your era.</span></div><time>fri</time></div>
+      </div>
+      <div class="saydont">
+        <div><span class="label">we say</span><ul><li>have you been?</li><li>what did you think?</li><li>the places you chose</li><li>your friends' maps</li><li>pinky swear you'll go</li><li>scored by people who went</li></ul></div>
+        <div class="dont"><span class="label">we never say</span><ul><li>hidden gems</li><li>leave a review</li><li>check in</li><li>your network</li><li>location data</li><li>curated, vibe-checked, foodie</li></ul></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- APP -->
+<section class="paper" id="app">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>08</i> · in the app</span>
+      <h2>three moments that make it pinky.</h2>
+    </div>
+    <div class="phones">
+      <div>
+        <div class="phone"><div class="screen s-on">
+          <span class="label">step 2 of 3</span>
+          <h4>name 3 places you'd pinky swear by.</h4>
+          <div class="row"><span>lilia</span><em style="background:#9E3420">9.4</em></div>
+          <div class="row"><span>the good bench at domino</span><em style="background:#6E1A14">10</em></div>
+          <div class="row"><span>bodega on knickerbocker</span><em style="background:#C55A30">8.2</em></div>
+          <p class="small">we'll never know where you are. only where you've been, if you tell us.</p>
+          <div class="btn">that's my type</div>
+        </div></div>
+        <p class="cap-p">onboarding</p>
+      </div>
+      <div>
+        <div class="phone"><div class="screen s-dare">
+          <i class="grid"></i>
+          <span class="ghost"><i></i>the dumpling spot on eldridge</span>
+          <div class="card">
+            <div class="who"><svg viewBox="0 0 120 120" style="--a:#1C1A17;--b:#FF5C9D" aria-hidden="true"><use href="#swear"/></svg>mo sent you a pinky</div>
+            <h4>the dumpling spot on eldridge</h4>
+            <p class="q">"get the pork and chive. cash only. tell me if it's a 10."</p>
+            <div class="yes">pinky swear</div>
+            <p class="meh">not this week</p>
+          </div>
+        </div></div>
+        <p class="cap-p">a dare: the one pink button</p>
+      </div>
+      <div>
+        <div class="phone"><div class="screen s-jinx">
+          <i class="grid"></i>
+          <span class="pin" style="top:120px;left:40px"><i style="background:#C55A30"></i>devoción</span>
+          <span class="pin" style="top:178px;left:150px"><i style="background:#8CB8E2"></i>the rooftop</span>
+          <span class="pin big" style="top:236px;left:70px"><i></i>lilia</span>
+          <div class="banner">
+            <h4>jinx<span class="dot">.</span></h4>
+            <p>you and mo both gave lilia a 9.</p>
+            <div class="faces"><i style="background:#1C1A17">j</i><i style="background:#E69F00">m</i>81% match. honestly suspicious.</div>
+          </div>
+        </div></div>
+        <p class="cap-p">a jinx: when your maps meet</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CAMPAIGN -->
+<section class="paper" id="campaign" style="background:#FBF8F4">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>09</i> · launch campaign</span>
+    </div>
+    <p class="camp-line">pinky swear you'll go<span class="dot">.</span></p>
+    <div class="lines">
+      <div><b>the group chat, but it's a map.</b><span>what it is, in one line.</span></div>
+      <div><b>new in town? same.</b><span>for the first-year girls.</span></div>
+      <div><b>we never know where you are.</b><span>only where you've been, if you tell us.</span></div>
+    </div>
+
+    <div class="posters">
+      <article class="poster pp-notes">
+        <div class="bar"><span>‹ notes</span><span>done</span></div>
+        <h5>places i'd pinky swear by</h5>
+        <span class="tm">october 9, 2026 at 2:14 am</span>
+        <ul>
+          <li>lilia (sit at the bar) <em>9.4</em></li>
+          <li>the good bench at domino <em>10</em></li>
+          <li>bodega on knickerbocker. he knows my order <em>8.2</em></li>
+          <li>rooftop w the $24 spritz <em>2.1</em></li>
+        </ul>
+        <span class="scr">the ick ↑</span>
+        <div class="ft"><span>the group chat, but it's a map.</span><b>pinky<span class="dot">.</span></b></div>
+      </article>
+      <article class="poster pp-score">
+        <div class="top"><span>lower east side</span><span>sep</span></div>
+        <span class="n">8.7</span>
+        <span class="w">obsessed</span>
+        <p class="pl">the dumpling spot on eldridge</p>
+        <p class="q">"cash only. go with someone you like."</p>
+        <div class="ft"><span>pinky swear you'll go.</span><b>pinky<span class="dot">.</span></b></div>
+      </article>
+      <article class="poster pp-ick">
+        <div class="top label" style="display:flex;justify-content:space-between"><span>midtown</span><span>jul</span></div>
+        <span class="n">2.1</span>
+        <h5>the ick<span class="dot">.</span></h5>
+        <p class="pl">the rooftop with the $24 spritz.</p>
+        <div class="ft"><span>honest is the point.</span><b>pinky<span class="dot">.</span></b></div>
+      </article>
+      <article class="poster pp-jinx">
+        <svg class="hk" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#F6F4F0" aria-hidden="true"><use href="#swear"/></svg>
+        <h5>jinx.</h5>
+        <p>you and mo both gave lilia a 9.</p>
+        <div class="ft"><span>where your maps meet.</span><b>pinky.</b></div>
+      </article>
+    </div>
+
+    <div class="sheet" aria-label="sticker sheet">
+      <span class="label">sticker sheet · bathroom mirrors, laptops, phone cases</span>
+      <span class="stk circle" style="left:5%;top:22%;--s:138px;--r:-8deg;background:var(--pinky);color:var(--ink);font-size:21px">pinky swear</span>
+      <span class="stk star" style="left:24%;top:46%;--s:132px;--r:12deg;background:var(--h9);color:#fff;font-size:22px">dibs</span>
+      <span class="stk hand-t" style="left:26%;top:16%;--r:-5deg;background:var(--paper);color:var(--pinky);font-size:34px">jinx!</span>
+      <span class="stk" style="left:44%;top:26%;--r:6deg;background:#BFD9F2;color:var(--ink);font-size:22px">the ick</span>
+      <span class="stk circle" style="left:46%;top:52%;--s:124px;--r:-10deg;background:var(--h10);color:#fff;font-size:18px">9.4<br>obsessed</span>
+      <span class="stk" style="left:62%;top:16%;--r:-6deg;background:var(--ink);color:var(--paper)">lowkey a 10</span>
+      <span class="stk mono-t" style="left:66%;top:44%;--r:4deg;background:var(--blush);color:var(--ink)">new in town</span>
+      <span class="stk" style="left:61%;top:72%;--r:-3deg;background:#fff;color:var(--ink);box-shadow:0 0 0 5px var(--ink),0 14px 26px -12px rgba(28,26,23,.45);font-size:15px">we never know where you are</span>
+      <span class="stk circle" style="left:83%;top:20%;--s:118px;--r:10deg;background:var(--paper);color:var(--ink);box-shadow:0 0 0 5px var(--pinky),0 14px 26px -12px rgba(28,26,23,.45)"><svg viewBox="0 0 120 120" style="--a:#1C1A17;--b:#FF5C9D;width:70px" aria-hidden="true"><use href="#swear"/></svg></span>
+      <span class="stk" style="left:81%;top:60%;--r:8deg;background:#F6C14E;color:var(--ink)">situationship</span>
+    </div>
+
+    <div class="merch">
+      <div class="m-tote">
+        <div class="stage"><div class="tote"><p>PINKY SWEAR</p><p>PINKY SWEAR</p><p>PINKY SWEAR</p><svg viewBox="0 0 120 120" style="--a:#FF5C9D;--b:#FF5C9D" aria-hidden="true"><use href="#swear"/></svg><small>YOU'LL GO · HAVE A NICE DAY</small></div></div>
+        <h3>the thank-you bag.</h3>
+        <p>the bag every bodega hands you, rewritten. a canvas tote at partner spots and the launch party. the most new york object we can make.</p>
+      </div>
+      <div class="m-ring">
+        <div class="stage">
+          <svg viewBox="0 0 220 220" width="210" aria-label="pinky ring">
+            <ellipse cx="110" cy="128" rx="64" ry="60" fill="none" stroke="#C9A35A" stroke-width="14"/>
+            <ellipse cx="110" cy="128" rx="64" ry="60" fill="none" stroke="#E8C77E" stroke-width="5" stroke-dasharray="90 400" stroke-dashoffset="-40" opacity=".8"/>
+            <rect x="74" y="44" width="72" height="50" rx="16" fill="#C9A35A"/>
+            <rect x="80" y="49" width="60" height="40" rx="12" fill="#FF5C9D"/>
+            <text x="110" y="76" text-anchor="middle" font-family="Fragment Mono, monospace" font-size="15" fill="#1C1A17">No. 001</text>
+          </svg>
+        </div>
+        <h3>the founding pinky ring.</h3>
+        <p>the first 100 members get a gold pinky ring with pink enamel, numbered. it's how you know someone was here first. about $12 a ring.</p>
+      </div>
+      <div class="m-nail">
+        <div class="stage"><div class="hand-nails" aria-label="four bare nails and one pink pinky nail"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <h3>#pinkynail</h3>
+        <p>members paint just the pinky nail pink. a free pinky at partner nail salons during launch month. it's the secret handshake, and it photographs.</p>
+      </div>
+    </div>
+
+    <div class="tiktok">
+      <div class="tt v1"><span class="tag">series · pinky nail check</span><p class="hook"><span>pinky nail check. who's been where this week</span></p><p>friends hold up pinkies, each one shows their latest 9 on the map.</p></div>
+      <div class="tt v2"><span class="tag">series · jinx test</span><p class="hook"><span>me and my roommate did the jinx test. 41% match.</span></p><p>the reveal number, then a pinky to settle it.</p></div>
+      <div class="tt v3"><span class="tag">series · situationships</span><p class="hook"><span>ranking my situationship spots</span></p><p>the places you keep going back to that are, honestly, a 6.</p></div>
+      <div class="tt v4"><span class="tag">series · borders</span><p class="hook"><span>where does williamsburg end. fight me.</span></p><p>pan the map across the line and watch the neighborhood change.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ROLLOUT -->
+<section class="night">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>10</i> · rollout</span>
+      <h2>small circle first. then the city.</h2>
+    </div>
+    <div class="roll">
+      <div class="ph"><div class="when"><span class="label">now – nov 15</span><b>lock it in</b></div><ul><li>trademark search for pinky in our category; claim @pinky.nyc and pinky domains</li><li>icon and splash in the next build</li><li>a waitlist page: "pinky swear you'll come"</li></ul><p class="gate"><b>ready when:</b> name cleared, icon on testflight, 100 names on the list</p></div>
+      <div class="ph"><div class="when"><span class="label">nov 16 – dec 31</span><b>founding 100</b></div><ul><li>invite only, and only by pinky: a friend has to dare you in</li><li>everyone gets a numbered ring and a free pinky nail</li><li>their real places become the posters and the first videos</li><li>founding night at a partner bar</li></ul><p class="gate"><b>needs:</b> sign-in, friends' maps and dares on testflight</p></div>
+      <div class="ph"><div class="when"><span class="label">jan 2027</span><b>launch</b></div><ul><li>"pinky swear you'll go." on the app store</li><li>stickers, coasters and totes at 10 partner spots, each with a dare code</li><li>press angle: the social map that never knows where you are</li></ul><p class="gate"><b>needs:</b> onboarding, app store page, the dare web page</p></div>
+      <div class="ph"><div class="when"><span class="label">feb – may</span><b>jinx season</b></div><ul><li>jinx test and situationship videos on a steady beat</li><li>"top 10 in your neighborhood," from people who actually went</li></ul><p class="gate"><b>needs:</b> the leaderboard live</p></div>
+      <div class="ph"><div class="when"><span class="label">jun – sep</span><b>new in town</b></div><ul><li>moving season: the biggest wave of new girls in the city</li><li>"your first summer" cards, made to post</li></ul><p class="gate"><b>needs:</b> rewind</p></div>
+    </div>
+    <div class="money">
+      <div><span class="label">what we watch</span><div class="kv" style="margin-top:12px">
+        <div><span>waitlist by dec 31</span><b>1,000</b></div>
+        <div><span>founding members with 20+ places</span><b>80 of 100</b></div>
+        <div><span>pinkies sent per active user, per month</span><b>2+</b></div>
+        <div><span>pinky to a non-user, then sign-up</span><b>25%+</b></div>
+        <div><span>weekly active pinners by mar 31</span><b>2,500</b></div>
+      </div></div>
+      <div><span class="label">what it costs, through launch</span><div class="kv" style="margin-top:12px">
+        <div><span>100 founding pinky rings</span><b>$1,200</b></div>
+        <div><span>stickers, coasters, totes</span><b>$700</b></div>
+        <div><span>founding night</span><b>$800</b></div>
+        <div><span>nail salon partners (or trade)</span><b>$300</b></div>
+        <div><span>domains, handles, contingency</span><b>$300</b></div>
+        <div class="tot"><span>total</span><b>$3,300</b></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- DECIDE -->
+<section class="paper" id="decide">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><i>11</i> · your call</span>
+      <h2>four yeses and i start building.</h2>
+    </div>
+    <div class="asks">
+      <div class="ask"><span class="label">1 · icon</span><h3>the swear on paper (a)?</h3><p>replaces the expo placeholder in the next build. b and c stay as alternates.</p></div>
+      <div class="ask"><span class="label">2 · pink in the app</span><h3>two exceptions to "never pink"?</h3><p>the pinky swear button on a dare and the jinx ring. scores and everything else stay ink and earth.</p></div>
+      <div class="ask"><span class="label">3 · the words</span><h3>pinky, jinx, dibs as feature names?</h3><p>dares become pinkies, shared loves become jinxes, your list becomes dibs.</p></div>
+      <div class="ask"><span class="label">4 · founding 100</span><h3>rings, nails, about $3,300?</h3><p>can you name the first 30 girls to dare in?</p></div>
+    </div>
+    <div class="next">
+      <span class="label" style="padding-block:13px">what i build next</span>
+      <div><span class="mono">→</span><span><b>app icon and splash</b> at every size, swapped into the app</span></div>
+      <div><span class="mono">→</span><span><b>rename to pinky in the app</b>: name, permission text, notifications, share text</span></div>
+      <div><span class="mono">→</span><span><b>the waitlist page</b>, "pinky swear you'll come"</span></div>
+      <div><span class="mono">→</span><span><b>the dare page</b> a non-user opens from a text</span></div>
+      <div><span class="mono">→</span><span><b>print-ready sticker sheet and tote art</b></span></div>
+      <div><span class="mono">→</span><span><b>six app store screenshots</b></span></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap"><span class="wm-f">pinky<span class="dot">.</span></span><span>brand book v2 · oct 2026 · name pending trademark search</span></div>
+</footer>
+
+<script>
+(() => {
+  // Score colors, straight from app/src/lib/heat.ts (earth tones, never pink).
+  const STOPS = [['#E4EEF8','#1C2733'],['#CFE1F3','#1C2733'],['#B2D0EC','#1C2733'],['#8CB8E2','#1C2733'],['#4F8FCC','#FFFFFF'],['#B8B2A8','#1C2733'],['#EBC48E','#3A2408'],['#DE9150','#3A1A08'],['#C55A30','#FFFFFF'],['#9E3420','#FFFFFF'],['#6E1A14','#FFFFFF']];
+  const WORDS = ['never again','rough','not for me','meh','okay','fine','pretty good','good','great','obsessed','perfect'];
+  const heat = document.getElementById('heat');
+  STOPS.forEach(([fill, ink], i) => {
+    const d = document.createElement('div');
+    d.style.background = fill; d.style.color = ink;
+    const b = document.createElement('b'); b.textContent = i;
+    const s = document.createElement('span'); s.textContent = WORDS[i];
+    d.append(b, s); heat.appendChild(d);
+  });
+})();
+</script>

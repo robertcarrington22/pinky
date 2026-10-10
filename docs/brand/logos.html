@@ -1,0 +1,373 @@
+<title>Pinky Wordmarks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Instrument+Serif:ital@0;1&family=Gloock&family=Bodoni+Moda:ital,wght@1,700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,600,0..100,0..1&family=Caprasimo&family=Young+Serif&family=Cormorant+Garamond:wght@300&family=Italiana&family=Syne:wght@800&family=Unbounded:wght@700;800&family=Archivo:wdth,wght@62..125,800..900&family=Big+Shoulders+Display:wght@900&family=Funnel+Display:wght@800&family=Dela+Gothic+One&family=Rubik:wght@800&family=Comfortaa:wght@700&family=Josefin+Sans:wght@300&family=Major+Mono+Display&family=Manrope:wght@800&family=Plus+Jakarta+Sans:wght@800&family=Fragment+Mono&family=Outfit:wght@600&family=Shrikhand&family=Yellowtail&family=Bagel+Fat+One&family=Instrument+Sans:wght@400;600&family=Nanum+Pen+Script&family=Nanum+Brush+Script&family=Caveat:wght@600&family=Reenie+Beanie&family=Gochi+Hand&family=Permanent+Marker&family=Kalam:wght@400&family=Shadows+Into+Light&family=Gaegu:wght@700&family=Sedgwick+Ave&family=Covered+By+Your+Grace&family=Patrick+Hand&family=Mynerve&family=Homemade+Apple&family=Rock+Salt&display=swap">
+<style>
+/* Layout: a contact sheet of wordmarks. Controls up top recolor every option live; each card is numbered so Robert can answer with numbers. */
+:root {
+  --page: #EEECE8;
+  --ui: #1C1A17;
+  --ui-2: #6B675F;
+  --ui-3: #9C978E;
+  --rule: rgba(28,26,23,0.12);
+  --card: #F6F4F0;
+  --word: #1C1A17;
+  --acc: #1C1A17;
+  --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Fragment Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--ui); font: 400 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: clamp(16px, 3vw, 36px); }
+h1, h2 { margin: 0; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ui); outline-offset: 3px; border-radius: 6px; }
+.label { font: 400 11.5px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ui-3); }
+
+header { padding-block: clamp(36px, 6vw, 64px) 22px; }
+header .wrap { display: grid; gap: 14px; }
+header h1 { font-size: clamp(30px, 4.4vw, 52px); line-height: 1.02; max-width: 22ch; }
+header p { color: var(--ui-2); max-width: 66ch; font-size: 17px; }
+
+.controls { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; background: color-mix(in srgb, var(--page) 90%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-block: 1px solid var(--rule); }
+.controls .wrap { display: flex; flex-wrap: wrap; gap: 10px 26px; padding-block: 12px; align-items: center; }
+.ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ctl > .label { margin-right: 2px; }
+.chip { width: 28px; height: 28px; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px rgba(28,26,23,.18); position: relative; }
+.chip[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(28,26,23,.18), 0 0 0 2px var(--page), 0 0 0 4px var(--ui); }
+.seg { display: inline-flex; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--rule); padding: 3px; background: #fff; }
+.seg button { border: 0; background: transparent; padding: 6px 11px; border-radius: 999px; font: 600 13px/1 var(--sans); color: var(--ui-2); }
+.seg button[aria-pressed="true"] { background: var(--ui); color: #fff; }
+.picks { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ui-2); }
+.picks b { color: var(--ui); font-weight: 600; }
+.picks button { border: 0; background: var(--ui); color: #fff; padding: 8px 12px; border-radius: 999px; font: 600 13px/1 var(--sans); }
+@media (max-width: 760px) { .picks { margin-left: 0; width: 100%; } }
+
+main { padding-block: 26px 72px; }
+.sec { margin-top: 44px; display: grid; gap: 14px; }
+.sec:first-child { margin-top: 0; }
+.sec h2 { font-size: clamp(22px, 2.6vw, 28px); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.sec h2 small { font: 400 14px/1.4 var(--sans); color: var(--ui-2); letter-spacing: 0; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 980px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+
+.card { background: var(--card); border-radius: 16px; display: grid; grid-template-rows: 1fr auto; min-height: 238px; overflow: hidden; box-shadow: 0 0 0 1px var(--rule); position: relative; min-width: 0; transition: box-shadow .15s; }
+.card.on { box-shadow: 0 0 0 2px var(--ui); }
+.stage { display: grid; place-items: center; padding: 30px 22px 18px; min-width: 0; overflow: hidden; }
+.wm { color: var(--word); white-space: nowrap; line-height: 1; display: inline-block; font-size: 88px; font-kerning: normal; }
+.wm .a { color: var(--acc); }
+.foot { display: flex; align-items: center; gap: 10px; padding: 10px 12px 12px 16px; border-top: 1px solid color-mix(in srgb, var(--word) 12%, transparent); color: var(--word); }
+.foot .n { font: 400 12px/1 var(--mono); opacity: .55; min-width: 2.2em; }
+.foot .t { font-size: 13.5px; line-height: 1.3; min-width: 0; flex: 1; }
+.foot .t b { font-weight: 600; display: block; }
+.foot .t span { opacity: .65; }
+.star { border: 0; background: transparent; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--word); opacity: .5; flex: none; }
+.star:hover { opacity: 1; }
+.star[aria-pressed="true"] { opacity: 1; }
+.star svg { width: 20px; height: 20px; }
+.star[aria-pressed="true"] svg path { fill: currentColor; }
+.rec { position: absolute; left: 14px; top: 12px; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--word); opacity: .7; }
+
+/* treatments */
+.i-wrap { position: relative; display: inline-block; }
+.i-dot { position: absolute; left: 50%; width: .17em; height: .17em; border-radius: 50%; background: var(--acc); transform: translateX(-50%); }
+.i-drop { position: absolute; width: .16em; height: .16em; border-radius: 50%; background: var(--acc); bottom: .02em; left: 100%; margin-left: .02em; }
+.deg { font-size: .62em; vertical-align: .62em; margin-left: .02em; color: var(--acc); }
+.stack { display: grid; line-height: .82; }
+.outline { color: transparent !important; -webkit-text-stroke: .025em var(--word); }
+
+.duo { display: grid; gap: .1em; justify-items: center; }
+.hero-j { background: #fff; border-radius: 20px; box-shadow: 0 0 0 1px var(--rule); padding: clamp(28px, 5vw, 56px); display: grid; gap: 22px; margin-bottom: 8px; }
+.hero-j .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .hero-j .pair { grid-template-columns: 1fr; } }
+.hero-j .big { display: grid; place-items: center; min-height: 260px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--rule); padding: 20px; overflow: hidden; min-width: 0; }
+.hero-j .big span.w { font: 400 clamp(130px, 17vw, 230px)/.9 'Nanum Pen Script', cursive; color: #111; white-space: nowrap; }
+.hero-j .big .p { color: #FF5C9D; }
+.hero-j .cap { font: 400 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ui-3); text-align: center; margin-top: 8px; }
+.hero-j .row2 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .hero-j .row2 { grid-template-columns: 1fr; } }
+.hero-j .mini { border-radius: 14px; min-height: 150px; display: grid; place-items: center; padding: 16px; overflow: hidden; min-width: 0; }
+.hero-j .mini span { font: 400 92px/.9 'Nanum Pen Script', cursive; white-space: nowrap; }
+.hero-j p.t { color: var(--ui-2); max-width: 70ch; }
+.marks .stage { padding: 26px; }
+.mk { width: 112px; height: 112px; display: grid; place-items: center; }
+.mk svg { width: 100%; height: 100%; }
+
+.note { margin-top: 48px; padding: 22px 24px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px var(--rule); display: grid; gap: 10px; max-width: 860px; }
+.note h2 { font-size: 22px; }
+.note p { color: var(--ui-2); }
+.note b { color: var(--ui); font-weight: 600; }
+footer { border-top: 1px solid var(--rule); padding-block: 28px 48px; color: var(--ui-3); font-size: 13.5px; }
+</style>
+
+<header>
+  <div class="wrap">
+    <span class="label">pinky · drawing board · oct 10, 2026</span>
+    <h1>pinky in the jinx font, then 48 more ways to write it.</h1>
+    <p>Black on white, with a pink period as the only pink, and capital P next to lowercase p everywhere. Use the bar to try other backgrounds and other pinks for the period. Star the ones you like and copy your picks, or just reply with numbers.</p>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="wrap">
+    <div class="ctl" role="group" aria-label="Period color"><span class="label">period</span><span id="acc"></span></div>
+    <div class="ctl" role="group" aria-label="Background"><span class="label">ground</span><span id="gnd"></span></div>
+    <div class="ctl"><span class="label">case</span><span class="seg" id="case" role="group" aria-label="Capitalization">
+      <button type="button" data-v="both" aria-pressed="true">P and p</button><button type="button" data-v="cap" aria-pressed="false">Pinky</button><button type="button" data-v="lower" aria-pressed="false">pinky</button><button type="button" data-v="upper" aria-pressed="false">PINKY</button>
+    </span></div>
+    <div class="picks" aria-live="polite"><span>picks: <b id="picks">none yet</b></span><button type="button" id="copy">Copy picks</button></div>
+  </div>
+</div>
+
+<main>
+  <div class="wrap">
+    <section class="hero-j" aria-labelledby="hj">
+      <span class="label" id="hj">the jinx! sticker font · nanum pen script</span>
+      <div class="pair">
+        <div><div class="big"><span class="w">pinky<span class="p">.</span></span></div><p class="cap">lowercase p</p></div>
+        <div><div class="big"><span class="w">Pinky<span class="p">.</span></span></div><p class="cap">capital P</p></div>
+      </div>
+      <div class="row2">
+        <div class="mini" style="background:#111"><span style="color:#fff">pinky<span style="color:#FF5C9D">.</span></span></div>
+        <div class="mini" style="background:#F6F4F0;box-shadow:inset 0 0 0 1px var(--rule)"><span style="color:#111">Pinky<span style="color:#FF5C9D">.</span></span></div>
+        <div class="mini" style="background:#fff;box-shadow:inset 0 0 0 1px var(--rule)"><span style="color:#111;font-size:46px">pinky swear you'll go<span style="color:#FF5C9D">.</span></span></div>
+      </div>
+      <p class="t">This is the scribbly hand from the "jinx!" sticker. It reads like a note in someone's phone or a Sharpie on a napkin. For the real logo, a designer letters "pinky." once in this style so every stroke is ours and nobody else can just type it. More handwriting in the same spirit is below as H2–H15.</p>
+    </section>
+    <div id="secs"></div>
+
+    <section class="sec marks" aria-labelledby="mk-h">
+      <h2 id="mk-h">if we want a mark <small>for the app icon and avatars. the wordmark can stand alone everywhere else.</small></h2>
+      <div class="grid" id="marks"></div>
+    </section>
+
+    <div class="note">
+      <h2>where i'd start</h2>
+      <p><b>No symbol. Just the word, black, with the pink period.</b> You're right that "pinky" is original enough. The app icon can be the wordmark itself on white, or just "p." in the same hand.</p>
+      <p><b>The handwriting direction is the most original thing here.</b> Every startup has a clean sans; almost none sign their name like a note to a friend. H1 (the jinx font) and H7 (Sedgwick Ave, a graffiti hand from the Bronx) are my picks. Whichever hand you like, the final logo gets lettered once by a designer so it's ownable.</p>
+      <p><b>If you'd rather go clean:</b> 2 and 4 are the sleekest serifs, 12 is the most app-native, 30 drops the i's dot like a pin, and 23 adds a degree sign because your scores are temperature.</p>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">All fonts here are free (Google Fonts), so any pick can ship as-is or be redrawn by hand later. Name still needs a trademark search before anything prints.</div></footer>
+
+<script>
+(() => {
+  const ACC = [
+    ['pinky', '#FF5C9D'], ['bubblegum', '#FF8FC0'], ['ballet', '#F2A9C4'], ['raspberry', '#D6246E'], ['guava', '#FF6F7D'], ['no pink', 'INK'],
+  ];
+  const GND = [
+    ['white', '#FFFFFF', '#111111'], ['paper', '#F6F4F0', '#1C1A17'], ['black', '#111111', '#FFFFFF'], ['night', '#0E0E12', '#F2EFE9'],
+  ];
+  const HAND = [
+    ['H1', 'Nanum Pen Script', 'the jinx! sticker font', "400 1.25em 'Nanum Pen Script', cursive", 1],
+    ['H2', 'Nanum Brush Script', 'same hand, brush pen', "400 1.25em 'Nanum Brush Script', cursive"],
+    ['H3', 'Reenie Beanie', 'quick sharpie scrawl', "400 1.3em 'Reenie Beanie', cursive"],
+    ['H4', 'Caveat', 'neat handwriting, a little bold', "600 1.05em 'Caveat', cursive"],
+    ['H5', 'Gochi Hand', 'bubbly marker', "400 1em 'Gochi Hand', cursive"],
+    ['H6', 'Permanent Marker', 'thick marker, loud', "400 .9em 'Permanent Marker', cursive"],
+    ['H7', 'Sedgwick Ave', 'bronx-born graffiti hand', "400 1em 'Sedgwick Ave', cursive", 1],
+    ['H8', 'Shadows Into Light', 'thin, airy pen', "400 1em 'Shadows Into Light', cursive"],
+    ['H9', 'Covered By Your Grace', 'scribbled in class', "400 1.05em 'Covered By Your Grace', cursive"],
+    ['H10', 'Gaegu', 'round, cute, soft', "700 1.05em 'Gaegu', cursive"],
+    ['H11', 'Kalam', 'tidy felt-tip', "400 .95em 'Kalam', cursive"],
+    ['H12', 'Patrick Hand', 'comic-book print', "400 1em 'Patrick Hand', cursive"],
+    ['H13', 'Mynerve', 'loose ballpoint', "400 1em 'Mynerve', cursive"],
+    ['H14', 'Homemade Apple', 'real cursive, signature-like', "400 .7em 'Homemade Apple', cursive"],
+    ['H15', 'Rock Salt', 'rough, punk-flyer marker', "400 .62em 'Rock Salt', cursive"],
+  ];
+  // [n, section, label, note, css font, default case, treatment, extra css, myPick]
+  const L = [
+    // Quiet serifs
+    [1, 's', 'Hedvig serif + period', 'v2, for reference', "400 1em 'Hedvig Letters Serif', Georgia, serif", 'lower', 'dot', 'letter-spacing:-0.065em'],
+    [2, 's', 'Instrument Serif', 'fashion-week quiet', "400 1em 'Instrument Serif', Georgia, serif", 'cap', 'plain', 'letter-spacing:-0.035em;font-size:1.12em', 1],
+    [3, 's', 'Instrument Serif italic', 'softer, a little flirty', "italic 400 1em 'Instrument Serif', Georgia, serif", 'lower', 'plain', 'letter-spacing:-0.03em;font-size:1.15em'],
+    [4, 's', 'Gloock', 'high contrast, magazine cover', "400 1em 'Gloock', Georgia, serif", 'cap', 'plain', 'letter-spacing:-0.03em', 1],
+    [5, 's', 'Bodoni Moda italic', 'vogue, but downtown', "italic 700 1em 'Bodoni Moda', Didot, serif", 'cap', 'plain', 'letter-spacing:-0.03em'],
+    [6, 's', 'Fraunces soft', 'round and a bit wonky', "600 1em 'Fraunces', Georgia, serif", 'lower', 'plain', "letter-spacing:-0.04em;font-variation-settings:'SOFT' 100,'WONK' 1,'opsz' 144"],
+    [7, 's', 'Young Serif', 'bookish, warm', "400 1em 'Young Serif', Georgia, serif", 'cap', 'plain', 'letter-spacing:-0.035em'],
+    [8, 's', 'Cormorant, spaced', 'a whisper. perfume-bottle luxury', "300 1em 'Cormorant Garamond', Georgia, serif", 'upper', 'plain', 'letter-spacing:.32em;font-size:.72em;margin-right:-.32em'],
+    [9, 's', 'Italiana, spaced', 'thin and tall, gallery signage', "400 1em 'Italiana', Georgia, serif", 'upper', 'plain', 'letter-spacing:.24em;font-size:.74em;margin-right:-.24em'],
+    // Sleek sans
+    [10, 'g', 'Syne extra bold', 'art-school startup', "800 1em 'Syne', system-ui, sans-serif", 'lower', 'plain', 'letter-spacing:-0.045em'],
+    [11, 'g', 'Archivo expanded', 'wide, confident, very 2026', "900 1em 'Archivo', system-ui, sans-serif", 'lower', 'plain', "letter-spacing:-0.04em;font-stretch:125%;font-variation-settings:'wdth' 125"],
+    [12, 'g', 'Unbounded', 'rounded and wide, app-native', "800 1em 'Unbounded', system-ui, sans-serif", 'lower', 'plain', 'letter-spacing:-0.05em;font-size:.86em', 1],
+    [13, 'g', 'Funnel Display', 'quirky modern grotesk', "800 1em 'Funnel Display', system-ui, sans-serif", 'lower', 'plain', 'letter-spacing:-0.045em'],
+    [14, 'g', 'Manrope', 'clean fintech-sleek', "800 1em 'Manrope', system-ui, sans-serif", 'lower', 'plain', 'letter-spacing:-0.055em'],
+    [15, 'g', 'Plus Jakarta', 'friendly, geometric', "800 1em 'Plus Jakarta Sans', system-ui, sans-serif", 'cap', 'plain', 'letter-spacing:-0.05em'],
+    [16, 'g', 'Outfit', 'soft geometric, airy', "600 1em 'Outfit', system-ui, sans-serif", 'lower', 'plain', 'letter-spacing:-0.04em'],
+    [17, 'g', 'Josefin light, spaced', '1920s, barely there', "300 1em 'Josefin Sans', system-ui, sans-serif", 'lower', 'plain', 'letter-spacing:.14em;font-size:.86em;margin-right:-.14em'],
+    // New York and loud
+    [18, 'n', 'Archivo condensed', 'tall deli-sign letters', "900 1em 'Archivo', system-ui, sans-serif", 'upper', 'plain', "letter-spacing:-0.01em;font-stretch:62%;font-variation-settings:'wdth' 62;font-size:1.2em"],
+    [19, 'n', 'Big Shoulders', 'subway and street signage', "900 1em 'Big Shoulders Display', Impact, sans-serif", 'upper', 'plain', 'letter-spacing:.01em;font-size:1.15em'],
+    [20, 'n', 'Dela Gothic', 'blunt, heavy, japanese-poster energy', "400 1em 'Dela Gothic One', Impact, sans-serif", 'lower', 'plain', 'letter-spacing:-0.04em;font-size:.9em'],
+    [21, 'n', 'Caprasimo', 'chunky retro, soda-can era', "400 1em 'Caprasimo', Georgia, serif", 'lower', 'plain', 'letter-spacing:-0.03em'],
+    [22, 'n', 'Shrikhand', 'nail-salon window', "400 1em 'Shrikhand', Georgia, serif", 'lower', 'plain', 'letter-spacing:-0.01em'],
+    // Ideas
+    [23, 'i', 'pinky°', 'your scores are temperature. the degree sign says it', "800 1em 'Manrope', system-ui, sans-serif", 'lower', 'degree', 'letter-spacing:-0.05em', 1],
+    [24, 'i', 'colored i-dot', 'one dot of color, nothing else', "800 1em 'Unbounded', system-ui, sans-serif", 'lower', 'idot', 'letter-spacing:-0.05em;font-size:.86em'],
+    [25, 'i', 'pnky', 'startup vowel-drop, like tumblr', "800 1em 'Syne', system-ui, sans-serif", 'lower', 'pnky', 'letter-spacing:-0.04em'],
+    [26, 'i', 'pinky_', 'username energy', "400 1em 'Fragment Mono', ui-monospace, monospace", 'lower', 'under', 'letter-spacing:-0.06em;font-size:.9em'],
+    [27, 'i', 'pinky.nyc', 'the domain is the logo', "600 1em 'Outfit', system-ui, sans-serif", 'lower', 'nyc', 'letter-spacing:-0.04em;font-size:.82em'],
+    [28, 'i', 'stacked', 'pin over ky, a little block', "900 1em 'Archivo', system-ui, sans-serif", 'lower', 'stack', "letter-spacing:-0.045em;font-stretch:125%;font-variation-settings:'wdth' 125"],
+    [29, 'i', 'outline', 'hollow letters, like a want-to-go pin', "800 1em 'Unbounded', system-ui, sans-serif", 'upper', 'outline', 'letter-spacing:-0.03em;font-size:.72em'],
+    [30, 'i', 'dropped dot', "the i's dot fell to the ground, like dropping a pin", "600 1em 'Outfit', system-ui, sans-serif", 'lower', 'idrop', 'letter-spacing:-0.035em', 1],
+    [31, 'i', 'Hedvig sans', "the app's own sans, plain and quiet", "400 1em 'Hedvig Letters Sans', system-ui, sans-serif", 'lower', 'dot', 'letter-spacing:-0.05em'],
+    [32, 'i', 'Major Mono', 'lower and capital letters mixed, odd on purpose', "400 1em 'Major Mono Display', ui-monospace, monospace", 'lower', 'plain', 'letter-spacing:-0.04em;font-size:.86em'],
+    [33, 'i', 'neon script', 'the bar sign at 1am', "400 1em 'Yellowtail', cursive", 'cap', 'plain', 'font-size:1.15em'],
+  ];
+  [...HAND].reverse().forEach(([id, label, note, font, mine]) => L.unshift([id, 'h', label, note, font, 'lower', 'dot', '', mine]));
+  const SECS = [['h', 'handwritten, like the jinx font', 'notes app, sharpie, napkin.'], ['s', 'quiet serifs', 'lowkey, grown-up, fashion-adjacent.'], ['g', 'sleek sans', 'modern startup, app-native.'], ['n', 'new york and loud', 'signage, deli, retro. the funky end.'], ['i', 'one idea each', 'a small twist that makes the name its own.']];
+  const byId = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+
+  const state = { acc: 0, gnd: 0, cas: 'both', picks: [] };
+  try { const s = JSON.parse(localStorage.getItem('pinky-logos-2') || 'null'); if (s) Object.assign(state, s); } catch (e) {}
+
+  const esc = (s) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  function word(cas) { return cas === 'upper' ? 'PINKY' : cas === 'cap' ? 'Pinky' : 'pinky'; }
+  function markup(t, cas) {
+    const w = word(cas);
+    switch (t) {
+      case 'dot': return esc(w) + '<span class="a">.</span>';
+      case 'degree': return esc(w) + '<span class="deg" style="color:var(--word)">°</span>';
+      case 'under': return esc(w) + '_';
+      case 'nyc': return esc(w) + '<span class="a">.</span>nyc';
+      case 'pnky': return esc(w.replace(/i/i, '')) + '<span class="a">.</span>';
+      case 'stack': return '<span class="stack"><span>' + esc(w.slice(0, 3)) + '</span><span>' + esc(w.slice(3)) + '<span class="a">.</span></span></span>';
+      case 'plain': return esc(w) + '<span class="a">.</span>';
+      case 'idot':
+      case 'idrop':
+        if (cas === 'upper') return esc(w) + '<span class="a">.</span>';
+        return esc(w[0]) + '<span class="i-wrap">ı<i class="' + (t === 'idot' ? 'i-dot' : 'i-drop') + '"' + (t === 'idot' ? ' style="top:.06em"' : '') + '></i></span>' + esc(w.slice(2));
+      default: return esc(w);
+    }
+  }
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  function build() {
+    const root = document.getElementById('secs');
+    SECS.forEach(([k, t, s]) => {
+      const sec = document.createElement('section'); sec.className = 'sec';
+      sec.innerHTML = `<h2>${t} <small>${s}</small></h2><div class="grid"></div>`;
+      const grid = sec.querySelector('.grid');
+      L.filter(x => x[1] === k).forEach(x => {
+        const [n, , label, note, font, , , extra, mine] = x;
+        const c = document.createElement('article'); c.className = 'card'; c.dataset.n = n;
+        c.innerHTML = `${mine ? '<span class="rec">my pick</span>' : ''}<div class="stage"><span class="wm" style="font:${font};${extra}"></span></div>
+          <div class="foot"><span class="n">${String(n).padStart(2, '0')}</span><span class="t"><b></b><span></span></span><button type="button" class="star" aria-pressed="false">${STAR}</button></div>`;
+        c.querySelector('.t b').textContent = label;
+        c.querySelector('.t span').textContent = note;
+        const st = c.querySelector('.star');
+        st.setAttribute('aria-label', 'Star option ' + n);
+        st.addEventListener('click', () => {
+          const i = state.picks.indexOf(n);
+          if (i >= 0) state.picks.splice(i, 1); else state.picks.push(n);
+          state.picks.sort(byId); save(); paintPicks();
+        });
+        grid.appendChild(c);
+      });
+      root.appendChild(sec);
+    });
+    const MARKS = [
+      ['M1', 'degree ring', 'the ° alone, as a ring', '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="none" stroke="var(--acc)" stroke-width="13"/></svg>'],
+      ['M2', 'the dot', 'one round pin, nothing else', '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="26" fill="var(--acc)"/></svg>'],
+      ['M3', 'p.', 'the first letter and a dot', `<svg viewBox="0 0 100 100"><text x="18" y="74" font-family="Instrument Serif, Georgia, serif" font-size="92" fill="var(--word)">p</text><circle cx="76" cy="70" r="8" fill="var(--acc)"/></svg>`],
+      ['M4', 'dropped ı', "the i with its dot on the ground", `<svg viewBox="0 0 100 100"><rect x="38" y="30" width="13" height="44" rx="6.5" fill="var(--word)"/><circle cx="66" cy="67" r="7.5" fill="var(--acc)"/></svg>`],
+      ['M5', 'one pinky', 'a single hooked stroke', '<svg viewBox="0 0 100 100"><path d="M36 84 V44 A16 16 0 0 1 68 44 V54" fill="none" stroke="var(--word)" stroke-width="12" stroke-linecap="round"/><circle cx="68" cy="72" r="6" fill="var(--acc)"/></svg>'],
+      ['M6', 'rounded p', 'app-icon block letter', `<svg viewBox="0 0 100 100"><rect x="14" y="14" width="72" height="72" rx="20" fill="var(--word)"/><text x="31" y="70" font-family="Unbounded, system-ui, sans-serif" font-weight="800" font-size="52" fill="var(--card)">p</text></svg>`],
+    ];
+    const mroot = document.getElementById('marks');
+    MARKS.forEach(([id, label, note, svg]) => {
+      const c = document.createElement('article'); c.className = 'card'; c.dataset.n = id;
+      c.innerHTML = `<div class="stage"><span class="mk">${svg}</span></div><div class="foot"><span class="n">${id}</span><span class="t"><b></b><span></span></span><button type="button" class="star" aria-pressed="false" aria-label="Star mark ${id}">${STAR}</button></div>`;
+      c.querySelector('.t b').textContent = label;
+      c.querySelector('.t span').textContent = note;
+      c.querySelector('.star').addEventListener('click', () => {
+        const i = state.picks.indexOf(id);
+        if (i >= 0) state.picks.splice(i, 1); else state.picks.push(id);
+        state.picks.sort(byId); save(); paintPicks();
+      });
+      mroot.appendChild(c);
+    });
+
+    const acc = document.getElementById('acc');
+    ACC.forEach(([name, hex], i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
+      b.style.background = hex === 'INK' ? 'linear-gradient(135deg, #111 50%, #fff 50%)' : hex;
+      b.setAttribute('aria-label', 'Period color ' + name); b.title = name;
+      b.addEventListener('click', () => { state.acc = i; save(); paint(); });
+      acc.appendChild(b);
+    });
+    const gnd = document.getElementById('gnd');
+    GND.forEach(([name, bg], i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.style.background = bg;
+      b.setAttribute('aria-label', 'Ground ' + name); b.title = name;
+      b.addEventListener('click', () => { state.gnd = i; save(); paint(); });
+      gnd.appendChild(b);
+    });
+    document.querySelectorAll('#case button').forEach(b => b.addEventListener('click', () => { state.cas = b.dataset.v; save(); paint(); }));
+    document.getElementById('copy').addEventListener('click', async () => {
+      const txt = state.picks.length ? 'pinky logo picks: ' + state.picks.join(', ') + ' · period ' + ACC[state.acc][0] + ' · ground ' + GND[state.gnd][0] : '';
+      const btn = document.getElementById('copy');
+      if (!txt) { btn.textContent = 'Star some first'; setTimeout(() => btn.textContent = 'Copy picks', 1400); return; }
+      try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied'; }
+      catch (e) { btn.textContent = 'Reply with: ' + state.picks.join(', '); }
+      setTimeout(() => btn.textContent = 'Copy picks', 2200);
+    });
+  }
+
+  function lum(hex) { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+
+  function paint() {
+    if (!GND[state.gnd]) state.gnd = 0;
+    if (!ACC[state.acc]) state.acc = 0;
+    const [, bg, ink] = GND[state.gnd];
+    let acc = ACC[state.acc][1];
+    if (acc === 'INK') acc = ink;
+    const r = document.documentElement.style;
+    r.setProperty('--card', bg); r.setProperty('--word', ink); r.setProperty('--acc', acc);
+    document.querySelectorAll('#acc .chip').forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.acc)));
+    document.querySelectorAll('#gnd .chip').forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.gnd)));
+    document.querySelectorAll('#case button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.cas)));
+    L.forEach(x => {
+      const [n, , , , , def, t] = x;
+      const el = document.querySelector(`.card[data-n="${n}"] .wm`);
+      if (state.cas === 'both') {
+        el.innerHTML = '<span class="duo"><span>' + markup(t, 'cap') + '</span><span>' + markup(t, 'lower') + '</span></span>';
+      } else {
+        el.innerHTML = markup(t, state.cas);
+      }
+      el.classList.toggle('outline', t === 'outline');
+    });
+    fit(); paintPicks();
+  }
+
+  function fit() {
+    document.querySelectorAll('.card .wm').forEach(el => {
+      el.style.transform = '';
+      const stage = el.parentElement;
+      const max = stage.clientWidth - 44, maxH = stage.clientHeight - 30;
+      const w = el.scrollWidth, h = el.scrollHeight;
+      const s = Math.min(1, max / w, maxH / h);
+      if (s < 1) el.style.transform = `scale(${s.toFixed(3)})`;
+    });
+  }
+  function paintPicks() {
+    document.querySelectorAll('.card').forEach(c => {
+      const n = isNaN(+c.dataset.n) ? c.dataset.n : +c.dataset.n;
+      const on = state.picks.includes(n);
+      c.classList.toggle('on', on);
+      c.querySelector('.star').setAttribute('aria-pressed', String(on));
+    });
+    document.getElementById('picks').textContent = state.picks.length ? state.picks.join(', ') : 'none yet';
+  }
+  function save() { try { localStorage.setItem('pinky-logos-2', JSON.stringify(state)); } catch (e) {} }
+
+  build(); paint();
+  addEventListener('resize', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+})();
+</script>

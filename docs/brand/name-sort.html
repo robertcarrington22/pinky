@@ -1,0 +1,307 @@
+<title>Name Sort</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=Fragment+Mono&display=swap">
+<style>
+/* Layout: a fast sorting board. Big lowercase names on cards, three buttons each, a sticky tally. Built to be thumbed through on a phone. */
+:root {
+  --bg: #0B0B0F;
+  --card: #15151B;
+  --ink: #F6F3EC;
+  --ink-2: #A7A6AE;
+  --ink-3: #6B6A73;
+  --rule: rgba(255,255,255,0.09);
+  --heat: #DE4B35;
+  --heat-text: #F0705A;
+  --maybe: #B4AEBD;
+  --display: "Bricolage Grotesque", "Arial Black", system-ui, sans-serif;
+  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Fragment Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #F4F2EE; --card: #FFFFFF; --ink: #121216; --ink-2: #55555F; --ink-3: #8E8E98;
+    --rule: rgba(18,18,22,0.10); --heat: #D2402B; --heat-text: #B12E1C; --maybe: #8E879A;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #F4F2EE; --card: #FFFFFF; --ink: #121216; --ink-2: #55555F; --ink-3: #8E8E98;
+  --rule: rgba(18,18,22,0.10); --heat: #D2402B; --heat-text: #B12E1C; --maybe: #8E879A;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 400 16px/1.55 var(--body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: clamp(16px, 4vw, 40px); }
+h1, h2 { font-family: var(--display); margin: 0; letter-spacing: -0.04em; text-wrap: balance; }
+p { margin: 0; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--heat); outline-offset: 3px; border-radius: 8px; }
+.label { font: 400 12px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+
+header { padding-block: clamp(40px, 7vw, 80px) 24px; }
+header .wrap { display: grid; gap: 18px; }
+header h1 { font-size: clamp(46px, 8.5vw, 104px); font-weight: 800; line-height: .9; max-width: 12ch; }
+header h1 span { color: var(--heat); }
+header .lede { font-size: clamp(17px, 2vw, 20px); color: var(--ink-2); max-width: 60ch; }
+
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-block: 1px solid var(--rule);
+}
+.bar .wrap { display: flex; align-items: center; gap: 14px; min-height: 56px; flex-wrap: wrap; padding-block: 8px; }
+.tally { display: flex; gap: 14px; font: 400 13px/1 var(--mono); color: var(--ink-2); flex-wrap: wrap; }
+.tally b { color: var(--ink); font-weight: 400; }
+.tally .love b { color: var(--heat-text); }
+.filters { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.filters button { border: 1px solid var(--rule); background: transparent; padding: 8px 12px; border-radius: 999px; font: 600 13px/1 var(--body); cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: transparent; }
+.save { font: 400 12px/1 var(--mono); color: var(--ink-3); width: 100%; }
+
+main { padding-block: 28px 64px; }
+.group { margin-top: 36px; display: grid; gap: 14px; }
+.group h2 { font-size: clamp(22px, 2.6vw, 28px); font-weight: 800; letter-spacing: -0.02em; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.group h2 small { font: 400 13px/1.3 var(--body); color: var(--ink-2); letter-spacing: 0; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 960px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+
+.card { background: var(--card); border-radius: 20px; padding: 20px; display: grid; gap: 12px; align-content: start; box-shadow: 0 0 0 1px var(--rule); transition: box-shadow .2s, transform .25s cubic-bezier(.3,1.5,.5,1); min-width: 0; position: relative; }
+.card[data-pick="love"] { box-shadow: 0 0 0 2px var(--heat), 0 18px 40px -24px color-mix(in srgb, var(--heat) 70%, transparent); }
+.card[data-pick="maybe"] { box-shadow: 0 0 0 2px var(--maybe); }
+.card[data-pick="no"] { opacity: .45; }
+.card[data-pick="no"] .nm { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--ink-3); }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.chip { font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 6px 8px; border-radius: 999px; border: 1px solid var(--rule); color: var(--ink-3); white-space: nowrap; }
+.chip.clear { color: #3DBA7E; border-color: color-mix(in srgb, #3DBA7E 40%, transparent); }
+.chip.watch { color: #E6A23C; border-color: color-mix(in srgb, #E6A23C 40%, transparent); }
+.fav { font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--heat-text); }
+.nm { font: 800 clamp(38px, 4.4vw, 52px)/.92 var(--display); letter-spacing: -0.055em; overflow-wrap: anywhere; }
+.hook { color: var(--ink); font-size: 15.5px; line-height: 1.45; }
+.line { color: var(--ink-2); font-size: 14.5px; font-style: italic; }
+.why { color: var(--ink-3); font-size: 13.5px; line-height: 1.4; }
+.acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+.acts button { border: 1px solid var(--rule); background: transparent; border-radius: 12px; padding: 11px 6px; font: 700 14px/1 var(--body); cursor: pointer; transition: background .15s, color .15s, transform .12s; }
+.acts button:active { transform: scale(.96); }
+.acts button[data-v="love"][aria-pressed="true"] { background: var(--heat); color: #fff; border-color: transparent; }
+.acts button[data-v="maybe"][aria-pressed="true"] { background: var(--maybe); color: #121216; border-color: transparent; }
+.acts button[data-v="no"][aria-pressed="true"] { background: var(--ink-3); color: var(--bg); border-color: transparent; }
+
+.mine { margin-top: 56px; border-top: 1px solid var(--rule); padding-top: 36px; display: grid; gap: 14px; }
+.mine h2 { font-size: clamp(26px, 3vw, 34px); font-weight: 800; }
+.mine form { display: flex; gap: 10px; flex-wrap: wrap; }
+.mine input { flex: 1 1 260px; min-width: 0; font: 700 22px/1 var(--display); letter-spacing: -0.03em; background: var(--card); color: var(--ink); border: 0; box-shadow: 0 0 0 1px var(--rule); border-radius: 14px; padding: 14px 16px; }
+.mine input:focus { outline: none; box-shadow: 0 0 0 2px var(--heat); }
+.mine form button { background: var(--heat); color: #fff; border: 0; border-radius: 14px; padding: 14px 20px; font: 700 15px/1 var(--body); cursor: pointer; }
+.ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.ideas span { display: inline-flex; gap: 8px; align-items: center; font: 700 18px/1 var(--display); letter-spacing: -0.02em; padding: 9px 10px 9px 14px; border-radius: 999px; background: var(--card); box-shadow: 0 0 0 1px var(--rule); }
+.ideas button { border: 0; background: transparent; color: var(--ink-3); cursor: pointer; font: 400 16px/1 var(--body); padding: 2px 4px; }
+.ideas button:hover { color: var(--ink); }
+.empty { color: var(--ink-3); font-size: 14.5px; }
+footer { border-top: 1px solid var(--rule); padding-block: 28px 48px; color: var(--ink-3); font-size: 13.5px; }
+@media (prefers-reduced-motion: reduce) { .card, .acts button { transition: none; } }
+</style>
+
+<header>
+  <div class="wrap">
+    <span class="label">Naming · round 3 · the big swing</span>
+    <h1>Tap what <span>hits.</span></h1>
+    <p class="lede">26 bolder names from five directions: night-out keepsakes, New York insider words, phrases with a second meaning, heat, and dares. Give each one a gut reaction. Your taps save as you go, so I can read them back and build the next round around your taste.</p>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="tally" aria-live="polite">
+      <span><b id="c-rated">0</b> of <span id="c-total">26</span> rated</span>
+      <span class="love">Love <b id="c-love">0</b></span>
+      <span>Maybe <b id="c-maybe">0</b></span>
+      <span>No <b id="c-no">0</b></span>
+    </div>
+    <div class="filters" role="group" aria-label="Show">
+      <button type="button" data-f="all" aria-pressed="true">All</button>
+      <button type="button" data-f="open" aria-pressed="false">Not rated</button>
+      <button type="button" data-f="love" aria-pressed="false">Loved</button>
+    </div>
+    <p class="save" id="save">Connecting…</p>
+  </div>
+</div>
+
+<main>
+  <div class="wrap">
+    <div id="groups"></div>
+
+    <section class="mine" aria-labelledby="mine-h">
+      <h2 id="mine-h">Got one in your head?</h2>
+      <p class="empty">Add any name, even half an idea. It goes in the next round.</p>
+      <form id="idea-form">
+        <label class="label" for="idea" style="position:absolute;left:-9999px">Your name idea</label>
+        <input id="idea" maxlength="32" placeholder="type a name" autocomplete="off">
+        <button type="submit">Add</button>
+      </form>
+      <div class="ideas" id="ideas"></div>
+    </section>
+  </div>
+</main>
+
+<footer><div class="wrap">"Checked" means I searched the App Store and the web on Oct 9, 2026 and found no app using it. "Not checked yet" names get checked if you like them. Nothing here is a trademark clearance.</div></footer>
+
+<script>
+(() => {
+  const GROUPS = [
+    { t: 'Night-out keepsakes', s: 'The things people used to pocket so they\'d remember a place.', names: [
+      { n: 'matchbook', fav: 1, st: 'watch', hook: 'Every good place used to hand you a matchbook. It\'s a match (taste match), it\'s fire (the heat), it\'s a book (your record).', line: '"It\'s in my matchbook."', why: 'A small bookmarking app used the name in 2011 and looks long gone. A UK betting exchange shares it.' },
+      { n: 'coaster', st: 'open', hook: 'Where you scribble the name of the place so you don\'t forget it.', line: '"Put it on your coaster."' },
+      { n: 'handstamp', st: 'open', hook: 'The stamp on your wrist that proves you got in. Your map is a forearm full of them.', line: '"Got the handstamp."' },
+      { n: 'last call', st: 'open', hook: 'The best moment of the night, and the last word on a place.', line: '"What\'s on your last call?"' },
+      { n: 'afterglow', st: 'open', hook: 'How a great night feels the next morning. Also, the places you love literally glow on the map.', line: '"Still in the afterglow."' },
+    ]},
+    { t: 'New York insider', s: 'Words only someone who lives here uses.', names: [
+      { n: 'transplant', fav: 1, st: 'clear', hook: 'What New Yorkers call people who moved here. It\'s our user, said with a wink, and a promise: you\'ll take root.', line: '"For transplants who stay."' },
+      { n: 'bodega cat', st: 'open', hook: 'The real local. Knows every spot on the block, judges all of them.', line: '"Ask the bodega cat."' },
+      { n: 'sublet', st: 'open', hook: 'Your first New York home was a sublet. Your map isn\'t temporary.', line: '"It started with a sublet."' },
+      { n: 'lifer', st: 'open', hook: 'The opposite of a transplant, and what every transplant wants to become.', line: '"Every lifer was new once."' },
+      { n: '212', st: 'watch', hook: 'The Manhattan area code. A number name like 222 or 911, instantly New York.', line: '"Are you on 212?"', why: 'Leaves out Brooklyn (718), where our user lives.' },
+      { n: 'fire escape', st: 'open', hook: 'Where New Yorkers sit and look at their city.', line: '"See it from the fire escape."' },
+    ]},
+    { t: 'Phrases with a second meaning', s: 'Things people already say, that happen to describe the app.', names: [
+      { n: 'rent free', fav: 1, st: 'clear', hook: 'The places that live rent free in your head. The only thing in New York that does.', line: '"That spot lives rent free."' },
+      { n: 'hold that thought', st: 'open', hook: 'Press and hold to drop a pin, then write what you thought. The gesture and the memory in one phrase.', line: '"Hold that thought."' },
+      { n: 'no crumbs', st: 'open', hook: 'Gen Z for flawless: "it left no crumbs." A 10, and you ate there.', line: '"That place left no crumbs."' },
+      { n: 'plot twist', st: 'open', hook: 'The place you didn\'t expect to love. Also, you plot it on a map.', line: '"Plot twist: it\'s a 9."' },
+      { n: 'iykyk', st: 'open', hook: 'If you know, you know. The spots you only find through a friend.', line: '"iykyk."' },
+      { n: 'era', st: 'clear', hook: 'Round 2 pick, here so you can compare. "Welcome to your New York era."', line: '"You\'re in your Greenpoint era."' },
+    ]},
+    { t: 'Heat', s: 'The app shows scores as temperature. These lean into it, and lean sexy.', names: [
+      { n: 'slow burn', fav: 1, st: 'open', hook: 'The romance trope everyone loves, and the place that grew on you. Scores that climb from a 6 to a 10.', line: '"It\'s a slow burn."' },
+      { n: 'heatwave', st: 'open', hook: 'A New York summer, and your map lighting up red.', line: '"My map\'s in a heatwave."' },
+      { n: 'hotpin', st: 'clear', hook: 'Round 1 pick. The pin you\'d send a friend to tonight.', line: '"Drop me your hotpins."' },
+      { n: 'hotmap', st: 'clear', hook: 'Round 2 finalist. Your city, colored by what you think of it.', line: '"Send me your hotmap."' },
+      { n: 'ember', st: 'watch', hook: 'The places that stay warm long after you left.', line: '"Still an ember."', why: 'Common word; Ember is also a well-known smart mug.' },
+    ]},
+    { t: 'Dares and friends', s: 'The growth loop as the name.', names: [
+      { n: 'double dog', st: 'open', hook: 'As in "I double dog dare you." The oldest dare there is.', line: '"Double dog you to go."' },
+      { n: 'pinky', st: 'clear', hook: 'Round 1 finalist. Pinky swear you\'ll go.', line: '"Mo sent you a pinky."' },
+      { n: 'plus one', st: 'open', hook: 'Bringing someone along. Your friends\' maps, one tap away.', line: '"Be my plus one."' },
+      { n: 'ride or die', st: 'open', hook: 'The friends whose taste you\'d follow anywhere.', line: '"My ride or die spots."' },
+    ]},
+  ];
+  const ALL = GROUPS.flatMap(g => g.names.map(x => x.n));
+  const STATUS = { clear: ['clear', 'Checked: clear'], watch: ['watch', 'Checked: watch'], open: ['', 'Not checked yet'] };
+
+  let state = { picks: {}, ideas: [] };
+  let filter = 'all';
+  let ref = null, mode = 'connecting';
+  const $ = id => document.getElementById(id);
+
+  try { const s = JSON.parse(localStorage.getItem('namesort') || 'null'); if (s && s.picks) state = { picks: s.picks, ideas: s.ideas || [] }; } catch (e) {}
+
+  function build() {
+    const root = $('groups');
+    GROUPS.forEach(g => {
+      const sec = document.createElement('section'); sec.className = 'group';
+      const h = document.createElement('h2'); h.textContent = g.t;
+      const sm = document.createElement('small'); sm.textContent = g.s; h.appendChild(sm);
+      const grid = document.createElement('div'); grid.className = 'grid';
+      g.names.forEach(x => {
+        const c = document.createElement('article'); c.className = 'card'; c.dataset.name = x.n;
+        const [cls, txt] = STATUS[x.st];
+        c.innerHTML = `<div class="top"><span class="chip ${cls}"></span>${x.fav ? '<span class="fav">My top 4</span>' : ''}</div>
+          <p class="nm"></p><p class="hook"></p><p class="line"></p>${x.why ? '<p class="why"></p>' : ''}
+          <div class="acts" role="group"><button type="button" data-v="love">Love</button><button type="button" data-v="maybe">Maybe</button><button type="button" data-v="no">No</button></div>`;
+        c.querySelector('.chip').textContent = txt;
+        c.querySelector('.nm').textContent = x.n;
+        c.querySelector('.hook').textContent = x.hook;
+        c.querySelector('.line').textContent = x.line;
+        if (x.why) c.querySelector('.why').textContent = x.why;
+        c.querySelector('.acts').setAttribute('aria-label', 'React to ' + x.n);
+        c.querySelectorAll('.acts button').forEach(b => b.addEventListener('click', () => react(x.n, b.dataset.v)));
+        grid.appendChild(c);
+      });
+      sec.append(h, grid); root.appendChild(sec);
+    });
+    $('c-total').textContent = ALL.length;
+  }
+
+  function render() {
+    let love = 0, maybe = 0, no = 0;
+    document.querySelectorAll('.card').forEach(c => {
+      const v = state.picks[c.dataset.name] || '';
+      if (v) c.dataset.pick = v; else delete c.dataset.pick;
+      c.querySelectorAll('.acts button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+      if (v === 'love') love++; else if (v === 'maybe') maybe++; else if (v === 'no') no++;
+      c.hidden = (filter === 'open' && v) || (filter === 'love' && v !== 'love');
+    });
+    document.querySelectorAll('.group').forEach(g => { g.hidden = !g.querySelector('.card:not([hidden])'); });
+    $('c-rated').textContent = love + maybe + no; $('c-love').textContent = love; $('c-maybe').textContent = maybe; $('c-no').textContent = no;
+    const ideas = $('ideas'); ideas.innerHTML = '';
+    if (!state.ideas.length) { const p = document.createElement('span'); p.className = 'empty'; p.style.cssText = 'background:none;box-shadow:none;font:400 14.5px var(--body);padding:0'; p.textContent = 'No ideas added yet.'; ideas.appendChild(p); }
+    state.ideas.forEach((t, i) => {
+      const s = document.createElement('span'); s.textContent = t;
+      const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + t);
+      x.addEventListener('click', () => { state.ideas.splice(i, 1); changed(); });
+      s.appendChild(x); ideas.appendChild(s);
+    });
+  }
+
+  function react(name, v) { state.picks[name] = state.picks[name] === v ? '' : v; if (!state.picks[name]) delete state.picks[name]; changed(); }
+
+  let timer = null, writing = Promise.resolve();
+  function changed() {
+    render();
+    try { localStorage.setItem('namesort', JSON.stringify(state)); } catch (e) {}
+    if (!ref) return;
+    $('save').textContent = 'Saving…';
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const body = { picks: { ...state.picks }, ideas: [...state.ideas], updatedAt: new Date().toISOString() };
+      writing = writing.then(() => ref.set(body)).then(
+        () => { $('save').textContent = 'Saved. Claude can see your picks.'; },
+        (e) => { $('save').textContent = e && e.code === 'invalid_argument' ? 'This view can\'t save. Your picks stay in this browser only.' : 'Couldn\'t save just now. Your next tap will try again.'; }
+      );
+    }, 500);
+  }
+
+  $('idea-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('idea').value.trim().replace(/\s+/g, ' ');
+    if (!v) return;
+    if (!state.ideas.some(t => t.toLowerCase() === v.toLowerCase())) state.ideas.push(v);
+    $('idea').value = ''; changed();
+  });
+  document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
+    filter = b.dataset.f;
+    document.querySelectorAll('.filters button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    render();
+  }));
+
+  build(); render();
+
+  (async () => {
+    const c = window.claude;
+    const db = c ? await c.use('db') : null;
+    const user = c ? await c.use('user') : null;
+    const id = user ? await user.id() : null;
+    if (!db || !id) { $('save').textContent = 'Saving only in this browser here. Open it in Claude, signed in, to send me your picks.'; return; }
+    ref = db.doc('votes/' + id);
+    try {
+      const snap = await ref.get();
+      if (snap.exists) {
+        const d = snap.data() || {};
+        state = { picks: { ...(d.picks || {}) }, ideas: [...(d.ideas || [])] };
+        render();
+        $('save').textContent = 'Your saved picks are loaded.';
+      } else if (Object.keys(state.picks).length || state.ideas.length) {
+        changed();
+      } else {
+        $('save').textContent = 'Ready. Your taps save automatically.';
+      }
+    } catch (e) {
+      $('save').textContent = 'Couldn\'t load saved picks. New taps will still try to save.';
+    }
+  })();
+})();
+</script>

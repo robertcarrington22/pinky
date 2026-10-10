@@ -1,0 +1,409 @@
+<title>Pin Names</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=Fragment+Mono&display=swap">
+<style>
+/* Layout: round 2 of naming. Night ground, one hot accent. Finalists as lowercase wordmarks, then the voice, then a live tester. */
+:root {
+  --bg: #0B0B0F;
+  --raised: #15151B;
+  --ink: #F6F3EC;
+  --ink-2: #A7A6AE;
+  --ink-3: #6B6A73;
+  --rule: rgba(255,255,255,0.09);
+  --heat: #DE4B35;
+  --heat-text: #F0705A;
+  --glow: #FF3D7F;
+  --night: #0B0B0F;
+  --paper: #F4F2EE;
+  --display: "Bricolage Grotesque", "Arial Black", system-ui, sans-serif;
+  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Fragment Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #F4F2EE; --raised: #FFFFFF; --ink: #121216; --ink-2: #55555F; --ink-3: #8E8E98;
+    --rule: rgba(18,18,22,0.10); --heat: #D2402B; --heat-text: #B12E1C; --glow: #E8195C;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #F4F2EE; --raised: #FFFFFF; --ink: #121216; --ink-2: #55555F; --ink-3: #8E8E98;
+  --rule: rgba(18,18,22,0.10); --heat: #D2402B; --heat-text: #B12E1C; --glow: #E8195C;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 400 17px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: clamp(16px, 4vw, 40px); }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: -0.03em; }
+h2 { font-size: clamp(34px, 5vw, 56px); font-weight: 800; line-height: 1.02; }
+h3 { font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -0.015em; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+.label { font: 400 12px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+.label b { color: var(--heat-text); font-weight: 400; }
+.lede { font-size: clamp(18px, 2vw, 21px); line-height: 1.5; color: var(--ink-2); max-width: 62ch; }
+section { padding-block: clamp(64px, 9vw, 112px); border-top: 1px solid var(--rule); }
+.head { display: grid; gap: 16px; margin-bottom: clamp(32px, 5vw, 52px); }
+:focus-visible { outline: 2px solid var(--heat); outline-offset: 3px; border-radius: 6px; }
+
+/* hero */
+.hero { padding-block: clamp(56px, 9vw, 112px) clamp(48px, 7vw, 80px); border-top: 0; }
+.hero .wrap { display: grid; gap: 26px; }
+.hero h1 { font-size: clamp(54px, 10vw, 136px); font-weight: 800; line-height: .88; letter-spacing: -0.055em; max-width: 11ch; }
+.hero h1 span { color: var(--heat); }
+.peers { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 6px; }
+.peers span { font: 800 clamp(22px, 2.6vw, 30px)/1.1 var(--display); letter-spacing: -0.04em; color: var(--ink-3); }
+.rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; margin-top: 10px; }
+.rules div { background: var(--bg); padding: 18px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.rules b { font: 800 18px/1.15 var(--display); letter-spacing: -0.01em; }
+.rules p { color: var(--ink-2); font-size: 14.5px; line-height: 1.45; }
+@media (max-width: 860px) { .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* finalists */
+.fin { display: grid; gap: 22px; }
+.f { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); border: 1px solid var(--rule); border-radius: 22px; overflow: hidden; }
+.f.rec { border-color: color-mix(in srgb, var(--heat) 55%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--heat) 30%, transparent); }
+@media (max-width: 860px) { .f { grid-template-columns: 1fr; } }
+.art { background: var(--night); color: var(--paper); padding: clamp(24px, 4vw, 40px); display: grid; gap: 22px; align-content: space-between; min-height: 300px; position: relative; overflow: hidden; }
+.art .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.art .rank { font: 400 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
+.art .badge { font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; background: #DE4B35; color: #fff; padding: 7px 10px; border-radius: 999px; }
+.word { display: flex; align-items: center; gap: clamp(12px, 2vw, 18px); position: relative; }
+.word span { font: 800 clamp(64px, 10vw, 124px)/.82 var(--display); letter-spacing: -0.065em; }
+.word svg { width: clamp(52px, 7vw, 84px); height: auto; flex: none; }
+.art .say { font: 400 13px/1.4 var(--mono); opacity: .7; position: relative; }
+.art .aura { position: absolute; inset: -30%; background: radial-gradient(circle at 70% 60%, rgba(222,75,53,.35), transparent 45%), radial-gradient(circle at 25% 30%, rgba(140,184,226,.18), transparent 40%); pointer-events: none; }
+.body { padding: clamp(22px, 3.5vw, 34px); display: grid; gap: 18px; align-content: start; min-width: 0; }
+.meaning { font: 600 20px/1.3 var(--display); letter-spacing: -0.01em; }
+.meaning em { font-style: normal; color: var(--heat-text); }
+.body ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+.body li { padding-block: 9px; border-bottom: 1px solid var(--rule); font-size: 15.5px; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; font-size: 14.5px; margin: 0; }
+.facts dt { font: 400 12px/1.6 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.facts dd { margin: 0; color: var(--ink-2); }
+.ok { color: #3DBA7E; } .warn { color: #E6A23C; }
+
+.cuts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.cut { font: 600 15px/1 var(--display); padding: 8px 11px; border-radius: 999px; border: 1px solid var(--rule); color: var(--ink-3); position: relative; }
+.cut s { text-decoration-color: color-mix(in srgb, var(--ink-3) 70%, transparent); }
+.cut[data-why]:hover::after, .cut[data-why]:focus-visible::after {
+  content: attr(data-why); position: absolute; left: 0; top: calc(100% + 8px); z-index: 5; width: max-content; max-width: 240px;
+  background: var(--raised); color: var(--ink-2); font: 400 13px/1.4 var(--body);
+  padding: 10px 12px; border-radius: 10px; box-shadow: 0 10px 30px -10px rgba(0,0,0,.5), 0 0 0 1px var(--rule);
+}
+
+/* voice */
+.chat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 900px) { .chat { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 540px) { .chat { grid-template-columns: 1fr; } }
+.card { background: var(--night); color: var(--paper); border-radius: 18px; padding: 20px; display: grid; gap: 14px; align-content: space-between; min-height: 200px; box-shadow: 0 0 0 1px rgba(255,255,255,.06); min-width: 0; }
+.card .k { font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+.card .big { font: 800 clamp(26px, 3vw, 34px)/1.02 var(--display); letter-spacing: -0.035em; }
+.card .big em { font-style: normal; }
+.card .sub { font-size: 14px; opacity: .72; line-height: 1.4; }
+.card .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 8px; vertical-align: middle; }
+
+/* tester */
+.tester { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(24px, 4vw, 48px); align-items: start; }
+@media (max-width: 860px) { .tester { grid-template-columns: 1fr; } }
+.controls { display: grid; gap: 14px; position: sticky; top: 20px; }
+@media (max-width: 860px) { .controls { position: static; } }
+.controls label { font: 400 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.controls input { font: 800 clamp(34px, 5vw, 52px)/1 var(--display); letter-spacing: -0.045em; color: var(--ink); background: transparent; border: 0; border-bottom: 2px solid var(--heat); padding: 6px 0 10px; width: 100%; border-radius: 0; }
+.controls input:focus { outline: none; border-bottom-color: var(--ink); }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick button { font: 600 15px/1 var(--display); padding: 9px 13px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
+.pick button[aria-pressed="true"] { background: var(--heat); border-color: transparent; color: #fff; }
+.controls p { color: var(--ink-2); font-size: 14.5px; }
+.moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 520px) { .moments { grid-template-columns: 1fr; } }
+.m { border-radius: 18px; padding: 18px; background: var(--raised); box-shadow: 0 0 0 1px var(--rule); display: grid; gap: 10px; align-content: start; min-width: 0; }
+.m .label { font-size: 11px; }
+.bubble { justify-self: start; max-width: 92%; padding: 9px 13px; border-radius: 18px; font-size: 15px; line-height: 1.35; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow-wrap: anywhere; }
+.bubble.me { justify-self: end; background: #0A84FF; color: #fff; }
+.push { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.push svg, .store svg, .home svg { display: block; color: #F4F2EE; }
+.push svg { width: 38px; height: 38px; border-radius: 9px; }
+.push b { font-size: 14px; display: block; overflow-wrap: anywhere; }
+.push span { font-size: 14px; color: var(--ink-2); }
+.store { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; }
+.store svg { width: 64px; height: 64px; border-radius: 15px; }
+.store b { font-size: 16px; display: block; line-height: 1.25; overflow-wrap: anywhere; }
+.store span { font-size: 13.5px; color: var(--ink-2); }
+.store i { font-style: normal; font: 600 13px/1 var(--body); color: #0A84FF; background: color-mix(in srgb, #0A84FF 14%, transparent); padding: 7px 14px; border-radius: 999px; display: inline-block; margin-top: 6px; }
+.home { display: flex; gap: 14px; padding: 16px 14px; border-radius: 16px; background: linear-gradient(160deg, #2A2F3A, #121318); justify-content: space-around; }
+.home div { display: grid; justify-items: center; gap: 5px; min-width: 0; }
+.home svg, .home u { width: 52px; height: 52px; border-radius: 12px; }
+.home u { background: rgba(255,255,255,.14); display: block; }
+.home span { font: 500 11px/1.1 var(--body); color: #F6F3EC; max-width: 64px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.posterline { background: var(--night); color: var(--paper); border-radius: 12px; padding: 16px; display: grid; gap: 8px; }
+.posterline .n { font: 800 64px/.8 var(--display); letter-spacing: -0.06em; color: #DE4B35; }
+.posterline .pl { font: 700 17px/1.15 var(--display); }
+.posterline .ft { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid rgba(246,243,236,.18); padding-top: 9px; font: 600 12px/1.2 var(--body); }
+.posterline .ft b { font: 800 15px/1 var(--display); letter-spacing: -0.04em; overflow-wrap: anywhere; text-align: right; }
+.loud { font: 800 clamp(26px, 3vw, 34px)/1.1 var(--display); letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.loud em { font-style: normal; color: var(--heat); }
+
+.verdict { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
+@media (max-width: 860px) { .verdict { grid-template-columns: 1fr; } }
+.verdict .big { font: 800 clamp(96px, 17vw, 220px)/.8 var(--display); letter-spacing: -0.07em; display: flex; align-items: center; gap: 18px; }
+.verdict .big svg { width: clamp(64px, 10vw, 128px); height: auto; flex: none; }
+.verdict .prose { display: grid; gap: 14px; color: var(--ink-2); max-width: 60ch; }
+.verdict .prose strong { color: var(--ink); font-weight: 600; }
+footer { border-top: 1px solid var(--rule); padding-block: 36px 52px; color: var(--ink-3); font-size: 14px; }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="ember" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="#F7876F"/><stop offset=".5" stop-color="#DE4B35"/><stop offset="1" stop-color="#8C1013"/></radialGradient>
+    <linearGradient id="thaw" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#B2D0EC"/><stop offset=".45" stop-color="#B4AEBD"/><stop offset=".7" stop-color="#EE7C64"/><stop offset="1" stop-color="#8C1013"/></linearGradient>
+    <symbol id="m-era" viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="50" fill="none" stroke="url(#thaw)" stroke-width="7"/>
+      <circle cx="60" cy="60" r="24" fill="url(#ember)"/>
+    </symbol>
+    <symbol id="m-hotmap" viewBox="0 0 120 120">
+      <circle cx="34" cy="80" r="11" fill="#8CB8E2"/>
+      <circle cx="80" cy="84" r="9" fill="#F5B2A3"/>
+      <circle cx="46" cy="40" r="13" fill="#EE7C64"/>
+      <circle cx="78" cy="48" r="19" fill="url(#ember)"/>
+    </symbol>
+    <symbol id="m-hotpin" viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="55" fill="none" stroke="#DE4B35" stroke-width="3" opacity=".25"/>
+      <circle cx="60" cy="60" r="38" fill="none" stroke="#EE7C64" stroke-width="5" opacity=".55"/>
+      <circle cx="60" cy="60" r="22" fill="url(#ember)"/>
+    </symbol>
+    <symbol id="m-afters" viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="38" fill="url(#ember)"/>
+      <circle cx="80" cy="46" r="32" fill="#0B0B0F"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="label"><b>Naming · round 2</b> · modern · Oct 8, 2026</span>
+    <h1>Name it like Hinge, <span>not Yelp.</span></h1>
+    <p class="lede">Round 1 was clever. Clever is what a utility sounds like. The social apps people actually want on their home screen sound like this:</p>
+    <div class="peers" aria-label="Modern social app names"><span>hinge</span><span>raya</span><span>feeld</span><span>locket</span><span>lapse</span><span>partiful</span><span>beli</span><span>corner</span></div>
+    <div class="rules">
+      <div><b>One word, lowercase</b><p>Short enough to be a wordmark and a verb. No "app," no "map," no explaining.</p></div>
+      <div><b>Borrowed from culture</b><p>A word people already say about their lives, used sideways. Hinge, Locket.</p></div>
+      <div><b>Feels like a club</b><p>You want to be seen using it. It should look good in a bio and on a screenshot.</p></div>
+      <div><b>Still true</b><p>Under the cool, it has to mean something about this app: the heat, the city, the night, the years you spend here.</p></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section id="finalists">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><b>01</b> · Four finalists</span>
+      <h2>Checked against the App Store and the web.</h2>
+    </div>
+    <div class="fin">
+
+      <article class="f rec">
+        <div class="art">
+          <i class="aura" aria-hidden="true"></i>
+          <div class="top"><span class="rank">Finalist 1</span><span class="badge">My pick</span></div>
+          <div class="word"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="#m-era"/></svg><span>era</span></div>
+          <p class="say">EH-ruh · 3 letters · "my New York era"</p>
+        </div>
+        <div class="body">
+          <p class="meaning">The phrase this generation uses for <em>who they're becoming</em>. Moving to New York is the biggest era of your twenties. The app is the record of it.</p>
+          <ul>
+            <li>"Welcome to your New York era."</li>
+            <li>"You're in your Greenpoint era." (5 places there)</li>
+            <li>"My Bushwick era: 31 places, mostly 8s."</li>
+            <li>"Are you on era?"</li>
+          </ul>
+          <dl class="facts">
+            <dt>Found</dt><dd><span class="ok">No consumer app by that name.</span> Only conference and business apps. ERA Real Estate is a different business.</dd>
+            <dt>Watch</dt><dd>It's a trend word. It's held since 2023 and is now everyday speech, but it could date. Search needs "era: your NYC map" in the App Store title.</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="f">
+        <div class="art">
+          <div class="top"><span class="rank">Finalist 2</span></div>
+          <div class="word"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="#m-hotmap"/></svg><span>hotmap</span></div>
+          <p class="say">HOT-map · 2 beats · a heat map of your life</p>
+        </div>
+        <div class="body">
+          <p class="meaning">Says <em>exactly</em> what you see: your city, colored by what you think of it. The sexiest literal option.</p>
+          <ul>
+            <li>"Send me your hotmap."</li>
+            <li>"Your hotmap is all Williamsburg."</li>
+            <li>"Bushwick's hotmap this week."</li>
+          </ul>
+          <dl class="facts">
+            <dt>Found</dt><dd><span class="ok">Clear.</span> Nearest is a small "Photos Heatmap" utility.</dd>
+            <dt>Watch</dt><dd>Two words jammed together reads a little 2012. Cooler in lowercase.</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="f">
+        <div class="art">
+          <div class="top"><span class="rank">Finalist 3</span></div>
+          <div class="word"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="#m-afters"/></svg><span>afters</span></div>
+          <p class="say">AF-terz · 2 beats · the place the night ends up</p>
+        </div>
+        <div class="body">
+          <p class="meaning">The sexiest word on the list. <em>"What's the afters?"</em> is the question every good night asks.</p>
+          <ul>
+            <li>"Where'd you end up? Check my afters."</li>
+            <li>"afters: every place the night took you."</li>
+          </ul>
+          <dl class="facts">
+            <dt>Found</dt><dd><span class="ok">No app by that name.</span> Nightlife apps are crowded around it.</dd>
+            <dt>Watch</dt><dd>Narrows the app to nightlife. The bench at sunset and the coffee spot don't feel like "afters."</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="f">
+        <div class="art">
+          <div class="top"><span class="rank">Finalist 4 · from round 1</span></div>
+          <div class="word"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="#m-hotpin"/></svg><span>hotpin</span></div>
+          <p class="say">HOT-pin · 2 beats · the pin you'd send a friend to tonight</p>
+        </div>
+        <div class="body">
+          <p class="meaning">Your pin idea at its most modern: <em>a place that's hot</em>, as a word people use. "That's a hotpin."</p>
+          <ul>
+            <li>"Drop me your hotpins."</li>
+            <li>"Hotpin it."</li>
+          </ul>
+          <dl class="facts">
+            <dt>Found</dt><dd><span class="ok">Clear in consumer apps.</span></dd>
+            <dt>Watch</dt><dd>Fun, but it sounds more like a feature than a club.</dd>
+          </dl>
+        </div>
+      </article>
+    </div>
+
+    <p class="label" style="margin-top:44px">Also tried this round · hover for why it's out</p>
+    <div class="cuts">
+      <span class="cut" tabindex="0" data-why="LOKA: Discover Local is already a places-tagging map app."><s>loka</s></span>
+      <span class="cut" tabindex="0" data-why="Velvet is a live social app for meeting people. Also reads velvet rope: exclusive, which fights 'a bodega counts.'"><s>velvet</s></span>
+      <span class="cut" tabindex="0" data-why="Crowded with dating apps, including Crushd, which pins crushes on a map."><s>crush</s></span>
+      <span class="cut" tabindex="0" data-why="Tastebuds is a live dish-rating app with friend taste-match percentages. Too close."><s>tastebuds</s></span>
+      <span class="cut" tabindex="0" data-why="Haute Finds and Haute Living are both city-guide apps. Also half of people say 'hot,' half say 'oat.'"><s>haute</s></span>
+      <span class="cut" tabindex="0" data-why="Cherry Trip is a travel map app; another Cherry is a couples app."><s>cherry</s></span>
+      <span class="cut" tabindex="0" data-why="Neon was a social AR app for finding friends on a map. Also a bank and a film studio."><s>neon</s></span>
+      <span class="cut" tabindex="0" data-why="Perfect slang ('where you at?') but promises live location, the one thing we never do."><s>wya</s></span>
+      <span class="cut" tabindex="0" data-why="Gen Z for 'deal, I'm in.' App Store search is all sports betting."><s>bet</s></span>
+      <span class="cut" tabindex="0" data-why="Spill is a live social network."><s>spill</s></span>
+      <span class="cut" tabindex="0" data-why="Aura is a big brand twice over: identity protection and photo frames."><s>aura</s></span>
+      <span class="cut" tabindex="0" data-why="The sexiest idea, impossible to search for or own. It becomes the voice instead (below)."><s>type</s></span>
+    </div>
+  </div>
+</section>
+
+<section id="voice">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><b>02</b> · The voice is what makes it sexy</span>
+      <h2>Talk about places the way you talk about people.</h2>
+      <p class="lede">A name gets you in the door. What makes a social app feel sexy is how it talks. Use the words people already use for dating, about places. It works under any name and turns every screen into something worth a screenshot.</p>
+    </div>
+    <div class="chat">
+      <div class="card"><span class="k">Taste match</span><p class="big">It's a match. <em style="color:#FF3D7F">81%.</em></p><p class="sub">You and Mo, 23 places in common.</p></div>
+      <div class="card"><span class="k">A 10</span><p class="big"><span class="dot" style="background:#8C1013"></span>Your type.</p><p class="sub">Candlelit, cash only, somewhere in Bushwick.</p></div>
+      <div class="card"><span class="k">A 0–3</span><p class="big"><span class="dot" style="background:#B2D0EC"></span>Gave you the ick.</p><p class="sub">The rooftop with the $24 spritz.</p></div>
+      <div class="card"><span class="k">Been 4 times, still a 6</span><p class="big">Situationship.</p><p class="sub">You keep going back. You don't know why.</p></div>
+      <div class="card"><span class="k">Was a 9, now a 5</span><p class="big">Your ex.</p><p class="sub">Rescored Mar 3. We don't talk about it.</p></div>
+      <div class="card"><span class="k">A dare</span><p class="big">Mo wants you to meet someone.</p><p class="sub">The dumpling spot on Eldridge. Pinky swear you'll go.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="tester">
+  <div class="wrap">
+    <div class="head">
+      <span class="label"><b>03</b> · Say it out loud</span>
+      <h2>Try any name in the places it'll live.</h2>
+    </div>
+    <div class="tester">
+      <div class="controls">
+        <label for="nm">Name</label>
+        <input id="nm" value="era" maxlength="18" autocomplete="off" spellcheck="false">
+        <div class="pick" id="pick" role="group" aria-label="Finalists"></div>
+        <p>Type your own to compare. It's only kept in this tab.</p>
+      </div>
+      <div class="moments">
+        <div class="m"><span class="label">A text from a friend</span>
+          <p class="bubble">wait what was that bar with the red booths</p>
+          <p class="bubble me" id="t1"></p>
+        </div>
+        <div class="m"><span class="label">Notification</span>
+          <div class="push"><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#0B0B0F"/><use href="#m-era" class="ic"/></svg><div><b id="t2"></b><span>At Lucali? How is it?</span></div></div>
+        </div>
+        <div class="m"><span class="label">App Store</span>
+          <div class="store"><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#0B0B0F"/><use href="#m-era" class="ic"/></svg><div><b id="t3"></b><span>Every place you've been, rated</span><br><i>GET</i></div></div>
+        </div>
+        <div class="m"><span class="label">Home screen</span>
+          <div class="home"><div><u></u><span>Hinge</span></div><div><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#0B0B0F"/><use href="#m-era" class="ic"/></svg><span id="t4"></span></div><div><u></u><span>Instagram</span></div><div><u></u><span>Partiful</span></div></div>
+        </div>
+        <div class="m"><span class="label">Poster</span>
+          <div class="posterline"><span class="n">10</span><span class="pl">the good bench at Domino Park</span><div class="ft"><span>You're not new here anymore.</span><b id="t5"></b></div></div>
+        </div>
+        <div class="m"><span class="label">Said across a table</span>
+          <p class="loud" id="t6"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="verdict">
+  <div class="wrap">
+    <div class="verdict">
+      <div class="big" aria-label="era"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="#m-era"/></svg>era</div>
+      <div class="prose">
+        <span class="label"><b>04</b> · Recommendation</span>
+        <p><strong>era is the only name here that sounds like it belongs next to Hinge and Partiful and still tells the truth about the app.</strong> Your first years in New York are an era. The map is the record of it, and the heat shows how it felt.</p>
+        <p>It gives the brand a world to play in. "Welcome to your New York era" is the launch line. "You're in your Greenpoint era" is the status you earn after five places there. Rewind becomes "your eras," and every share card writes itself.</p>
+        <p>The mark is a ring that warms from ice to ember around a hot center: one era, from new to obsessed. <strong>Next step:</strong> trademark knock-out, then claim era handles. A bare three-letter handle will be taken, so expect something like @era.nyc or @eramap.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">Round 1 (pin names) and the full brand book: <a href="https://claude.ai/artifact/U7xir2SqVUFYK7ehgrKjNW">brand book</a> · availability checked Oct 8, 2026 by web and App Store search, not a legal clearance</div></footer>
+
+<script>
+(() => {
+  const FIN = { era: 'm-era', hotmap: 'm-hotmap', afters: 'm-afters', hotpin: 'm-hotpin' };
+  const input = document.getElementById('nm');
+  const pick = document.getElementById('pick');
+  Object.keys(FIN).forEach(n => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.n = n;
+    b.addEventListener('click', () => { input.value = n; render(); });
+    pick.appendChild(b);
+  });
+  function render() {
+    const word = (input.value.trim() || 'era').toLowerCase().replace(/\s+/g, ' ');
+    document.getElementById('t1').textContent = `it's on my ${word} lol, pinned it in june`;
+    document.getElementById('t2').textContent = word;
+    document.getElementById('t3').textContent = `${word}: your NYC map`;
+    document.getElementById('t4').textContent = word;
+    document.getElementById('t5').textContent = word;
+    const t6 = document.getElementById('t6');
+    t6.textContent = '"Wait, you\'re not on ';
+    const em = document.createElement('em'); em.textContent = word; t6.appendChild(em);
+    t6.appendChild(document.createTextNode('?"'));
+    const id = FIN[word] || 'm-era';
+    document.querySelectorAll('use.ic').forEach(u => u.setAttribute('href', '#' + id));
+    pick.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.n === word)));
+    try { sessionStorage.setItem('nm2', input.value); } catch (e) {}
+  }
+  try { const v = sessionStorage.getItem('nm2'); if (v) input.value = v; } catch (e) {}
+  input.addEventListener('input', render);
+  render();
+})();
+</script>

@@ -19,7 +19,7 @@
     "android": {
       "package": "com.robertcarrington.places",
       "adaptiveIcon": {
-        "backgroundColor": "#0B0B0F",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -45,8 +45,8 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 160,
-          "backgroundColor": "#0B0B0F"
+          "imageWidth": 220,
+          "backgroundColor": "#FFFFFF"
         }
       ],
       [
