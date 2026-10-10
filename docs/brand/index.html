@@ -1,7 +1,7 @@
 <title>Pinky Brand Book</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Hedvig+Letters+Sans&family=Nanum+Pen+Script&family=Fragment+Mono&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Hedvig+Letters+Sans&family=Nanum+Pen+Script&family=Gaegu:wght@700&family=Fragment+Mono&display=swap">
 <style>
 /* Layout: paper and ink, alternating with night, like a zine left on a bar. One hot pink, used a pinky's worth at a time. Stickers and scribbles carry the funk. */
 :root {
@@ -22,6 +22,7 @@
   --sans: "Hedvig Letters Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --hand: "Nanum Pen Script", "Comic Sans MS", cursive;
   --mono: "Fragment Mono", ui-monospace, Menlo, monospace;
+  --logo: "Gaegu", "Comic Sans MS", cursive;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -355,21 +356,30 @@ section { padding-block: clamp(72px, 10vw, 128px); position: relative; }
 footer { background: var(--night); color: var(--moon-2); padding-block: 44px 64px; font-size: 14px; }
 footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; align-items: baseline; }
 footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: var(--moon); }
+/* v3: the locked logo is Pinky. in Gaegu Bold */
+.wm, .nav .wm-s, footer .wm-f, .plate .wm-m, .poster .ft b { font-family: var(--logo) !important; font-weight: 700 !important; letter-spacing: 0 !important; }
+.wm { font-size: clamp(104px, 21vw, 270px) !important; line-height: .9 !important; }
+.icon-real { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; align-items: end; }
+@media (max-width: 760px) { .icon-real { grid-template-columns: 1fr 1fr; } .icon-real > div:last-child { grid-column: 1 / -1; } }
+.icon-real > div { display: grid; gap: 12px; justify-items: start; min-width: 0; }
+.icon-real img { width: min(100%, 200px); height: auto; border-radius: 22.4%; box-shadow: 0 22px 44px -22px rgba(0,0,0,.7); display: block; }
+.icon-real img.splash { border-radius: 26px; width: min(100%, 150px); }
+.icon-real .tag { font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--pinky); }
+.icon-real p { color: var(--moon-2); font-size: 15px; }
+.home-img { margin-top: 44px; width: 100%; max-width: 100%; height: auto; border-radius: 20px; display: block; }
+.done { color: #3DBA7E; }
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <!-- The swear: two pinkies hooked. Hook A curls down over hook B, hook B curls up under hook A. -->
-    <symbol id="swear" viewBox="0 0 120 120">
-      <path d="M34 104 V58 A18 18 0 0 1 70 58 V67" fill="none" stroke="var(--a, #1C1A17)" stroke-width="14" stroke-linecap="round"/>
-      <path d="M86 16 V62 A18 18 0 0 1 50 62 V53" fill="none" stroke="var(--b, #FF5C9D)" stroke-width="14" stroke-linecap="round"/>
-    </symbol>
+    <!-- The wordmark as a symbol, used for every small app-icon spot on the page. -->
+    <symbol id="swear" viewBox="0 0 120 120"><text x="60" y="72" text-anchor="middle" font-family="Gaegu, cursive" font-weight="700" font-size="40" fill="var(--a, #1C1A17)">Pinky<tspan fill="#FF5C9D">.</tspan></text></symbol>
   </defs>
 </svg>
 
 <nav class="nav" aria-label="Sections">
   <div class="wrap">
-    <a class="wm-s" href="#top">pinky<span class="dot">.</span></a>
+    <a class="wm-s" href="#top">Pinky<span class="dot">.</span></a>
     <ul>
       <li><a class="l" href="#vibe">vibe</a></li>
       <li><a class="l" href="#why">why pinky</a></li>
@@ -385,8 +395,8 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
 
 <header class="hero paper" id="top">
   <div class="wrap">
-    <span class="label">brand book v2 · new york · oct 2026</span>
-    <h1 class="wm" aria-label="pinky.">pinky<span class="pd">.</span></h1>
+    <span class="label">brand book v3 · new york · oct 2026</span>
+    <h1 class="wm" aria-label="Pinky.">Pinky<span class="pd">.</span></h1>
     <p class="swear">pinky swear you'll go<span class="dot">.</span></p>
     <p class="lede">the group chat, but it's a map. every place you've been in new york and what you thought, laid over your friends' maps. for the girls who just moved here and want to stop feeling new.</p>
     <div class="stickers-hero" aria-hidden="true">
@@ -451,21 +461,21 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
 <section class="paper" id="logo">
   <div class="wrap">
     <div class="head">
-      <span class="label"><i>03</i> · logo</span>
+      <span class="label"><i>03</i> · logo · <span class="done">locked oct 10</span></span>
       <h2>the period is the pin.</h2>
-      <p class="lede">a lowercase wordmark in the app's own serif, ending in a hot pink dot. it reads as "pinky. period." and it's the pin you drop on the map. the mark is two pinkies hooked: ours in pink, yours in ink.</p>
+      <p class="lede">no symbol. the word is the logo: Pinky, handwritten, capital P, in ink. the pink period is the only pink, and it's the pin you drop on the map. warm enough to feel like a note from a friend, calm enough to sit next to the app's quiet screens.</p>
     </div>
     <div class="logo-grid">
-      <div class="plate p"><span class="cap">primary · on paper</span><span class="wm-m">pinky<span class="dot">.</span></span><span class="cap">hedvig letters serif · tracked −6.5%</span></div>
+      <div class="plate p"><span class="cap">primary · ink on white</span><span class="wm-m">Pinky<span class="dot">.</span></span><span class="cap">gaegu bold · capital P · #1C1A17 + #FF5C9D</span></div>
       <div class="marks">
-        <div class="plate n" style="min-height:0"><div class="mark-row"><svg viewBox="0 0 120 120" style="--a:#F2EFE9;--b:#FF5C9D" aria-label="the swear mark"><use href="#swear"/></svg><span class="wm-m" style="font-size:clamp(56px,7vw,84px)">pinky<span class="dot">.</span></span></div><span class="cap">lockup · on night</span></div>
-        <div class="plate k" style="min-height:0"><div class="mark-row"><svg viewBox="0 0 120 120" style="--a:#1C1A17;--b:#F6F4F0" aria-label="the swear mark on pink"><use href="#swear"/></svg><span style="font:400 15px/1.4 var(--sans);max-width:24ch">the swear, alone: stickers, the app icon, the dare button.</span></div><span class="cap">mark · on pink</span></div>
+        <div class="plate n" style="min-height:0"><span class="wm-m" style="font-size:clamp(64px,8vw,96px)">Pinky<span class="dot">.</span></span><span class="cap">reversed · on night</span></div>
+        <div class="plate p" style="min-height:0"><div class="mark-row" style="gap:28px;flex-wrap:wrap;align-items:baseline"><span class="wm-m" style="font-size:44px">Pinky<span class="dot">.</span></span><span class="wm-m" style="font-size:26px">Pinky<span class="dot">.</span></span><span class="wm-m" style="font-size:16px">Pinky<span class="dot">.</span></span></div><span class="cap">small sizes · it holds up</span></div>
       </div>
     </div>
     <div class="rules-list">
-      <div><span class="no">always lowercase.</span><p>we text, we don't announce. "Pinky" with a capital only at the start of a sentence in body copy.</p></div>
-      <div><span class="no"><s>bubble letters</s></span><p>no puffy fonts, no sparkles, no hearts. the funk comes from the stickers and the words, never from the logo.</p></div>
-      <div><span class="no"><s>barbie pink</s></span><p>pink never floods a screen or a poster background, except a sticker or one loud poster. it's nail polish, not paint.</p></div>
+      <div><span class="no">capital P in the logo.</span><p>the logo is always "Pinky." with the capital. the voice stays lowercase in copy: "pinky swear you'll go."</p></div>
+      <div><span class="no">pink is only the period.</span><p>never color the letters, never put the word on pink. ink on white or paper, or white on night.</p></div>
+      <div><span class="no"><s>a symbol</s></span><p>no hooks, no hearts, no pin icon next to it. the word is original enough on its own.</p></div>
     </div>
   </div>
 </section>
@@ -474,33 +484,16 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
 <section class="night" id="icon">
   <div class="wrap">
     <div class="head">
-      <span class="label"><i>04</i> · app icon</span>
+      <span class="label"><i>04</i> · app icon · <span class="done">in the app</span></span>
       <h2>quiet on the home screen, until you look twice.</h2>
+      <p class="lede">the wordmark on a white tile. these are the real files the app ships with, made by docs/brand/assets/make_icons.py.</p>
     </div>
-    <div class="icons">
-      <div>
-        <div class="tile-i"><svg viewBox="0 0 200 200" role="img" aria-label="Icon A: the swear on paper"><rect width="200" height="200" fill="#F6F4F0"/><svg x="30" y="30" width="140" height="140" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#FF5C9D"><use href="#swear"/></svg></svg></div>
-        <span class="tag">a · the swear · my pick</span>
-        <p>paper and ink with one pink pinky. lowkey, instantly ours, and it matches the app's paper.</p>
-      </div>
-      <div>
-        <div class="tile-i"><svg viewBox="0 0 200 200" role="img" aria-label="Icon B: p period on ink"><rect width="200" height="200" fill="#1C1A17"/><text x="44" y="148" font-family="Hedvig Letters Serif, Georgia, serif" font-size="150" fill="#F6F4F0" letter-spacing="-8">p</text><circle cx="150" cy="140" r="15" fill="#FF5C9D"/></svg></div>
-        <span class="tag">b · p.</span>
-        <p>the wordmark shrunk to one letter and the dot. the most fashion-brand of the three.</p>
-      </div>
-      <div>
-        <div class="tile-i"><svg viewBox="0 0 200 200" role="img" aria-label="Icon C: the swear on pink"><rect width="200" height="200" fill="#FF5C9D"/><svg x="30" y="30" width="140" height="140" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#F6F4F0"><use href="#swear"/></svg></svg></div>
-        <span class="tag">c · loud</span>
-        <p>the one place pink goes full. pops hardest, but it's the least lowkey.</p>
-      </div>
+    <div class="icon-real">
+      <div><img src="assets/pinky-icon-preview.png" alt="The Pinky app icon: Pinky. in black handwriting on white with a pink period"><span class="tag">app icon</span><p>white tile, ink word, pink period.</p></div>
+      <div><img src="assets/pinky-icon-dark-1024.png" alt="Dark version of the icon: white handwriting on near-black"><span class="tag">dark version</span><p>ready if we add an ios dark-mode icon.</p></div>
+      <div><img class="splash" src="assets/pinky-splash-preview.png" alt="Splash screen: Pinky. centered on white"><span class="tag">splash screen</span><p>the word, centered on white, while the app opens.</p></div>
     </div>
-    <div class="home" aria-label="Icon A on a home screen">
-      <div class="app"><div class="g1">H</div><span>Hinge</span></div>
-      <div class="app"><div><svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#F6F4F0"/><svg x="30" y="30" width="140" height="140" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#FF5C9D"><use href="#swear"/></svg></svg></div><span>pinky</span></div>
-      <div class="app"><div class="g2"></div><span>Partiful</span></div>
-      <div class="app"><div class="g3"></div><span>Instagram</span></div>
-      <p class="note2">icon a at real size, next to the apps she already has.</p>
-    </div>
+    <img class="home-img" src="assets/pinky-homescreen-preview.png" alt="The Pinky icon on a home screen next to placeholder apps">
   </div>
 </section>
 
@@ -513,9 +506,9 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
     </div>
     <div class="sw">
       <div style="background:var(--paper);color:var(--ink)"><h3>paper</h3><p>the ground. the app's own warm paper.</p><span class="mono">#F6F4F0</span></div>
-      <div style="background:var(--ink);color:var(--paper)"><h3>ink</h3><p>words, buttons, the hooked pinky that's yours.</p><span class="mono">#1C1A17</span></div>
+      <div style="background:var(--ink);color:var(--paper)"><h3>ink</h3><p>words, buttons, the logo.</p><span class="mono">#1C1A17</span></div>
       <div style="background:var(--night);color:var(--moon)"><h3>night</h3><p>dark mode and the 2am posters.</p><span class="mono">#121214</span></div>
-      <div style="background:var(--pinky);color:var(--ink)"><h3>pinky</h3><p>the dot, the swear, the dare. that's it.</p><span class="mono">#FF5C9D</span></div>
+      <div style="background:var(--pinky);color:var(--ink)"><h3>pinky</h3><p>the period in the logo. that's it.</p><span class="mono">#FF5C9D</span></div>
       <div style="background:var(--blush);color:var(--ink)"><h3>blush</h3><p>stickers and merch only.</p><span class="mono">#FBD9E6</span></div>
     </div>
     <div class="heat" id="heat" aria-label="score colors, 0 to 10"></div>
@@ -526,8 +519,8 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
       </div>
       <div class="prose">
         <p><b>Scores stay earth-toned</b>, from ice blue to oxblood, exactly as the app has them now. Pink never colors a score, so the two can't be confused.</p>
-        <p><b>Pink only shows up where there's a promise between people</b>: the dot in the logo, the swear mark, the "pinky swear" button on a dare, and the ring around a jinx. Picture one painted nail on a bare hand.</p>
-        <p><b>This bends one rule in the app.</b> The code currently says "never pink anywhere." Under this brand, the dare button and the app icon are the two exceptions. Everything else stays ink.</p>
+        <p><b>In the logo, pink is only the period.</b> Picture one painted nail on a bare hand.</p>
+        <p><b>Inside the app, still to decide:</b> the code says "never pink anywhere." The proposal is two small exceptions, the "pinky swear" button on a dare and the ring around a jinx. Everything else stays ink.</p>
       </div>
     </div>
   </div>
@@ -543,7 +536,8 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
     <div class="type-grid">
       <div class="specimen" aria-hidden="true"><span class="h">8.7</span><small>obsessed. the dumpling spot on eldridge.</small></div>
       <dl>
-        <div><dt>hedvig letters serif</dt><dd><b>The wordmark, place names, big scores, and your own words.</b> It's already the app's serif, quirky but calm. One weight, always.</dd></div>
+        <div><dt>gaegu bold</dt><dd><b>The logo only.</b> "Pinky." and nothing else. Never for headlines or body copy.</dd></div>
+        <div><dt>hedvig letters serif</dt><dd><b>Place names, big scores, and your own words.</b> It's already the app's serif, quirky but calm. One weight, always.</dd></div>
         <div><dt>hedvig letters sans</dt><dd><b>Everything else.</b> Buttons, labels, body copy. Hierarchy comes from size and ink, never bold, same as the app.</dd></div>
         <div><dt>nanum pen script</dt><dd><b>Marketing only.</b> Scribbles on posters and stickers, like a note on a napkin. <span class="hand">sit at the bar</span></dd></div>
         <div><dt>fragment mono</dt><dd><b>The receipt details.</b> Dates, neighborhoods, prices. "BUSHWICK · SEP 12 · $12.99"</dd></div>
@@ -662,7 +656,7 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
           <li>rooftop w the $24 spritz <em>2.1</em></li>
         </ul>
         <span class="scr">the ick ↑</span>
-        <div class="ft"><span>the group chat, but it's a map.</span><b>pinky<span class="dot">.</span></b></div>
+        <div class="ft"><span>the group chat, but it's a map.</span><b>Pinky<span class="dot">.</span></b></div>
       </article>
       <article class="poster pp-score">
         <div class="top"><span>lower east side</span><span>sep</span></div>
@@ -670,20 +664,19 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
         <span class="w">obsessed</span>
         <p class="pl">the dumpling spot on eldridge</p>
         <p class="q">"cash only. go with someone you like."</p>
-        <div class="ft"><span>pinky swear you'll go.</span><b>pinky<span class="dot">.</span></b></div>
+        <div class="ft"><span>pinky swear you'll go.</span><b>Pinky<span class="dot">.</span></b></div>
       </article>
       <article class="poster pp-ick">
         <div class="top label" style="display:flex;justify-content:space-between"><span>midtown</span><span>jul</span></div>
         <span class="n">2.1</span>
         <h5>the ick<span class="dot">.</span></h5>
         <p class="pl">the rooftop with the $24 spritz.</p>
-        <div class="ft"><span>honest is the point.</span><b>pinky<span class="dot">.</span></b></div>
+        <div class="ft"><span>honest is the point.</span><b>Pinky<span class="dot">.</span></b></div>
       </article>
       <article class="poster pp-jinx">
-        <svg class="hk" viewBox="0 0 120 120" style="--a:#1C1A17;--b:#F6F4F0" aria-hidden="true"><use href="#swear"/></svg>
         <h5>jinx.</h5>
         <p>you and mo both gave lilia a 9.</p>
-        <div class="ft"><span>where your maps meet.</span><b>pinky.</b></div>
+        <div class="ft"><span>where your maps meet.</span><b>Pinky.</b></div>
       </article>
     </div>
 
@@ -778,14 +771,14 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
       <h2>four yeses and i start building.</h2>
     </div>
     <div class="asks">
-      <div class="ask"><span class="label">1 · icon</span><h3>the swear on paper (a)?</h3><p>replaces the expo placeholder in the next build. b and c stay as alternates.</p></div>
+      <div class="ask"><span class="label">1 · logo</span><h3><span class="done">locked.</span> Pinky. in gaegu bold</h3><p>icon, splash and favicon are in the app and committed. you'll see the icon after the next real build.</p></div>
       <div class="ask"><span class="label">2 · pink in the app</span><h3>two exceptions to "never pink"?</h3><p>the pinky swear button on a dare and the jinx ring. scores and everything else stay ink and earth.</p></div>
       <div class="ask"><span class="label">3 · the words</span><h3>pinky, jinx, dibs as feature names?</h3><p>dares become pinkies, shared loves become jinxes, your list becomes dibs.</p></div>
       <div class="ask"><span class="label">4 · founding 100</span><h3>rings, nails, about $3,300?</h3><p>can you name the first 30 girls to dare in?</p></div>
     </div>
     <div class="next">
       <span class="label" style="padding-block:13px">what i build next</span>
-      <div><span class="mono">→</span><span><b>app icon and splash</b> at every size, swapped into the app</span></div>
+      <div><span class="mono done">✓</span><span><b>app icon and splash</b> at every size, swapped into the app</span></div>
       <div><span class="mono">→</span><span><b>rename to pinky in the app</b>: name, permission text, notifications, share text</span></div>
       <div><span class="mono">→</span><span><b>the waitlist page</b>, "pinky swear you'll come"</span></div>
       <div><span class="mono">→</span><span><b>the dare page</b> a non-user opens from a text</span></div>
@@ -797,7 +790,7 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
 </main>
 
 <footer>
-  <div class="wrap"><span class="wm-f">pinky<span class="dot">.</span></span><span>brand book v2 · oct 2026 · name pending trademark search</span></div>
+  <div class="wrap"><span class="wm-f">Pinky<span class="dot">.</span></span><span>brand book v3 · oct 2026 · logo locked · name pending trademark search</span></div>
 </footer>
 
 <script>
