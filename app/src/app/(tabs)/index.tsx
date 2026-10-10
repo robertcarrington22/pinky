@@ -14,6 +14,8 @@ import { fetchDirectoryPois } from '@/data/nearby';
 import { api, getState, mockRanking, useStore, type State } from '@/data/store';
 import { AddFooter, AddPlace, type AddBar } from '@/features/add/AddPlace';
 import { AskPanel, matchPick } from '@/features/ask/AskPanel';
+import { Paywall } from '@/features/plus/Paywall';
+import { PAYWALL_ON, plus } from '@/data/plus';
 import type { Pick as AskPick } from '@/data/assistant';
 import { processDueArrivals, refreshRegions } from '@/features/autopin/autopin';
 import * as Notifications from 'expo-notifications';
@@ -34,7 +36,7 @@ import { itemsForLens } from '@/lib/lens';
 import { neighborhoodAt, neighborhoodById, scopeFor, scopeOfNeighborhood } from '@/lib/neighborhoods';
 import { mergeNearby, type Poi } from '@/lib/poi';
 import type { LatLng, Lens } from '@/lib/types';
-import { radius, usePalette } from '@/theme';
+import { fonts, radius, usePalette } from '@/theme';
 
 const BOROUGH_ZOOM = 12.4;
 
@@ -93,6 +95,8 @@ export default function MapScreen() {
   // Ask Places: open state (with an optional question from the search box) and the picks on the map.
   const [ask, setAsk] = useState<{ question?: string; key: number; near: LatLng } | null>(null);
   const [askPicks, setAskPicks] = useState<AskPick[]>([]);
+  // Places+ paywall, with the request that brought you here (so it can carry on after).
+  const [paywall, setPaywall] = useState<{ query?: string } | null>(null);
   // The add sheet's Save, pinned to the bottom of the sheet so it's always in reach.
   const [addBar, setAddBar] = useState<AddBar | null>(null);
   // Where the map was looking when you started typing, for nearest-first search results.
@@ -326,7 +330,7 @@ export default function MapScreen() {
   const hoodCount = items.filter((i) => i.role !== 'context' && scope.has(i.place.neighborhoodId)).length;
   const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : hoodCount === 1 ? 'place' : 'places';
 
-  const mode = draft ? 'add' : selectedId ? 'place' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : openBubble ? 'bubble' : 'lens';
+  const mode = draft ? 'add' : selectedId ? 'place' : paywall ? 'plus' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : openBubble ? 'bubble' : 'lens';
 
   // Your places in view right now (what the pulled-up sheet lists).
   const inView = useMemo(() => {
@@ -357,9 +361,16 @@ export default function MapScreen() {
       })),
     [askPicks, s],
   );
+  // Planning search is Places+: a few free plans, then the paywall.
   const openAsk = (question?: string) => {
     Keyboard.dismiss();
     setQuery('');
+    if (question && !plus.canPlan()) {
+      setPaywall({ query: question });
+      sheet.current?.snapToIndex(2);
+      return;
+    }
+    setPaywall(null);
     setAskPicks([]);
     setAsk({ question, key: Date.now(), near: cameraCenter.current });
     sheet.current?.snapToIndex(1);
@@ -528,7 +539,7 @@ export default function MapScreen() {
               <Pressable
                 onPress={() => openAsk(looksLikeQuestion(query) ? query : undefined)}
                 hitSlop={8}
-                accessibilityLabel="Ask Places"
+                accessibilityLabel="Plan it with AI search"
                 style={({ pressed }) => [styles.askButton, { backgroundColor: p.accent, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
               >
                 <Icon name="creation" size={17} color={p.accentInk} />
@@ -561,13 +572,48 @@ export default function MapScreen() {
             />
           )}
           {mode === 'place' && selectedId && <PlaceCard key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
+          {/* A request, not a name: offer to plan it (Places+). */}
           {mode === 'search' && looksLikeQuestion(query) && (
-            <Pressable onPress={() => openAsk(query)} style={({ pressed }) => [styles.askRow, { backgroundColor: p.accent + '14', opacity: pressed ? 0.7 : 1 }]}>
-              <Icon name="creation" size={20} color={p.accent} />
-              <Text style={[styles.askRowText, { color: p.ink }]} numberOfLines={2}>
-                Ask Places: <Text style={{ fontWeight: '600' }}>{query.trim()}</Text>
-              </Text>
+            <Pressable onPress={() => openAsk(query)} style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}>
+              <Icon name="creation" size={19} color={p.ink} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.askRowText, { color: p.ink }]}>Plan this</Text>
+                <Text style={[styles.askRowQuery, { color: p.ink2 }]} numberOfLines={2}>
+                  “{query.trim()}”
+                </Text>
+              </View>
+              <Text style={[styles.askRowTag, { color: p.ink3 }]}>{PAYWALL_ON ? 'PLACES+' : 'AI'}</Text>
             </Pressable>
+          )}
+          {/* Pulled all the way up and empty: show what the search can do. */}
+          {mode === 'lens' && sheetIndex === 2 && !query && (
+            <Pressable
+              onPress={() => openAsk('Italian in the West Village, $75 a person for two drinks and an entrée')}
+              style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Icon name="creation" size={19} color={p.ink} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.askRowText, { color: p.ink }]}>Or ask for exactly what you want</Text>
+                <Text style={[styles.askRowQuery, { color: p.ink2 }]} numberOfLines={2}>
+                  “Italian in the West Village, $75 a person for two drinks and an entrée”
+                </Text>
+              </View>
+              <Text style={[styles.askRowTag, { color: p.ink3 }]}>{PAYWALL_ON ? 'PLACES+' : 'AI'}</Text>
+            </Pressable>
+          )}
+          {mode === 'plus' && paywall && (
+            <Paywall
+              query={paywall.query}
+              onClose={() => {
+                setPaywall(null);
+                sheet.current?.snapToIndex(0);
+              }}
+              onContinue={() => {
+                const q = paywall.query;
+                setPaywall(null);
+                openAsk(q);
+              }}
+            />
           )}
           {mode === 'ask' && ask && (
             <AskPanel
@@ -579,11 +625,17 @@ export default function MapScreen() {
               onPicks={(picks) => {
                 setAskPicks(picks);
                 const coords = picks.map((pk) => ({ latitude: pk.lat, longitude: pk.lng }));
-                if (coords.length) map.current?.fitTo(coords, { bottomInset: 520 });
+                if (coords.length) map.current?.fitTo(coords, { bottomInset: Math.round(screen.height * 0.52) });
               }}
               onShow={(pk, place) => {
                 if (place) return select(place.id);
                 map.current?.flyTo({ latitude: pk.lat, longitude: pk.lng }, { zoom: 16.4, offsetY: halfOffset });
+              }}
+              onPaywall={(q) => {
+                setAsk(null);
+                setAskPicks([]);
+                setPaywall({ query: q });
+                sheet.current?.snapToIndex(2);
               }}
               onClose={() => {
                 setAsk(null);
@@ -690,6 +742,8 @@ const styles = StyleSheet.create({
   },
   dropPinText: { fontSize: 15.5, fontWeight: '600' },
   askButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginRight: -4 },
-  askRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 12, marginBottom: 4, padding: 12, borderRadius: radius.md },
-  askRowText: { flex: 1, fontSize: 15.5 },
+  askRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 14, marginBottom: 6, padding: 14, borderRadius: radius.md },
+  askRowText: { fontSize: 15.5 },
+  askRowQuery: { ...fonts.quote, fontSize: 15, lineHeight: 20, marginTop: 2 },
+  askRowTag: { fontSize: 10.5, letterSpacing: 1.1 },
 });
