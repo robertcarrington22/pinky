@@ -6,10 +6,10 @@ NYC-first social map. Your map is your record of the city: every place you chose
 
 ```
 app/                    Expo SDK 57 + Expo Router + TypeScript (iOS first)
-  src/app/              routes: (tabs)/ Home, Map (index.tsx, where the app opens), Friends; friend/[id]; _layout
+  src/app/              routes: (tabs)/ Home, Map (index.tsx, where the app opens), Friends; friend/[id]; welcome (first run); _layout
   src/components/       shared UI; map/ has PlacesMap (Apple Maps via react-native-maps; .web: MapLibre GL JS stand-in with style.ts)
   src/features/         add (press-and-hold flow), place (card), lens (face row), map (layer, overlay, openOnMap), sheet (panels), tabs (tab bar), location
-  src/lib/              PURE logic, no RN imports: score, taste, rank, bubbles, labels, lens, poi, search, geo, neighborhoods
+  src/lib/              PURE logic, no RN imports: score, taste, rank, bubbles, labels, lens, poi, search, geo, neighborhoods, home, declutter
   src/data/             store (state + mock backend), seed fixtures, nearby (dev POI lookup), storage
   src/theme/            tokens.ts: every color, font, radius. No hard-coded colors in components.
 supabase/

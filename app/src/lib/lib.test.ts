@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToWatch } from './arrivals.ts';
 import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
 import { weekLabel } from './dates.ts';
+import { edgesOfMap, filterOptions, friendsThisWeek, greeting, matchesFilter, rememberThis, tonightAsk, waitingForScore } from './home.ts';
 import { labelWidth, placeLabels } from './declutter.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, toScreen, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, heatText, luminance } from './heat.ts';
@@ -19,7 +20,7 @@ import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreW
 import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
-import type { Place, Thought, Visit } from './types.ts';
+import type { Neighborhood, Place, Thought, Visit } from './types.ts';
 
 describe('score', () => {
   it('answers back with a word', () => {
@@ -572,5 +573,75 @@ describe('decimal scores', () => {
       assert.ok(contrast(heatText(s / 10, '#F6F4F0', '#1C1A17'), '#F6F4F0') >= 2.5, `light ${s / 10}`);
       assert.ok(contrast(heatText(s / 10, '#121214', '#F2EFE9'), '#121214') >= 2.5, `dark ${s / 10}`);
     }
+  });
+});
+
+describe('home', () => {
+  const place = (id: string, hood: string, category: Place['category'] = 'food'): Place => ({
+    id,
+    name: id,
+    category,
+    coord: { latitude: 40.72, longitude: -73.95 },
+    neighborhoodId: hood,
+  });
+  const places = new Map([place('lilia', 'wburg'), place('carota', 'wv'), place('dante', 'wv', 'bar'), place('veselka', 'ev')].map((p) => [p.id, p]));
+  const v = (userId: string, placeId: string, score: number | null, on: string | null, status: Visit['status'] = 'been'): Visit => ({
+    userId,
+    placeId,
+    status,
+    score,
+    visitCount: 1,
+    firstVisitedOn: on,
+    updatedAt: `${on ?? '2026-10-01'}T00:00:00Z`,
+  });
+  const people = [
+    { id: 'me', handle: 'me', name: 'You', color: 0 },
+    { id: 'priya', handle: 'p', name: 'Priya', color: 1 },
+  ];
+  const today = new Date(2026, 9, 9, 19); // Friday 7pm
+
+  it('greets the moment', () => {
+    assert.equal(greeting(today, 'Williamsburg'), 'Friday evening in Williamsburg.');
+    assert.equal(greeting(new Date(2026, 9, 10, 1), null), 'Friday night.');
+    assert.match(tonightAsk(today, 'the West Village'), /dinner in the West Village/);
+  });
+  it('lists places waiting for a score', () => {
+    const visits = [v('me', 'lilia', null, '2026-10-07'), v('me', 'veselka', 8, '2026-10-01'), v('me', 'dante', null, '2026-10-08')];
+    assert.deepEqual(waitingForScore('me', visits, places).map((p) => p.id), ['dante', 'lilia']);
+  });
+  it('friends this week: your list first, then shared loves and their 9s', () => {
+    const visits = [
+      v('me', 'carota', null, null, 'want'),
+      v('me', 'lilia', 9, '2026-08-01'),
+      v('priya', 'carota', 10, '2026-10-05'),
+      v('priya', 'lilia', 8, '2026-10-06'),
+      v('priya', 'dante', 9, '2026-10-07'),
+      v('priya', 'veselka', 9, '2026-09-01'),
+    ];
+    const news = friendsThisWeek('me', visits, people, places, today, 3);
+    assert.deepEqual(news.map((n) => [n.place.id, n.reason]), [['carota', 'list'], ['lilia', 'both'], ['dante', 'top']]);
+    assert.equal(friendsThisWeek('me', visits, people, places, today).length, 2);
+  });
+  it('remembers the note nearest a monthly anniversary', () => {
+    const t = (id: string, on: string, body: string): Thought => ({ id, userId: 'me', placeId: 'lilia', visitedOn: on, body, shared: false });
+    const r = rememberThis('me', [t('a', '2026-09-30', 'too recent'), t('b', '2026-09-08', 'a month ago'), t('c', '2026-08-20', 'in between')], today);
+    assert.equal(r?.thought.id, 'b');
+    assert.equal(r?.when, 'A month ago');
+    assert.equal(rememberThis('me', [t('a', '2026-10-01', 'new')], today), null);
+  });
+  it('edges of your map: a friend’s 8+ first, then the nearest', () => {
+    const hood = (id: string, lng: number): Neighborhood => ({ id, name: id, borough: 'Brooklyn', center: { latitude: 40.7, longitude: lng }, area: id });
+    const hoods = [hood('known', -73.95), hood('near', -73.94), hood('nearer', -73.945), hood('far', -73.8)];
+    const edges = edgesOfMap(new Set(['known']), hoods, [{ hoodId: 'near', friend: 'Mo', place: 'X', score: 9 }]);
+    assert.deepEqual(edges.map((e) => e.hood.id), ['near', 'nearer']);
+    assert.equal(edges[0].friend?.name, 'Mo');
+    assert.equal(edges[1].next, 'known');
+  });
+  it('diary filters: your neighborhoods by count, and matching', () => {
+    const visits = [v('me', 'carota', 9, '2026-09-01'), v('me', 'dante', 8, '2026-09-02'), v('me', 'lilia', 10, '2026-09-03')];
+    const f = filterOptions('me', visits, places, (id) => ({ wv: 'West Village', wburg: 'Williamsburg' })[id]);
+    assert.deepEqual(f.hoods.map((h) => [h.name, h.count]), [['West Village', 2], ['Williamsburg', 1]]);
+    assert.ok(matchesFilter(places.get('dante')!, { hood: 'wv', category: 'bar' }));
+    assert.ok(!matchesFilter(places.get('carota')!, { hood: 'wv', category: 'bar' }));
   });
 });

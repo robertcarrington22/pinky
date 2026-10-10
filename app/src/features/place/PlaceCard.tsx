@@ -64,6 +64,12 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
   const others = s.visits.filter((v) => v.placeId === placeId && v.userId !== s.meId && v.status === 'been');
   const hood = neighborhoodById(place.neighborhoodId);
   const saved = mine?.status === 'been' ? mine.score : null;
+  // "Priya 9 · Mo 8.5 · +2": friends who went, best first.
+  const ranked = [...others].sort((x, y) => (y.score ?? -1) - (x.score ?? -1));
+  const friendScores = [
+    ...ranked.slice(0, 3).map((v) => `${s.people.find((x) => x.id === v.userId)?.name ?? ''} ${v.score !== null ? formatScore(v.score) : '?'}`),
+    ...(ranked.length > 3 ? [`+${ranked.length - 3}`] : []),
+  ].join(' · ');
   const score = preview ?? saved;
 
   const directions = () => {
@@ -127,6 +133,24 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
                   : 'New to you'}
           </Postmark>
         </View>
+        {/* Quietly, who else went and what they gave it. */}
+        {others.length > 0 && (
+          <View style={styles.went} accessibilityLabel={`Friends who went: ${friendScores}`}>
+            <View style={styles.faces}>
+              {others.slice(0, 3).map((v, i) => {
+                const person = s.people.find((x) => x.id === v.userId);
+                return person ? (
+                  <View key={v.userId} style={[styles.face, { marginLeft: i ? -7 : 0, borderColor: p.bg }]}>
+                    <Avatar person={person} size={22} />
+                  </View>
+                ) : null;
+              })}
+            </View>
+            <Text style={[styles.wentText, { color: p.ink2 }]} numberOfLines={1}>
+              {friendScores}
+            </Text>
+          </View>
+        )}
       </View>
 
       {mine?.status === 'been' && mine.score === null && (
@@ -312,6 +336,10 @@ const styles = StyleSheet.create({
   },
   word: { fontSize: 13.5, fontWeight: '500', marginTop: -2 },
   visits: { marginTop: 10, marginBottom: 2 },
+  went: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  faces: { flexDirection: 'row' },
+  face: { borderWidth: 1.5, borderRadius: 13 },
+  wentText: { fontSize: 13.5, flexShrink: 1 },
   block: { paddingHorizontal: 16, marginTop: 10 },
   was: { flexDirection: 'row', gap: 10, justifyContent: 'center', marginTop: 2 },
   wasText: { fontSize: 13.5 },

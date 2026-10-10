@@ -3,7 +3,7 @@
 // ink and the serif (fonts.display), never from bold. Import these instead of
 // react-native's.
 import { forwardRef } from 'react';
-import { Text as RNText, TextInput as RNTextInput, StyleSheet, type StyleProp, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
+import { Platform, Text as RNText, TextInput as RNTextInput, StyleSheet, type StyleProp, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
 
 import { fonts } from '@/theme';
 
@@ -21,5 +21,5 @@ export const Text = forwardRef<RNText, TextProps>(function Text({ style, ...rest
 });
 
 export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextInput({ style, ...rest }, ref) {
-  return <RNTextInput ref={ref} {...rest} style={hedvig(style)} />;
+  return <RNTextInput ref={ref} {...rest} style={[hedvig(style), Platform.OS === 'web' && ({ outlineStyle: 'none' } as unknown as TextStyle)]} />;
 });

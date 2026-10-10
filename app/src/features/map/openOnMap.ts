@@ -5,7 +5,7 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
-export type MapRequest = { place?: string; person?: string; list?: true; ask?: true; hood?: string };
+export type MapRequest = { place?: string; person?: string; list?: true; ask?: true | string; hood?: string };
 
 const listeners = new Set<(r: MapRequest) => void>();
 // A request sent before the Map tab has mounted waits here for it.

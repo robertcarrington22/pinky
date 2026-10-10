@@ -15,6 +15,7 @@ import { api, getState, mockRanking, useStore, type State } from '@/data/store';
 import { AddFooter, AddPlace, type AddBar } from '@/features/add/AddPlace';
 import { AskPanel, matchPick } from '@/features/ask/AskPanel';
 import { Paywall } from '@/features/plus/Paywall';
+import { onboarding } from '@/data/onboarding';
 import { PAYWALL_ON, plus } from '@/data/plus';
 import type { Pick as AskPick } from '@/data/assistant';
 import { processDueArrivals, refreshRegions } from '@/features/autopin/autopin';
@@ -25,7 +26,7 @@ import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { useMapRequests } from '@/features/map/openOnMap';
 import { useMyLocation } from '@/features/location/useMyLocation';
 import { lensKey } from '@/features/lens/FaceRow';
-import { HoldHint, useHoldHint } from '@/features/map/HoldHint';
+import { MapGuide, useMapGuide } from '@/features/map/MapGuide';
 import { MapControls, NeighborhoodTitle, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
@@ -80,9 +81,9 @@ export default function MapScreen() {
   // Location: the camera opens on you and "Drop a pin" lands where you're standing.
   const loc = useMyLocation();
   // Location is how Places works, so it asks every launch until it's on; "Not now" only lasts this session.
-  const [snoozed, setSnoozed] = useState(false);
-  // First open: "Press and hold anywhere", until you do.
-  const { show: showHoldHint, done: holdHintDone } = useHoldHint();
+  const [snoozed, setSnoozed] = useState(() => onboarding.locationSkipped());
+  // First time on the map: a short guide to what you can do (press and hold first).
+  const { show: showGuide, done: holdHintDone } = useMapGuide();
   const [offCard, setOffCard] = useState(false);
   const [askCard, setAskCard] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -413,7 +414,7 @@ export default function MapScreen() {
     else if (r.list) {
       setListFrom(cameraCenter.current);
       sheet.current?.snapToIndex(1);
-    } else if (r.ask) openAsk();
+    } else if (r.ask) openAsk(typeof r.ask === 'string' ? r.ask : undefined);
     else if (r.hood) {
       const n = neighborhoodById(r.hood);
       if (n) map.current?.flyTo(n.center, { zoom: BUBBLE_ZOOM + 0.6, offsetY: peek / 2 - 40 });
@@ -460,7 +461,7 @@ export default function MapScreen() {
       <TopFade />
       <NeighborhoodTitle {...title} />
       {/* Drop a pin where you're standing; press-and-hold anywhere does the same at your finger. */}
-      {sheetIndex === 0 && !draft && !selectedId && !locCard && (
+      {sheetIndex === 0 && !draft && !selectedId && !locCard && !showGuide && (
         <Pressable
           onPress={dropPin}
           disabled={locating}
@@ -475,9 +476,7 @@ export default function MapScreen() {
           <Text style={[styles.dropPinText, { color: p.accentInk }]}>{locating ? 'Finding you…' : 'Drop a pin'}</Text>
         </Pressable>
       )}
-      {showHoldHint && sheetIndex === 0 && !draft && !selectedId && !locCard && (
-        <HoldHint bottom={Math.round(screen.height * 0.46)} onDismiss={holdHintDone} />
-      )}
+      {showGuide && sheetIndex === 0 && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
       {sheetIndex === 0 && !draft && !selectedId && locCard && (
         <LocationCard
           variant={locCard}
