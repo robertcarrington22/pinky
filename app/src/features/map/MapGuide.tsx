@@ -67,7 +67,7 @@ export function MapGuide({ bottom, onDone }: { bottom: number; onDone: () => voi
 
   return (
     <Animated.View entering={FadeIn.delay(500).duration(400)} exiting={FadeOut.duration(200)} style={[styles.wrap, { bottom }]} pointerEvents="box-none">
-      <Glass style={styles.card} intensity={85}>
+      <Glass style={styles.card} intensity={85} strong>
         <Animated.View key={i} entering={FadeInDown.duration(260)} style={styles.content}>
           <View style={styles.iconBox}>{card.icon === 'hold' ? <HoldRing /> : <Icon name={card.icon} size={26} color={p.ink} />}</View>
           <View style={{ flex: 1 }}>

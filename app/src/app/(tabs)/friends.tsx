@@ -66,7 +66,9 @@ export default function Friends() {
     >
       <View style={styles.head}>
         <Text style={[styles.title, { color: p.ink }]}>Friends</Text>
-        <Text style={[styles.lede, { color: p.ink2 }]}>Your maps meet at {inCommon} places.</Text>
+        <Text style={[styles.lede, { color: p.ink2 }]}>
+          {inCommon > 0 ? `Your maps meet at ${inCommon} ${inCommon === 1 ? 'place' : 'places'}.` : 'Add places, and see where your maps meet.'}
+        </Text>
       </View>
 
       <View style={[styles.search, { backgroundColor: p.fill }]}>
@@ -115,7 +117,7 @@ export default function Friends() {
         <Text style={[styles.inviteText, { color: p.accent }]}>Invite a friend</Text>
       </Pressable>
 
-      <Text style={[styles.section, { color: p.ink3 }]}>Lately</Text>
+      {lately.length > 0 && <Text style={[styles.section, { color: p.ink3 }]}>Lately</Text>}
       {lately.map((v) => {
         const person = people.find((x) => x.id === v.userId);
         const place = places.get(v.placeId)!;

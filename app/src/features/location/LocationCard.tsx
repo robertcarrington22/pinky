@@ -25,7 +25,7 @@ export function LocationCard({ variant, dropping, bottom, onAllow, onSecondary }
   const ask = variant === 'ask';
   return (
     <Animated.View entering={FadeInDown.springify().damping(18)} exiting={FadeOutDown.duration(160)} style={[styles.wrap, { bottom }]}>
-      <Glass style={styles.card} intensity={80}>
+      <Glass style={styles.card} intensity={80} strong>
         <View style={styles.row}>
           <View style={[styles.icon, { backgroundColor: p.accent }]}>
             <Icon name="crosshairs-gps" size={20} color={p.accentInk} />
