@@ -47,7 +47,7 @@ function clientId(): string {
 }
 
 export async function askPlaces(question: string, snapshot: Snapshot, history: AskTurn[], plus = false): Promise<AskResult> {
-  if (!URL || !KEY) return { ok: false, message: 'Ask needs the Places server, which this build isn’t connected to.' };
+  if (!URL || !KEY) return { ok: false, message: 'Ask needs the Pinky server, which this build isn’t connected to.' };
   try {
     const res = await fetch(`${URL}/functions/v1/assistant`, {
       method: 'POST',

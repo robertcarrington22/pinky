@@ -74,7 +74,7 @@ export default function Welcome() {
         <Animated.View entering={FadeIn.duration(400)} style={styles.flex}>
           <Pins />
           <View style={styles.pad}>
-            <Postmark>Places</Postmark>
+            <Postmark>Pinky</Postmark>
             <Text style={[styles.hero, { color: p.ink }]}>Your New York.</Text>
             <Text style={[styles.body, { color: p.ink2 }]}>
               Every place you’ve been, what you thought of it, and where your friends go. Built by you, one pin at a time.
@@ -92,7 +92,7 @@ export default function Welcome() {
           <View style={styles.pad}>
             <Text style={[styles.title, { color: p.ink }]}>Start where you are.</Text>
             <Text style={[styles.body, { color: p.ink2 }]}>
-              Places opens the map where you’re standing, and a pin you drop lands right there. It never saves where you go, only the places you add.
+              Pinky opens the map where you’re standing, and a pin you drop lands right there. It never saves where you go, only the places you add.
             </Text>
           </View>
           <View style={[styles.flex, styles.center]}>
@@ -116,7 +116,7 @@ export default function Welcome() {
       {step === 'friend' && (
         <Animated.View entering={FadeInDown.duration(320)} style={styles.flex}>
           <View style={styles.pad}>
-            <Text style={[styles.title, { color: p.ink }]}>Places is better with one friend.</Text>
+            <Text style={[styles.title, { color: p.ink }]}>Pinky is better with one friend.</Text>
             <Text style={[styles.body, { color: p.ink2 }]}>
               Who do you trust about food? When they join, you can lay their map over yours and see the places you both love.
             </Text>
@@ -126,7 +126,7 @@ export default function Welcome() {
             <Primary
               label="Invite a friend"
               onPress={() =>
-                Share.share({ message: 'I keep my New York on Places: every spot I’ve been and what I thought. Come lay your map over mine.' })
+                Share.share({ message: 'I keep my New York on Pinky: every spot I’ve been and what I thought. Come lay your map over mine.' })
                   .catch(() => undefined)
                   .finally(finish)
               }

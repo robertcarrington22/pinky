@@ -41,7 +41,7 @@ export function Paywall({ query, onClose, onContinue }: Props) {
   return (
     <View style={styles.wrap}>
       <View style={styles.top}>
-        <Postmark>Places+</Postmark>
+        <Postmark>Pinky+</Postmark>
         <Pressable onPress={onClose} hitSlop={12} style={[styles.close, { backgroundColor: p.fill }]} accessibilityLabel="Not now">
           <Icon name="close" size={17} color={p.ink2} />
         </Pressable>

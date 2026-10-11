@@ -32,7 +32,7 @@ export async function pickPhoto(): Promise<string | null> {
   try {
     [Picker, Manip, Fs] = await Promise.all([import('expo-image-picker'), import('expo-image-manipulator'), import('expo-file-system')]);
   } catch {
-    Alert.alert('Update Places to add photos', 'This version can’t reach the camera yet. The next update can.');
+    Alert.alert('Update Pinky to add photos', 'This version can’t reach the camera yet. The next update can.');
     return null;
   }
 
@@ -41,7 +41,7 @@ export async function pickPhoto(): Promise<string | null> {
   if (source === 'camera') {
     const perm = await Picker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Camera is off for Places', 'Turn it on in Settings to take a photo here.');
+      Alert.alert('Camera is off for Pinky', 'Turn it on in Settings to take a photo here.');
       return null;
     }
   }

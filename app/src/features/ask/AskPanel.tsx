@@ -114,7 +114,7 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
     <View>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Postmark>{PAYWALL_ON ? 'Places+' : 'AI search'}</Postmark>
+          <Postmark>{PAYWALL_ON ? 'Pinky+' : 'AI search'}</Postmark>
           <Text style={[styles.title, { color: p.ink }]}>Plan it</Text>
         </View>
         <Pressable onPress={onClose} hitSlop={12} style={[styles.close, { backgroundColor: p.fill }]} accessibilityLabel="Close">
@@ -200,7 +200,7 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
             <Pressable onPress={() => onPaywall()} style={styles.left} accessibilityRole="button">
               <Text style={[styles.leftText, { color: p.ink3 }]}>
                 {freeLeft > 0 ? `${freeLeft} free ${freeLeft === 1 ? 'plan' : 'plans'} left · ` : 'That was your last free plan · '}
-                <Text style={{ color: p.ink, textDecorationLine: 'underline' }}>Get Places+</Text>
+                <Text style={{ color: p.ink, textDecorationLine: 'underline' }}>Get Pinky+</Text>
               </Text>
             </Pressable>
           )}

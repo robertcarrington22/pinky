@@ -34,10 +34,10 @@ export function LocationCard({ variant, dropping, bottom, onAllow, onSecondary }
             <Text style={[styles.title, { color: p.ink }]}>{ask ? 'Start where you are' : 'Location is off'}</Text>
             <Text style={[styles.body, { color: p.ink2 }]}>
               {ask
-                ? 'Places opens the map where you’re standing and drops pins right there. It never saves where you go, only the places you add.'
+                ? 'Pinky opens the map where you’re standing and drops pins right there. It never saves where you go, only the places you add.'
                 : dropping
                   ? 'Turn it on in Settings to pin where you’re standing, or drop this one at the middle of the map.'
-                  : 'Places opens where you’re standing. Turn location on in Settings to start there every time.'}
+                  : 'Pinky opens where you’re standing. Turn location on in Settings to start there every time.'}
             </Text>
           </View>
         </View>

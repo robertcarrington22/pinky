@@ -109,7 +109,7 @@ export default function Friends() {
       {shown.length === 0 && <Empty>No friend called “{q.trim()}” yet.</Empty>}
 
       <Pressable
-        onPress={() => Share.share({ message: 'I keep my New York on Places: every spot I’ve been and what I thought. Come lay your map over mine.' }).catch(() => undefined)}
+        onPress={() => Share.share({ message: 'I keep my New York on Pinky: every spot I’ve been and what I thought. Come lay your map over mine.' }).catch(() => undefined)}
         style={({ pressed }) => [styles.invite, { opacity: pressed ? 0.6 : 1 }]}
         accessibilityRole="button"
       >

@@ -86,7 +86,7 @@ export function ListPanel({ s, from, onSelect, onClose }: Props) {
             {Platform.OS === 'web'
               ? 'On your iPhone: spend 10 minutes at a place on your list and it pins itself.'
               : autoBlocked
-                ? 'Needs “Always” location for Places.'
+                ? 'Needs “Always” location for Pinky.'
                 : 'Spend 10 minutes at a place on your list and it pins itself. Only the visit is saved, never your route.'}
           </Text>
           {autoBlocked && (
