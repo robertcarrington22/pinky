@@ -1,7 +1,7 @@
 <title>Pinky Brand Book</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Hedvig+Letters+Sans&family=Nanum+Pen+Script&family=Gaegu:wght@700&family=Fragment+Mono&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Hedvig+Letters+Sans&family=Nanum+Pen+Script&family=Gloock&family=Fragment+Mono&display=swap">
 <style>
 /* Layout: paper and ink, alternating with night, like a zine left on a bar. One hot pink, used a pinky's worth at a time. Stickers and scribbles carry the funk. */
 :root {
@@ -22,7 +22,7 @@
   --sans: "Hedvig Letters Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --hand: "Nanum Pen Script", "Comic Sans MS", cursive;
   --mono: "Fragment Mono", ui-monospace, Menlo, monospace;
-  --logo: "Gaegu", "Comic Sans MS", cursive;
+  --logo: "Gloock", Georgia, serif;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -356,8 +356,8 @@ section { padding-block: clamp(72px, 10vw, 128px); position: relative; }
 footer { background: var(--night); color: var(--moon-2); padding-block: 44px 64px; font-size: 14px; }
 footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; align-items: baseline; }
 footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: var(--moon); }
-/* v3: the locked logo is Pinky. in Gaegu Bold */
-.wm, .nav .wm-s, footer .wm-f, .plate .wm-m, .poster .ft b { font-family: var(--logo) !important; font-weight: 700 !important; letter-spacing: 0 !important; }
+/* v4: the logo is Pinky. in Gloock (magazine serif) */
+.wm, .nav .wm-s, footer .wm-f, .plate .wm-m, .poster .ft b { font-family: var(--logo) !important; font-weight: 400 !important; letter-spacing: -0.02em !important; }
 .wm { font-size: clamp(104px, 21vw, 270px) !important; line-height: .9 !important; }
 .icon-real { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; align-items: end; }
 @media (max-width: 760px) { .icon-real { grid-template-columns: 1fr 1fr; } .icon-real > div:last-child { grid-column: 1 / -1; } }
@@ -373,7 +373,7 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <!-- The wordmark as a symbol, used for every small app-icon spot on the page. -->
-    <symbol id="swear" viewBox="0 0 120 120"><text x="60" y="72" text-anchor="middle" font-family="Gaegu, cursive" font-weight="700" font-size="40" fill="var(--a, #1C1A17)">Pinky<tspan fill="#FF5C9D">.</tspan></text></symbol>
+    <symbol id="swear" viewBox="0 0 120 120"><text x="60" y="72" text-anchor="middle" font-family="Gloock, Georgia, serif" font-weight="400" font-size="40" fill="var(--a, #1C1A17)">Pinky<tspan fill="#FF5C9D">.</tspan></text></symbol>
   </defs>
 </svg>
 
@@ -395,7 +395,7 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
 
 <header class="hero paper" id="top">
   <div class="wrap">
-    <span class="label">brand book v3 · new york · oct 2026</span>
+    <span class="label">brand book v4 · new york · oct 2026</span>
     <h1 class="wm" aria-label="Pinky.">Pinky<span class="pd">.</span></h1>
     <p class="swear">pinky swear you'll go<span class="dot">.</span></p>
     <p class="lede">the group chat, but it's a map. every place you've been in new york and what you thought, laid over your friends' maps. for the girls who just moved here and want to stop feeling new.</p>
@@ -463,10 +463,10 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
     <div class="head">
       <span class="label"><i>03</i> · logo · <span class="done">locked oct 10</span></span>
       <h2>the period is the pin.</h2>
-      <p class="lede">no symbol. the word is the logo: Pinky, handwritten, capital P, in ink. the pink period is the only pink, and it's the pin you drop on the map. warm enough to feel like a note from a friend, calm enough to sit next to the app's quiet screens.</p>
+      <p class="lede">no symbol. the word is the logo: Pinky, in the magazine serif, capital P, in ink. the pink period is the only pink, and it's the pin you drop on the map. it reads like a city magazine's masthead, and it matches the type inside the app.</p>
     </div>
     <div class="logo-grid">
-      <div class="plate p"><span class="cap">primary · ink on white</span><span class="wm-m">Pinky<span class="dot">.</span></span><span class="cap">gaegu bold · capital P · #1C1A17 + #FF5C9D</span></div>
+      <div class="plate p"><span class="cap">primary · ink on white</span><span class="wm-m">Pinky<span class="dot">.</span></span><span class="cap">gloock · capital P · #1C1A17 + #FF5C9D</span></div>
       <div class="marks">
         <div class="plate n" style="min-height:0"><span class="wm-m" style="font-size:clamp(64px,8vw,96px)">Pinky<span class="dot">.</span></span><span class="cap">reversed · on night</span></div>
         <div class="plate p" style="min-height:0"><div class="mark-row" style="gap:28px;flex-wrap:wrap;align-items:baseline"><span class="wm-m" style="font-size:44px">Pinky<span class="dot">.</span></span><span class="wm-m" style="font-size:26px">Pinky<span class="dot">.</span></span><span class="wm-m" style="font-size:16px">Pinky<span class="dot">.</span></span></div><span class="cap">small sizes · it holds up</span></div>
@@ -536,7 +536,7 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
     <div class="type-grid">
       <div class="specimen" aria-hidden="true"><span class="h">8.7</span><small>obsessed. the dumpling spot on eldridge.</small></div>
       <dl>
-        <div><dt>gaegu bold</dt><dd><b>The logo only.</b> "Pinky." and nothing else. Never for headlines or body copy.</dd></div>
+        <div><dt>gloock</dt><dd><b>The logo, and the app's titles and place names</b> in the magazine look.</dd></div>
         <div><dt>hedvig letters serif</dt><dd><b>Place names, big scores, and your own words.</b> It's already the app's serif, quirky but calm. One weight, always.</dd></div>
         <div><dt>hedvig letters sans</dt><dd><b>Everything else.</b> Buttons, labels, body copy. Hierarchy comes from size and ink, never bold, same as the app.</dd></div>
         <div><dt>nanum pen script</dt><dd><b>Marketing only.</b> Scribbles on posters and stickers, like a note on a napkin. <span class="hand">sit at the bar</span></dd></div>
@@ -771,7 +771,7 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
       <h2>four yeses and i start building.</h2>
     </div>
     <div class="asks">
-      <div class="ask"><span class="label">1 · logo</span><h3><span class="done">locked.</span> Pinky. in gaegu bold</h3><p>icon, splash and favicon are in the app and committed. you'll see the icon after the next real build.</p></div>
+      <div class="ask"><span class="label">1 · logo</span><h3><span class="done">locked.</span> Pinky. in gloock</h3><p>icon, splash and favicon are in the app and committed. you'll see the icon after the next real build.</p></div>
       <div class="ask"><span class="label">2 · pink in the app</span><h3>two exceptions to "never pink"?</h3><p>the pinky swear button on a dare and the jinx ring. scores and everything else stay ink and earth.</p></div>
       <div class="ask"><span class="label">3 · the words</span><h3>pinky, jinx, dibs as feature names?</h3><p>dares become pinkies, shared loves become jinxes, your list becomes dibs.</p></div>
       <div class="ask"><span class="label">4 · founding 100</span><h3>rings, nails, about $3,300?</h3><p>can you name the first 30 girls to dare in?</p></div>
@@ -790,7 +790,7 @@ footer .wm-f { font: 400 44px/1 var(--serif); letter-spacing: -0.05em; color: va
 </main>
 
 <footer>
-  <div class="wrap"><span class="wm-f">Pinky<span class="dot">.</span></span><span>brand book v3 · oct 2026 · logo locked · name pending trademark search</span></div>
+  <div class="wrap"><span class="wm-f">Pinky<span class="dot">.</span></span><span>brand book v4 · oct 2026 · logo locked · name pending trademark search</span></div>
 </footer>
 
 <script>

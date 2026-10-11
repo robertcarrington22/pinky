@@ -46,13 +46,13 @@ Scores stay earth-toned (`lib/heat.ts`); pink never colors a score. The app's "n
 
 ## Type
 
-Hedvig Letters Serif (wordmark, place names, scores, your own words) and Hedvig Letters Sans (everything else), one weight, hierarchy by size and ink, as in the app. Marketing only: Nanum Pen Script for scribbles, Fragment Mono for receipt-style details.
+**Magazine look (approved Oct 11, 2026, being built; mockups in [docs/brand/magazine.html](brand/magazine.html)):** Gloock for the logo, titles, place names and big scores; Instrument Serif italic for your own words; Instrument Sans small caps for labels, tabs and buttons. Until it ships, the app uses Hedvig Letters. Marketing only: Nanum Pen Script for scribbles, Fragment Mono for receipt-style details.
 
 ## Logo (decided Oct 10, 2026)
 
-- **Wordmark only, no symbol: `Pinky.`** in **Gaegu Bold**, capital P, ink `#1C1A17` on white, period in pinky `#FF5C9D`. The period is the only pink. (Explored and dropped: Nanum Pen Script, too scribbly; Gaegu Regular, too quiet; all caps.)
+- **Wordmark only, no symbol: `Pinky.`** in **Gloock** (the magazine display serif), capital P, ink on white, period in pinky `#FF5C9D`. The period is the only pink. Switched from Gaegu Bold on Oct 11, 2026 so the logo matches the magazine look inside the app. (Explored and dropped: Nanum Pen Script, Gaegu, all caps.)
 - **App icon:** the whole wordmark on a white tile, **installed in `app/assets` and `app.json`** (splash and Android adaptive background are white). Files and the generator are in [docs/brand/assets](brand/assets): `pinky-icon-1024.png`, `pinky-icon-dark-1024.png`, Android foreground/background/monochrome, `pinky-splash.png`, `pinky-wordmark.png` (+ `-white`). Regenerate with `python make_icons.py`.
-- Font is SIL OFL, so it's free to ship. Long term, have a designer hand-letter the word in this style so the logo is ownable, not a typeable font.
+- Gloock is SIL OFL, so it's free to ship. Long term, have a designer hand-letter the word in this style so the logo is ownable, not a typeable font.
 - Retired: the Hedvig serif wordmark and the "swear" hooks mark from brand book v2.
 
 ## Rules

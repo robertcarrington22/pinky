@@ -1,15 +1,15 @@
-"""Render the Pinky. logo assets: Gaegu Bold, capital P, ink on white, pink period.
+"""Render the Pinky. logo assets: Gloock, capital P, ink on white, pink period.
 
-Font: Gaegu (SIL Open Font License). Run from this folder: python make_icons.py
+Font: Gloock (SIL Open Font License), the magazine display serif. Run from this folder: python make_icons.py
 """
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-FONT = "Gaegu-Bold.ttf"
+FONT = "Gloock-Regular.ttf"
 INK = (28, 26, 23, 255)        # #1C1A17, the app's ink
 WHITE = (255, 255, 255, 255)
 PINK = (255, 92, 157, 255)     # #FF5C9D, the only pink
-WORD, DOT = "Pinky", "."   # capital P, locked Oct 10, 2026
-DOT_SCALE = 1.25               # nudge the period up so it reads at home-screen size
+WORD, DOT = "Pinky", "."   # capital P; Gloock since Oct 11, 2026 (magazine look)
+DOT_SCALE = 1.0                # Gloock's period is already round and big enough
 
 
 def wordmark(height_px, ink=INK, dot=PINK, pad=0.12, font=FONT, dot_scale=DOT_SCALE):
