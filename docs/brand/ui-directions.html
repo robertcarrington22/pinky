@@ -1,0 +1,463 @@
+<title>Pinky UI Directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Hedvig+Letters+Sans&family=Gaegu:wght@400;700&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Fragment+Mono&family=Gloock&family=Archivo:wght@500;700;800&display=swap">
+<style>
+/* Layout: a lookbook. Each direction is one band: the idea and its tokens on the left, the same three phone screens on the right. Same places, same words, only the aesthetic changes. */
+:root {
+  --page: #EFEDE9;
+  --ui: #1C1A17;
+  --ui-2: #6B675F;
+  --ui-3: #9C978E;
+  --rule: rgba(28,26,23,0.12);
+  --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Fragment Mono", ui-monospace, Menlo, monospace;
+  --logo: "Gaegu", "Comic Sans MS", cursive;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--ui); font: 400 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-inline: clamp(16px, 3vw, 40px); }
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+p { margin: 0; }
+.label { font: 400 11.5px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ui-3); }
+:focus-visible { outline: 2px solid var(--ui); outline-offset: 3px; border-radius: 6px; }
+
+header { padding-block: clamp(40px, 6vw, 72px) 24px; }
+header .wrap { display: grid; gap: 16px; }
+header h1 { font-size: clamp(34px, 5vw, 60px); line-height: 1; max-width: 18ch; }
+header h1 .lg { font-family: var(--logo); font-weight: 700; letter-spacing: 0; }
+header h1 .lg i { font-style: normal; color: #FF5C9D; }
+header .lede { color: var(--ui-2); font-size: 18px; max-width: 70ch; }
+.method { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; margin-top: 6px; }
+.method div { background: var(--page); padding: 16px 18px; display: grid; gap: 4px; min-width: 0; }
+.method b { font-weight: 600; }
+.method p { color: var(--ui-2); font-size: 14.5px; }
+@media (max-width: 820px) { .method { grid-template-columns: 1fr; } }
+
+.jump { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; background: color-mix(in srgb, var(--page) 90%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-block: 1px solid var(--rule); }
+.jump .wrap { display: flex; gap: 8px; padding-block: 10px; overflow-x: auto; scrollbar-width: none; }
+.jump a { flex: none; text-decoration: none; color: var(--ui); font: 600 13px/1 var(--sans); padding: 9px 13px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--rule); display: inline-flex; gap: 8px; align-items: center; }
+.jump a i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+.dir { padding-block: clamp(48px, 6vw, 80px); border-bottom: 1px solid var(--rule); }
+.dir .wrap { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
+@media (max-width: 1080px) { .dir .wrap { grid-template-columns: 1fr; } }
+.about { display: grid; gap: 16px; position: sticky; top: 72px; }
+@media (max-width: 1080px) { .about { position: static; } }
+.about .num { font: 400 12px/1 var(--mono); color: var(--ui-3); letter-spacing: .08em; }
+.about h2 { font-size: clamp(30px, 3.4vw, 42px); line-height: 1; }
+.about .idea { font-size: 17px; line-height: 1.45; }
+.about .from { color: var(--ui-2); font-size: 14.5px; }
+.sw { display: flex; gap: 6px; flex-wrap: wrap; }
+.sw span { width: 34px; height: 34px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.typ { display: grid; gap: 2px; padding: 14px 16px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--rule); }
+.typ .a { font-size: 30px; line-height: 1.05; }
+.typ .b { font-size: 14px; color: var(--ui-2); }
+.facts { display: grid; gap: 8px; font-size: 14.5px; border-top: 1px solid var(--rule); padding-top: 12px; }
+.facts div { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; }
+.facts dt { font: 400 11px/1.6 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ui-3); }
+.facts dd { margin: 0; color: var(--ui-2); }
+.facts dd b { color: var(--ui); font-weight: 600; }
+.badge { justify-self: start; font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 7px 10px; border-radius: 999px; background: var(--ui); color: #fff; }
+
+.phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; justify-items: center; }
+@media (max-width: 760px) { .phones { grid-template-columns: 1fr; } }
+.ph { width: min(100%, 290px); display: grid; gap: 10px; justify-items: center; }
+.ph > p { font: 400 12px/1 var(--mono); color: var(--ui-3); letter-spacing: .06em; text-transform: uppercase; }
+.frame { width: 100%; border-radius: 44px; padding: 10px; background: #1A191C; box-shadow: 0 34px 60px -36px rgba(28,26,23,.7), inset 0 0 0 1px rgba(255,255,255,.08); }
+.scr { position: relative; height: 560px; border-radius: 35px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--f-ui); }
+.scr::before { content: ""; position: absolute; top: 10px; left: 50%; width: 84px; height: 24px; margin-left: -42px; background: #000; border-radius: 16px; z-index: 9; }
+
+/* ---------- generic screen parts (each direction restyles them) ---------- */
+.map { position: absolute; inset: 0; background: var(--map); overflow: hidden; }
+.map .st { position: absolute; inset: -40%; background:
+  repeating-linear-gradient(61deg, transparent 0 26px, var(--street) 26px 28px),
+  repeating-linear-gradient(151deg, transparent 0 74px, var(--avenue) 74px 78px); }
+.map .river { position: absolute; left: -20%; top: 62%; width: 160%; height: 70px; background: var(--water); transform: rotate(-24deg); border-radius: 40px; }
+.map .park { position: absolute; left: 58%; top: 18%; width: 90px; height: 64px; background: var(--park); border-radius: 14px; transform: rotate(-8deg); }
+.pin { position: absolute; display: flex; align-items: center; gap: 6px; transform: translate(-10px, -50%); white-space: nowrap; z-index: 2; }
+.pin i { font-style: normal; display: grid; place-items: center; }
+.pin em { font-style: normal; }
+.nb { position: absolute; top: 46px; left: 16px; right: 16px; z-index: 3; display: grid; gap: 2px; }
+.sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 4; padding: 10px 12px 14px; display: grid; gap: 10px; }
+.grab { width: 36px; height: 4px; border-radius: 4px; background: var(--muted); opacity: .45; justify-self: center; }
+.search { padding: 10px 12px; font-size: 14px; color: var(--muted); }
+.faces { display: flex; gap: 6px; overflow: hidden; }
+.faces span { flex: none; font-size: 12.5px; padding: 6px 10px; }
+.card { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 4; padding: 18px; display: grid; gap: 10px; }
+.c-kick { font-size: 11.5px; color: var(--muted); }
+.c-name { margin: 0; line-height: 1; }
+.c-score { display: flex; align-items: baseline; gap: 8px; }
+.c-score b { font-weight: 400; line-height: .85; }
+.c-score span { font-size: 13px; color: var(--muted); }
+.c-thought { line-height: 1.35; }
+.c-thought small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); font-family: var(--f-ui); }
+.c-friends { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.c-friends i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; color: #fff; }
+.c-friends i + i { margin-left: -12px; }
+.c-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.c-btns span { text-align: center; padding: 11px 6px; font-size: 13.5px; }
+.home { position: absolute; inset: 0; padding: 50px 18px 74px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.h-logo { font-family: var(--logo); font-weight: 700; font-size: 26px; line-height: 1; }
+.h-logo i { font-style: normal; color: #FF5C9D; }
+.h-greet { margin: 0; line-height: 1.05; }
+.h-sub { font-size: 12.5px; color: var(--muted); margin-top: -8px; }
+.h-sec { display: grid; gap: 8px; }
+.h-lab { font-size: 11px; color: var(--muted); }
+.h-tile { padding: 12px 14px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.h-tile b { font-weight: 500; }
+.h-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+.h-row i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #fff; }
+.h-row .sc { font-weight: 400; }
+.h-quote { line-height: 1.35; }
+.h-quote small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); font-family: var(--f-ui); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 62px; display: flex; justify-content: space-around; align-items: center; padding-bottom: 8px; z-index: 5; font-size: 11.5px; color: var(--muted); }
+.tabbar .on { color: var(--ink); }
+
+/* ================= 0 · TODAY: paper and ink ================= */
+.d-today { --bg: #F6F4F0; --ink: #1C1A17; --muted: #6B675F; --map: #EFECE6; --street: rgba(28,26,23,.05); --avenue: rgba(28,26,23,.08); --water: #D7DEE4; --park: #DCE3D3; --panel: rgba(252,251,249,.94); --f-ui: "Hedvig Letters Sans", system-ui, sans-serif; --f-name: "Hedvig Letters Serif", Georgia, serif; }
+.d-today .pin i { width: 20px; height: 20px; border-radius: 50%; background: var(--h); box-shadow: 0 0 0 2.5px #fff, 0 2px 6px rgba(0,0,0,.18); }
+.d-today .pin em { font: 400 13px/1 var(--f-name); text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.d-today .pin em b { font-weight: 400; color: var(--muted); margin-left: 3px; }
+.d-today .nb-name { font: 400 26px/1 var(--f-name); letter-spacing: -0.02em; }
+.d-today .nb-sub { font-size: 12px; color: var(--muted); }
+.d-today .sheet, .d-today .card { background: var(--panel); border-radius: 26px; box-shadow: 0 10px 30px -12px rgba(28,26,23,.3); }
+.d-today .search { background: rgba(28,26,23,.05); border-radius: 12px; }
+.d-today .faces span { background: rgba(28,26,23,.05); border-radius: 999px; }
+.d-today .faces span.on { background: var(--ink); color: var(--bg); }
+.d-today .c-name { font: 400 30px/1 var(--f-name); letter-spacing: -0.02em; }
+.d-today .c-score b { font: 400 44px/.85 var(--f-name); color: var(--hc); }
+.d-today .c-thought { font: 400 15px/1.35 var(--f-name); }
+.d-today .c-btns span { border-radius: 999px; background: rgba(28,26,23,.06); }
+.d-today .c-btns span.p { background: var(--ink); color: var(--bg); }
+.d-today .h-greet { font: 400 28px/1.05 var(--f-name); letter-spacing: -0.02em; }
+.d-today .h-tile { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px rgba(28,26,23,.08); }
+.d-today .h-quote { font: 400 15px/1.35 var(--f-name); }
+.d-today .h-row .sc { font-family: var(--f-name); color: var(--hc); font-size: 15px; }
+.d-today .tabbar { background: rgba(246,244,240,.94); border-top: 1px solid rgba(28,26,23,.08); }
+
+/* ================= 1 · NIGHT OUT: dark glass, glowing pins ================= */
+.d-night { --bg: #0B0A0F; --ink: #F4F1EC; --muted: #9A97A2; --map: #121118; --street: rgba(255,255,255,.035); --avenue: rgba(255,255,255,.06); --water: #0E1724; --park: #121C16; --panel: rgba(26,25,33,.72); --f-ui: "Instrument Sans", system-ui, sans-serif; --f-name: "Instrument Serif", Georgia, serif; }
+.d-night .pin i { width: 12px; height: 12px; border-radius: 50%; background: var(--h); box-shadow: 0 0 0 2px rgba(11,10,15,.9), 0 0 16px 4px color-mix(in srgb, var(--h) 70%, transparent); }
+.d-night .pin em { font: italic 400 16px/1 var(--f-name); color: var(--ink); }
+.d-night .pin em b { font: 500 11px/1 var(--f-ui); font-style: normal; color: var(--muted); margin-left: 4px; }
+.d-night .nb-name { font: italic 400 34px/1 var(--f-name); letter-spacing: -0.01em; }
+.d-night .nb-sub { font-size: 12px; color: var(--muted); }
+.d-night .sheet, .d-night .card { background: var(--panel); border-radius: 28px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.d-night .search { background: rgba(255,255,255,.07); border-radius: 14px; }
+.d-night .faces span { background: rgba(255,255,255,.07); border-radius: 999px; color: var(--muted); }
+.d-night .faces span.on { background: var(--ink); color: var(--bg); }
+.d-night .c-name { font: italic 400 38px/1 var(--f-name); }
+.d-night .c-score b { font: 400 48px/.85 var(--f-name); color: var(--hc); text-shadow: 0 0 24px color-mix(in srgb, var(--hc) 60%, transparent); }
+.d-night .c-thought { font: italic 400 17px/1.3 var(--f-name); }
+.d-night .c-btns span { border-radius: 999px; background: rgba(255,255,255,.08); }
+.d-night .c-btns span.p { background: var(--ink); color: var(--bg); }
+.d-night .h-logo { color: var(--ink); }
+.d-night .h-greet { font: italic 400 32px/1 var(--f-name); }
+.d-night .h-tile { background: rgba(255,255,255,.06); border-radius: 18px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+.d-night .h-quote { font: italic 400 17px/1.3 var(--f-name); }
+.d-night .h-row .sc { font-family: var(--f-name); font-size: 17px; color: var(--hc); }
+.d-night .home { background: radial-gradient(120% 60% at 80% 0%, #2A1630 0%, transparent 60%), var(--bg); }
+.d-night .tabbar { background: rgba(11,10,15,.8); backdrop-filter: blur(14px); border-top: 1px solid rgba(255,255,255,.06); }
+
+/* ================= 2 · NOTES: your phone's notes app, in your handwriting ================= */
+.d-notes { --bg: #FFFDF6; --ink: #2B2A28; --muted: #8C877C; --map: #F5F2E8; --street: rgba(43,42,40,.05); --avenue: rgba(43,42,40,.08); --water: #E3E9EC; --park: #E7ECDD; --panel: #FFFDF6; --f-ui: system-ui, -apple-system, "Segoe UI", sans-serif; --f-name: "Gaegu", cursive; }
+.d-notes .pin i { width: 30px; height: 26px; border: 2.5px solid var(--h); border-radius: 52% 48% 55% 45% / 50% 55% 45% 50%; background: #FFFDF6; font: 700 13px/1 var(--f-name); color: var(--ink); }
+.d-notes .pin em { font: 700 16px/1 var(--f-name); color: var(--ink); text-shadow: 0 0 3px #FFFDF6, 0 0 3px #FFFDF6; }
+.d-notes .pin em b { display: none; }
+.d-notes .nb { top: 44px; }
+.d-notes .nb-name { font: 700 30px/1 var(--f-name); }
+.d-notes .nb-sub { font-size: 12px; color: var(--muted); }
+.d-notes .sheet, .d-notes .card { background: var(--panel); border-radius: 20px; box-shadow: 0 8px 26px -10px rgba(43,42,40,.28); background-image: repeating-linear-gradient(180deg, transparent 0 27px, rgba(43,42,40,.07) 27px 28px); }
+.d-notes .search { background: rgba(43,42,40,.05); border-radius: 10px; }
+.d-notes .faces span { background: transparent; border: 1.5px solid rgba(43,42,40,.2); border-radius: 999px; font-family: var(--f-name); font-size: 15px; font-weight: 700; padding: 3px 10px; }
+.d-notes .faces span.on { border-color: var(--ink); }
+.d-notes .card::before { content: "‹ notes"; font: 500 13px/1 var(--f-ui); color: #C8A43A; }
+.d-notes .c-name { font: 700 34px/1 var(--f-name); }
+.d-notes .c-score b { font: 700 38px/.85 var(--f-name); color: var(--ink); border: 3px solid var(--hc); border-radius: 52% 48% 55% 45% / 50% 55% 45% 50%; padding: 6px 8px 2px; }
+.d-notes .c-thought { font: 400 19px/1.25 var(--f-name); }
+.d-notes .c-btns span { border-radius: 10px; background: rgba(43,42,40,.06); }
+.d-notes .c-btns span.p { background: var(--ink); color: var(--bg); }
+.d-notes .h-greet { font: 700 32px/1 var(--f-name); }
+.d-notes .h-tile { background: #FFF6D6; border-radius: 6px; transform: rotate(-1deg); box-shadow: 0 6px 14px -8px rgba(43,42,40,.35); font-family: var(--f-name); font-size: 18px; }
+.d-notes .h-quote { font: 400 19px/1.25 var(--f-name); }
+.d-notes .h-row .sc { font: 700 17px/1 var(--f-name); border-bottom: 2.5px solid var(--hc); }
+.d-notes .home { background-image: repeating-linear-gradient(180deg, transparent 0 27px, rgba(43,42,40,.06) 27px 28px); }
+.d-notes .tabbar { background: #FFFDF6; border-top: 1px solid rgba(43,42,40,.08); }
+
+/* ================= 3 · DELI RECEIPT: every place is a receipt ================= */
+.d-deli { --bg: #E9E7E2; --ink: #1E1E1E; --muted: #74716B; --map: #E4E2DC; --street: rgba(0,0,0,.05); --avenue: rgba(0,0,0,.09); --water: #D3D7D8; --park: #D8DCD0; --panel: #FFFFFF; --f-ui: "Fragment Mono", ui-monospace, monospace; --f-name: "Fragment Mono", ui-monospace, monospace; }
+.d-deli .scr { text-transform: uppercase; letter-spacing: .02em; }
+.d-deli .pin i { min-width: 32px; height: 20px; padding: 0 5px; background: #fff; border-left: 5px solid var(--h); font: 400 11px/1 var(--f-name); color: var(--ink); box-shadow: 0 2px 5px rgba(0,0,0,.18); }
+.d-deli .pin em { font: 400 10.5px/1 var(--f-name); background: rgba(255,255,255,.85); padding: 3px 5px; }
+.d-deli .pin em b { display: none; }
+.d-deli .nb { background: #fff; padding: 9px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.d-deli .nb-name { font: 400 17px/1 var(--f-name); }
+.d-deli .nb-sub { font-size: 10.5px; color: var(--muted); }
+.d-deli .sheet, .d-deli .card { background: var(--panel); border-radius: 2px; box-shadow: 0 10px 26px -10px rgba(0,0,0,.35);
+  -webkit-mask: radial-gradient(circle 5px at 50% 0, transparent 98%, #000) 0 0 / 14px 100% repeat-x;
+          mask: radial-gradient(circle 5px at 50% 0, transparent 98%, #000) 0 0 / 14px 100% repeat-x; padding-top: 20px; }
+.d-deli .search { border: 1px dashed rgba(0,0,0,.3); font-size: 11px; }
+.d-deli .faces span { border: 1px solid rgba(0,0,0,.25); font-size: 10.5px; padding: 5px 8px; }
+.d-deli .faces span.on { background: var(--ink); color: #fff; }
+.d-deli .c-name { font: 400 22px/1.1 var(--f-name); text-align: center; border-bottom: 1px dashed rgba(0,0,0,.3); padding-bottom: 10px; }
+.d-deli .c-kick { text-align: center; font-size: 10.5px; }
+.d-deli .c-score { justify-content: space-between; border-bottom: 1px dashed rgba(0,0,0,.3); padding-bottom: 10px; }
+.d-deli .c-score b { font: 400 30px/1 var(--f-name); color: var(--hc); order: 2; }
+.d-deli .c-score span { font-size: 12px; color: var(--ink); }
+.d-deli .c-thought { font: 400 11.5px/1.5 var(--f-name); }
+.d-deli .c-friends { font-size: 10.5px; }
+.d-deli .c-btns span { border: 1px solid var(--ink); font-size: 11px; }
+.d-deli .c-btns span.p { background: var(--ink); color: #fff; }
+.d-deli .card::after { content: "THANK YOU · HAVE A NICE DAY"; text-align: center; font: 400 10px/1 var(--f-name); color: var(--muted); letter-spacing: .12em; }
+.d-deli .h-logo { text-transform: none; }
+.d-deli .h-greet { font: 400 19px/1.2 var(--f-name); }
+.d-deli .h-sub { font-size: 10.5px; }
+.d-deli .h-lab { border-bottom: 1px dashed rgba(0,0,0,.3); padding-bottom: 5px; }
+.d-deli .h-tile { background: #fff; font-size: 11.5px; box-shadow: 0 2px 6px rgba(0,0,0,.1); }
+.d-deli .h-row { font-size: 11px; }
+.d-deli .h-row i { border-radius: 2px; }
+.d-deli .h-row .sc { font-family: var(--f-name); color: var(--hc); }
+.d-deli .h-quote { font: 400 11.5px/1.5 var(--f-name); background: #fff; padding: 10px 12px; }
+.d-deli .tabbar { background: #fff; border-top: 1px dashed rgba(0,0,0,.25); font-size: 10.5px; }
+
+/* ================= 4 · MAGAZINE: every place is a feature story ================= */
+.d-mag { --bg: #FAF7F2; --ink: #151311; --muted: #7A746A; --map: #F1EDE5; --street: rgba(21,19,17,.045); --avenue: rgba(21,19,17,.08); --water: #DCE1E2; --park: #E2E5D7; --panel: #FAF7F2; --f-ui: "Instrument Sans", system-ui, sans-serif; --f-name: "Gloock", Georgia, serif; }
+.d-mag .pin i { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #FAF7F2; font: 400 11px/1 var(--f-name); }
+.d-mag .pin em { font: 600 10.5px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; background: #FAF7F2; padding: 3px 5px; }
+.d-mag .pin em b { color: var(--hc2, var(--h)); margin-left: 4px; }
+.d-mag .nb-name { font: 400 40px/.9 var(--f-name); letter-spacing: -0.02em; }
+.d-mag .nb-sub { font: 600 10.5px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.d-mag .sheet { background: var(--panel); border-radius: 0; border-top: 3px solid var(--ink); box-shadow: 0 -10px 30px -16px rgba(0,0,0,.3); left: 0; right: 0; bottom: 0; padding-bottom: 22px; }
+.d-mag .search { border-bottom: 1px solid var(--ink); padding-inline: 0; font: italic 400 16px/1.2 "Instrument Serif", serif; }
+.d-mag .faces span { font: 600 10.5px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; padding: 6px 2px; margin-right: 8px; border-bottom: 2px solid transparent; }
+.d-mag .faces span.on { border-color: var(--ink); }
+.d-mag .card { left: 0; right: 0; bottom: 0; border-radius: 0; background: var(--panel); padding: 0 18px 22px; gap: 8px; }
+.d-mag .card::before { content: ""; height: 150px; margin: 0 -18px 6px; background: linear-gradient(160deg, #C9A27A 0%, #8E4B33 45%, #3A1F17 100%); box-shadow: inset 0 -60px 60px -30px rgba(0,0,0,.45); }
+.d-mag .c-kick { font: 600 10.5px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: #8E2A1C; }
+.d-mag .c-name { font: 400 40px/.95 var(--f-name); letter-spacing: -0.02em; }
+.d-mag .c-score b { font: 400 52px/.8 var(--f-name); color: var(--hc); }
+.d-mag .c-score span { font: italic 400 16px/1 "Instrument Serif", serif; }
+.d-mag .c-thought { font: italic 400 17px/1.3 "Instrument Serif", serif; border-left: 3px solid var(--ink); padding-left: 10px; }
+.d-mag .c-btns span { border: 1.5px solid var(--ink); font: 600 11px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; }
+.d-mag .c-btns span.p { background: var(--ink); color: #FAF7F2; }
+.d-mag .h-greet { font: 400 34px/.95 var(--f-name); letter-spacing: -0.02em; }
+.d-mag .h-lab { font: 600 10.5px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: #8E2A1C; border-top: 1px solid var(--ink); padding-top: 8px; }
+.d-mag .h-tile { padding: 0; font: italic 400 18px/1.25 "Instrument Serif", serif; }
+.d-mag .h-row .sc { font: 400 17px/1 var(--f-name); color: var(--hc); }
+.d-mag .h-quote { font: 400 20px/1.15 var(--f-name); }
+.d-mag .tabbar { background: var(--bg); border-top: 1px solid var(--ink); font: 600 10.5px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; }
+
+/* ================= 5 · TRANSIT: the subway sign system ================= */
+.d-mta { --bg: #FFFFFF; --ink: #111111; --muted: #6C6C6C; --map: #F2F2F0; --street: rgba(0,0,0,.05); --avenue: rgba(0,0,0,.09); --water: #D8E2EA; --park: #DDE8D8; --panel: #FFFFFF; --f-ui: "Archivo", "Helvetica Neue", Arial, sans-serif; --f-name: "Archivo", "Helvetica Neue", Arial, sans-serif; }
+.d-mta .pin i { width: 26px; height: 26px; border-radius: 50%; background: var(--h); color: var(--hi); font: 800 11px/1 var(--f-ui); box-shadow: 0 0 0 2px #fff; }
+.d-mta .pin em { font: 700 12px/1 var(--f-ui); background: #fff; padding: 3px 5px; }
+.d-mta .pin em b { display: none; }
+.d-mta .nb { top: 40px; left: 0; right: 0; background: var(--ink); color: #fff; padding: 10px 16px 11px; border-top: 3px solid #fff; box-shadow: 0 -3px 0 var(--ink); }
+.d-mta .nb-name { font: 700 22px/1 var(--f-ui); letter-spacing: -0.01em; }
+.d-mta .nb-sub { font: 500 11px/1 var(--f-ui); color: #BDBDBD; }
+.d-mta .sheet, .d-mta .card { background: var(--panel); border-radius: 18px; box-shadow: 0 10px 30px -12px rgba(0,0,0,.3); }
+.d-mta .search { background: #F1F1F1; border-radius: 8px; font-weight: 500; }
+.d-mta .faces span { border-radius: 999px; background: #F1F1F1; font-weight: 700; }
+.d-mta .faces span.on { background: var(--ink); color: #fff; }
+.d-mta .card { padding-top: 0; overflow: hidden; }
+.d-mta .c-kick { margin: 0 -18px; background: var(--ink); color: #fff; padding: 9px 18px; font: 700 11px/1 var(--f-ui); letter-spacing: .04em; }
+.d-mta .c-name { font: 800 30px/1 var(--f-ui); letter-spacing: -0.02em; }
+.d-mta .c-score b { font: 800 26px/1 var(--f-ui); width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--hc); color: var(--hci); }
+.d-mta .c-score span { font: 700 14px/1 var(--f-ui); color: var(--ink); }
+.d-mta .c-thought { font: 500 14px/1.35 var(--f-ui); }
+.d-mta .c-btns span { border-radius: 8px; background: #F1F1F1; font-weight: 700; }
+.d-mta .c-btns span.p { background: var(--ink); color: #fff; }
+.d-mta .h-greet { font: 800 26px/1.05 var(--f-ui); letter-spacing: -0.02em; }
+.d-mta .h-lab { font: 700 11px/1 var(--f-ui); color: var(--ink); background: #F1F1F1; padding: 6px 8px; border-radius: 4px; justify-self: start; }
+.d-mta .h-tile { background: var(--ink); color: #fff; border-radius: 10px; font-weight: 600; }
+.d-mta .h-row .sc { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--hc); color: var(--hci); font: 800 10.5px/1 var(--f-ui); }
+.d-mta .h-quote { font: 600 15px/1.3 var(--f-ui); }
+.d-mta .tabbar { background: #fff; border-top: 1px solid #E5E5E5; font-weight: 700; }
+
+/* recommendation */
+.rec { padding-block: clamp(56px, 7vw, 96px); }
+.rec .wrap { display: grid; gap: 22px; max-width: 900px; }
+.rec h2 { font-size: clamp(30px, 4vw, 46px); line-height: 1.02; }
+.rec p { color: var(--ui-2); font-size: 17px; }
+.rec p b { color: var(--ui); font-weight: 600; }
+.rec ol { margin: 0; padding-left: 22px; display: grid; gap: 10px; color: var(--ui-2); font-size: 16.5px; }
+.rec ol b { color: var(--ui); font-weight: 600; }
+footer { border-top: 1px solid var(--rule); padding-block: 26px 48px; color: var(--ui-3); font-size: 13.5px; }
+</style>
+
+<header>
+  <div class="wrap">
+    <span class="label">design exploration · oct 11, 2026</span>
+    <h1><span class="lg">Pinky<i>.</i></span> in six different outfits.</h1>
+    <p class="lede">The same three screens, with the same places and the same words, dressed six ways: the map, a place card, and Home. The first is what the app looks like today. The other five are real alternatives, each with its own idea of who Pinky is.</p>
+    <div class="method">
+      <div><b>Same content everywhere</b><p>Jess in Williamsburg: Lilia 9.4, the good bench 10, the $24-spritz rooftop 2.1. So only the look changes.</p></div>
+      <div><b>House rules kept</b><p>No charts. Scores keep their ice-to-oxblood heat colors. The only pink is the logo's period.</p></div>
+      <div><b>Honest about cost</b><p>Each direction says what it would take in the code: new colors only, or new components.</p></div>
+    </div>
+  </div>
+</header>
+
+<nav class="jump" aria-label="Directions">
+  <div class="wrap">
+    <a href="#today"><i style="background:#F6F4F0;box-shadow:inset 0 0 0 1px #0002"></i>0 · today</a>
+    <a href="#night"><i style="background:#0B0A0F"></i>1 · night out</a>
+    <a href="#notes"><i style="background:#FFF6D6;box-shadow:inset 0 0 0 1px #0002"></i>2 · notes</a>
+    <a href="#deli"><i style="background:#fff;box-shadow:inset 0 0 0 1px #0002"></i>3 · deli receipt</a>
+    <a href="#mag"><i style="background:#8E4B33"></i>4 · magazine</a>
+    <a href="#mta"><i style="background:#111"></i>5 · transit</a>
+    <a href="#rec"><i style="background:#FF5C9D"></i>my take</a>
+  </div>
+</nav>
+
+<main>
+  <section class="dir" id="today"><div class="wrap">
+    <div class="about">
+      <span class="num">00 · baseline</span>
+      <h2>Paper and ink</h2>
+      <p class="idea">What's in the app now. Calm warm paper, near-black ink, one quirky serif. Apple Maps with better manners.</p>
+      <div class="sw"><span style="background:#F6F4F0"></span><span style="background:#1C1A17"></span><span style="background:#6B675F"></span><span style="background:#9E3420"></span><span style="background:#8CB8E2"></span></div>
+      <div class="typ"><span class="a" style="font-family:'Hedvig Letters Serif',serif">Lilia 9.4</span><span class="b" style="font-family:'Hedvig Letters Sans',sans-serif">Hedvig Letters Serif + Sans, one weight</span></div>
+      <dl class="facts"><div><dt>feels</dt><dd>Grown-up, quiet, trustworthy.</dd></div><div><dt>risk</dt><dd>So calm it can read as a utility. <b>Nothing says "Pinky" yet</b> beyond the icon.</dd></div></dl>
+    </div>
+    <div class="phones" data-dir="today"></div>
+  </div></section>
+
+  <section class="dir" id="night"><div class="wrap">
+    <div class="about">
+      <span class="num">01</span>
+      <h2>Night out</h2>
+      <p class="idea">Dark-first. Frosted-glass panels over a near-black city, pins that glow in their heat color, and big italic serif names. The app at 1am on the walk home.</p>
+      <p class="from">Borrowed from: Apple Maps dark mode, club flyers, iOS lock screen.</p>
+      <div class="sw"><span style="background:#0B0A0F"></span><span style="background:#1A1921"></span><span style="background:#F4F1EC"></span><span style="background:#C55A30"></span><span style="background:#2A1630"></span></div>
+      <div class="typ" style="background:#14131A;color:#F4F1EC"><span class="a" style="font-family:'Instrument Serif',serif;font-style:italic">Lilia 9.4</span><span class="b" style="color:#9A97A2">Instrument Serif italic + Instrument Sans</span></div>
+      <dl class="facts"><div><dt>feels</dt><dd>Sexy, nightlife, a little exclusive.</dd></div><div><dt>cost</dt><dd><b>Low.</b> Mostly new dark tokens plus a glow on pins. The app already has dark mode.</dd></div><div><dt>risk</dt><dd>Daytime places (the bench, coffee) feel off-brand.</dd></div></dl>
+    </div>
+    <div class="phones" data-dir="night"></div>
+  </div></section>
+
+  <section class="dir" id="notes"><div class="wrap">
+    <div class="about">
+      <span class="num">02</span>
+      <h2>Notes</h2>
+      <p class="idea">Your phone's notes app, in your own handwriting. Places and thoughts are written in the same hand as the logo. Scores get circled like you did it with a pen.</p>
+      <p class="from">Borrowed from: Apple Notes, a moleskine, the "places i'd pinky swear by" list everyone has.</p>
+      <div class="sw"><span style="background:#FFFDF6"></span><span style="background:#2B2A28"></span><span style="background:#FFF6D6"></span><span style="background:#C8A43A"></span><span style="background:#9E3420"></span></div>
+      <div class="typ" style="background:#FFFDF6"><span class="a" style="font-family:'Gaegu',cursive;font-weight:700">Lilia 9.4</span><span class="b">Gaegu (the logo's hand) + system sans</span></div>
+      <dl class="facts"><div><dt>feels</dt><dd>Personal, intimate, a diary. <b>The logo and the app finally match.</b></dd></div><div><dt>cost</dt><dd><b>Medium.</b> A handwriting font for names and thoughts, a new circled-pin component.</dd></div><div><dt>risk</dt><dd>Too much handwriting gets hard to scan in a dense map.</dd></div></dl>
+    </div>
+    <div class="phones" data-dir="notes"></div>
+  </div></section>
+
+  <section class="dir" id="deli"><div class="wrap">
+    <div class="about">
+      <span class="num">03</span>
+      <h2>Deli receipt</h2>
+      <p class="idea">Every place is a receipt from the bodega. Thermal-paper cards with torn edges, monospace caps, scores printed like prices, and "thank you, have a nice day" at the bottom.</p>
+      <p class="from">Borrowed from: bodega receipts, the THANK YOU bag, label makers.</p>
+      <div class="sw"><span style="background:#FFFFFF"></span><span style="background:#E9E7E2"></span><span style="background:#1E1E1E"></span><span style="background:#74716B"></span><span style="background:#C55A30"></span></div>
+      <div class="typ"><span class="a" style="font-family:'Fragment Mono',monospace;text-transform:uppercase;font-size:24px">LILIA ...... 9.4</span><span class="b">Fragment Mono, all caps</span></div>
+      <dl class="facts"><div><dt>feels</dt><dd>Funky, very New York, collectible. Screenshots like a meme.</dd></div><div><dt>cost</dt><dd><b>Medium.</b> New card and pin components, torn-edge mask, mono type.</dd></div><div><dt>risk</dt><dd>A gimmick that gets old by month three; all caps reads loud.</dd></div></dl>
+    </div>
+    <div class="phones" data-dir="deli"></div>
+  </div></section>
+
+  <section class="dir" id="mag"><div class="wrap">
+    <div class="about">
+      <span class="num">04</span>
+      <h2>Magazine</h2>
+      <p class="idea">Every place is a feature story. Your photo runs full-bleed at the top, the name in a big display serif, your note as a pull quote, numbered pins like an issue's map.</p>
+      <p class="from">Borrowed from: New York Magazine, The Infatuation's best editorial moments, Kinfolk.</p>
+      <div class="sw"><span style="background:#FAF7F2"></span><span style="background:#151311"></span><span style="background:#8E2A1C"></span><span style="background:#8E4B33"></span><span style="background:#7A746A"></span></div>
+      <div class="typ"><span class="a" style="font-family:'Gloock',serif">Lilia 9.4</span><span class="b">Gloock + Instrument Serif italic + Instrument Sans caps</span></div>
+      <dl class="facts"><div><dt>feels</dt><dd>Bold, editorial, impressive. Closest to "this thing needs to impress."</dd></div><div><dt>cost</dt><dd><b>Medium-high.</b> Needs photos to shine (visits now support photos), a new card layout.</dd></div><div><dt>risk</dt><dd>Places without a photo look empty; can drift toward "restaurant review app."</dd></div></dl>
+    </div>
+    <div class="phones" data-dir="mag"></div>
+  </div></section>
+
+  <section class="dir" id="mta"><div class="wrap">
+    <div class="about">
+      <span class="num">05</span>
+      <h2>Transit</h2>
+      <p class="idea">The subway sign system. Scores are round line bullets in their heat color, the neighborhood is a black station sign, Helvetica-ish type throughout. Instantly New York.</p>
+      <p class="from">Borrowed from: the MTA's Vignelli-era signage, station platforms.</p>
+      <div class="sw"><span style="background:#FFFFFF"></span><span style="background:#111111"></span><span style="background:#F1F1F1"></span><span style="background:#9E3420"></span><span style="background:#4F8FCC"></span></div>
+      <div class="typ"><span class="a" style="font-family:'Archivo',sans-serif;font-weight:800">Lilia <span style="display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#8A2A1C;color:#fff;font-size:15px;vertical-align:middle">9.4</span></span><span class="b">Archivo bold, signage style</span></div>
+      <dl class="facts"><div><dt>feels</dt><dd>Iconic, graphic, confident. Scores read from across the room.</dd></div><div><dt>cost</dt><dd><b>Low-medium.</b> Bullet pins and the sign header; mostly tokens and type.</dd></div><div><dt>risk</dt><dd>Leans on MTA visuals people know; must stay homage, not copy. Least "pinky."</dd></div></dl>
+    </div>
+    <div class="phones" data-dir="mta"></div>
+  </div></section>
+
+  <section class="rec" id="rec"><div class="wrap">
+    <span class="label">my take</span>
+    <h2>Keep paper and ink as the base. Steal three things.</h2>
+    <p>No single direction is the answer. Today's calm base is right for an app you open every day, and it already matches the logo's ink and white. What's missing is personality. The strongest move is to borrow the best idea from three of these:</p>
+    <ol>
+      <li><b>From Notes: your own words in the logo's handwriting.</b> Thoughts and the "what did you think?" line set in Gaegu, everything else stays Hedvig. The logo and the app finally feel like one thing, and it's the most "Pinky" detail here. Small change, big payoff.</li>
+      <li><b>From Night out: a real dark mode.</b> Glowing heat pins and frosted panels after dark. The app already switches to dark; this makes it the hero mode for nights out.</li>
+      <li><b>From Magazine: the photo card.</b> When a visit has a photo, run it full-bleed at the top of the place card with the score over it. Places without photos keep today's card.</li>
+    </ol>
+    <p>Deli receipt and Transit are better as <b>marketing</b> than as the app: receipt-style share cards ("my week in New York") and transit-style posters would be great, but a whole app in all caps or signage gets tiring.</p>
+    <p>Tell me which pieces you like, and I'll mock the combined version next. Once you pick, the Places session can build it.</p>
+  </div></section>
+</main>
+<footer><div class="wrap">Mockups are HTML and CSS drawn to scale (iPhone width), not screenshots of the app. The map is a stand-in; on iPhone it's Apple Maps underneath.</div></footer>
+
+<script>
+(() => {
+  // Heat colors from app/src/lib/heat.ts (earth tones), picked for these scores.
+  const H = {
+    '10':  ['#6E1A14', '#FFFFFF'],
+    '9.4': ['#8A2A1C', '#FFFFFF'],
+    '9.0': ['#9E3420', '#FFFFFF'],
+    '8.8': ['#A93F24', '#FFFFFF'],
+    '8.2': ['#C55A30', '#FFFFFF'],
+    '8.1': ['#C85F32', '#FFFFFF'],
+    '7.6': ['#D27A42', '#3A1A08'],
+    '6.4': ['#E4B880', '#3A2408'],
+    '2.1': ['#B2D0EC', '#1C2733'],
+  };
+  const pin = (x, y, name, s) => `<span class="pin" style="left:${x}%;top:${y}%;--h:${H[s][0]};--hi:${H[s][1]};--hc2:${H[s][0]}"><i>${s}</i><em>${name}<b>${s}</b></em></span>`;
+  const mapBase = (pins) => `<div class="map"><i class="st"></i><i class="park"></i><i class="river"></i>${pins}</div>`;
+
+  const mapScreen = () => `<div class="scr">${mapBase(
+      pin(14, 26, 'Devoción', '8.2') + pin(52, 33, 'Lilia', '9.4') + pin(22, 44, 'the good bench', '10') +
+      pin(60, 50, 'Joe’s Pizza', '7.6') + pin(18, 58, 'Sey Coffee', '6.4') + pin(56, 66, 'the rooftop', '2.1'))}
+    <div class="nb"><span class="nb-name">Williamsburg</span><span class="nb-sub">12 of your places</span></div>
+    <div class="sheet"><div class="grab"></div><div class="search">Search places and thoughts</div>
+      <div class="faces"><span class="on">You</span><span>Friends</span><span>NYC</span><span>Mo</span><span>Sam</span><span>Ari</span></div></div>
+  </div>`;
+
+  const cardScreen = () => `<div class="scr">${mapBase(pin(30, 22, 'Devoción', '8.2') + pin(56, 30, 'Lilia', '9.4'))}
+    <div class="card" style="--hc:${H['9.4'][0]};--hci:${H['9.4'][1]}">
+      <span class="c-kick">Williamsburg · Italian · been 3 times</span>
+      <h4 class="c-name">Lilia</h4>
+      <div class="c-score"><b>9.4</b><span>obsessed</span></div>
+      <p class="c-thought">“get the cacio e pepe. sit at the bar.”<small>Sep 12</small></p>
+      <div class="c-friends"><i style="background:#E69F00">M</i><i style="background:#0072B2">S</i>Mo 8.8 · Sam 9.0</div>
+      <div class="c-btns"><span>Been again</span><span class="p">Send a pinky</span></div>
+    </div></div>`;
+
+  const homeScreen = () => `<div class="scr"><div class="home">
+      <span class="h-logo">Pinky<i>.</i></span>
+      <h4 class="h-greet">Saturday evening in SoHo.</h4>
+      <p class="h-sub">4 months · 31 places · 9 neighborhoods</p>
+      <div class="h-sec"><span class="h-lab">Tonight</span><div class="h-tile"><span>Dinner in SoHo under $60?</span><b>Ask</b></div></div>
+      <div class="h-sec"><span class="h-lab">Your friends this week</span>
+        <div class="h-row" style="--hc:${H['10'][0]};--hci:#fff"><i style="background:#0072B2">S</i><span>Sam gave Nan Xiang a 10</span><b class="sc">10</b></div>
+        <div class="h-row" style="--hc:${H['8.1'][0]};--hci:#fff"><i style="background:#E69F00">M</i><span>Mo went to Dante</span><b class="sc">8.1</b></div>
+      </div>
+      <div class="h-sec"><span class="h-lab">Remember this</span><p class="h-quote">“first date w/ j. sit at the bar.”<small>Lilia · four months ago</small></p></div>
+    </div>
+    <div class="tabbar"><span class="on">Home</span><span>Map</span><span>Friends</span></div></div>`;
+
+  document.querySelectorAll('.phones').forEach(el => {
+    const d = el.dataset.dir;
+    el.classList.add('d-' + d);
+    el.innerHTML = [['the map', mapScreen()], ['a place', cardScreen()], ['home', homeScreen()]]
+      .map(([cap, html]) => `<div class="ph"><div class="frame">${html}</div><p>${cap}</p></div>`).join('');
+  });
+})();
+</script>
