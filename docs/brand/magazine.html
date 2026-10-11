@@ -1,0 +1,492 @@
+<title>Pinky Magazine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500;600&family=Fragment+Mono&family=Gaegu:wght@700&display=swap">
+<style>
+/* Layout: the app's real screens, in order of how you move through it, reskinned as a magazine. Same flow and tabs; only the look changes. */
+:root {
+  --page: #ECE8E1;
+  --ui: #151311;
+  --ui-2: #6E685E;
+  --ui-3: #9A948A;
+  --rule-ui: rgba(21,19,17,0.12);
+
+  /* the magazine skin */
+  --paper: #F8F5EF;
+  --ink: #151311;
+  --muted: #776F64;
+  --faint: #A59D91;
+  --hair: rgba(21,19,17,0.14);
+  --kick: #8E2A1C;            /* oxblood kicker, from the top of the heat scale */
+  --map: #EFEBE3;
+  --street: rgba(21,19,17,.045);
+  --avenue: rgba(21,19,17,.08);
+  --water: #DCE1E2;
+  --park: #E2E5D7;
+
+  --display: "Gloock", Georgia, serif;
+  --italic: "Instrument Serif", Georgia, serif;
+  --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Fragment Mono", ui-monospace, Menlo, monospace;
+  --logo: "Gaegu", "Comic Sans MS", cursive;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--ui); font: 400 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: clamp(16px, 3vw, 40px); }
+p { margin: 0; }
+h1, h2, h3, h4 { margin: 0; font-weight: 400; text-wrap: balance; }
+:focus-visible { outline: 2px solid var(--ui); outline-offset: 3px; border-radius: 6px; }
+.lab { font: 600 11px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ui-3); }
+
+/* ---------- page chrome ---------- */
+header { padding-block: clamp(40px, 6vw, 72px) 28px; }
+header .wrap { display: grid; gap: 18px; }
+.mast { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 3px solid var(--ui); padding-bottom: 10px; flex-wrap: wrap; }
+.mast .lg { font: 700 30px/1 var(--logo); }
+.mast .lg i { font-style: normal; color: #FF5C9D; }
+header h1 { font: 400 clamp(46px, 8vw, 104px)/.9 var(--display); letter-spacing: -0.02em; max-width: 12ch; }
+header .deck { font: italic 400 clamp(20px, 2.2vw, 26px)/1.3 var(--italic); color: var(--ui-2); max-width: 46ch; }
+.keep { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; border-top: 1px solid var(--rule-ui); margin-top: 8px; }
+.keep div { padding-block: 14px; border-bottom: 1px solid var(--rule-ui); display: grid; gap: 6px; }
+.keep ul { margin: 0; padding-left: 18px; color: var(--ui-2); font-size: 15px; display: grid; gap: 4px; }
+.keep b { font-weight: 600; color: var(--ui); }
+@media (max-width: 760px) { .keep { grid-template-columns: 1fr; } }
+
+.system { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 14px; margin-top: 10px; }
+@media (max-width: 960px) { .system { grid-template-columns: 1fr; } }
+.sys { background: var(--paper); border-radius: 14px; padding: 18px 20px; box-shadow: 0 0 0 1px var(--rule-ui); display: grid; gap: 10px; align-content: start; min-width: 0; }
+.sys .t1 { font: 400 40px/.95 var(--display); letter-spacing: -0.02em; }
+.sys .t2 { font: italic 400 21px/1.25 var(--italic); color: var(--ui-2); }
+.sys .t3 { font: 600 11px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--kick); }
+.sys .t4 { font: 400 14px/1.45 var(--sans); color: var(--ui-2); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips span { width: 34px; height: 34px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.heatrow { display: flex; border-radius: 8px; overflow: hidden; height: 22px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.heatrow i { flex: 1; }
+.pinrow { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font: 600 10px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ui-2); }
+.pinrow span { display: inline-flex; gap: 6px; align-items: center; }
+
+.chap { padding-block: clamp(40px, 5vw, 64px) 8px; border-top: 1px solid var(--rule-ui); margin-top: 40px; }
+.chap .wrap { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+.chap h2 { font: 400 clamp(32px, 4vw, 48px)/1 var(--display); letter-spacing: -0.02em; }
+.chap p { font: italic 400 19px/1.3 var(--italic); color: var(--ui-2); }
+
+.phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 18px; justify-items: center; padding-block: 24px 8px; }
+@media (max-width: 1000px) { .phones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .phones { grid-template-columns: 1fr; } }
+.ph { width: min(100%, 300px); display: grid; gap: 10px; }
+.ph .cap { display: grid; gap: 3px; padding-inline: 6px; }
+.ph .cap b { font: 600 11px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.ph .cap span { font-size: 13.5px; line-height: 1.4; color: var(--ui-2); }
+.frame { border-radius: 46px; padding: 10px; background: #1A191C; box-shadow: 0 34px 60px -36px rgba(21,19,17,.75), inset 0 0 0 1px rgba(255,255,255,.08); }
+
+/* ---------- the phone screen ---------- */
+.scr { position: relative; height: 600px; border-radius: 37px; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--sans); }
+.scr::before { content: ""; position: absolute; top: 10px; left: 50%; width: 86px; height: 25px; margin-left: -43px; background: #000; border-radius: 16px; z-index: 20; }
+.scr.dark { --paper: #121110; --ink: #F3EFE8; --muted: #9C958A; --faint: #6C665D; --hair: rgba(255,255,255,.12); --kick: #E0866F; --map: #161514; --street: rgba(255,255,255,.035); --avenue: rgba(255,255,255,.06); --water: #101820; --park: #141A14; }
+
+.k { font: 600 10.5px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--kick); }
+.kg { font: 600 10.5px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.disp { font-family: var(--display); letter-spacing: -0.02em; line-height: .95; }
+.it { font-family: var(--italic); font-style: italic; }
+.rule { border-top: 1px solid var(--hair); }
+.rule3 { border-top: 3px solid var(--ink); }
+
+/* map */
+.map { position: absolute; inset: 0; background: var(--map); overflow: hidden; }
+.map .st { position: absolute; inset: -40%; background: repeating-linear-gradient(61deg, transparent 0 26px, var(--street) 26px 28px), repeating-linear-gradient(151deg, transparent 0 74px, var(--avenue) 74px 78px); }
+.map .river { position: absolute; left: -20%; top: 58%; width: 160%; height: 74px; background: var(--water); transform: rotate(-24deg); border-radius: 40px; }
+.map .park { position: absolute; left: 58%; top: 20%; width: 92px; height: 66px; background: var(--park); border-radius: 14px; transform: rotate(-8deg); }
+.pin { position: absolute; display: flex; align-items: center; gap: 6px; transform: translate(-7px, -50%); white-space: nowrap; z-index: 2; }
+.pin i { width: 14px; height: 14px; border-radius: 50%; background: var(--h); box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 3.5px rgba(21,19,17,.12), 0 3px 6px rgba(0,0,0,.18); flex: none; }
+.pin.want i { background: transparent; box-shadow: 0 0 0 2px var(--ink) inset, 0 0 0 2.5px var(--paper); border: 0; }
+.pin em { font: 600 9.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; font-style: normal; color: var(--ink); background: color-mix(in srgb, var(--paper) 88%, transparent); padding: 3px 4px; }
+.pin.big i { width: 20px; height: 20px; box-shadow: 0 0 0 3px var(--paper), 0 0 0 4.5px var(--ink), 0 4px 10px rgba(0,0,0,.25); }
+.scr.dark .pin i { box-shadow: 0 0 0 2.5px var(--paper), 0 0 14px 3px color-mix(in srgb, var(--h) 55%, transparent); }
+.pin.shared i { box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 5px var(--ink); }
+.title { position: absolute; top: 46px; left: 18px; right: 18px; z-index: 3; display: grid; gap: 4px; }
+.title .disp { font-size: 34px; }
+.ctrl { position: absolute; right: 14px; top: 140px; z-index: 3; display: grid; gap: 8px; }
+.ctrl span { width: 38px; height: 38px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 4px 10px rgba(0,0,0,.08); display: grid; place-items: center; font: 600 10px/1 var(--sans); letter-spacing: .06em; color: var(--ink); }
+
+/* bottom sheet + tab bar */
+.sheet { position: absolute; left: 0; right: 0; bottom: 64px; z-index: 6; background: var(--paper); border-top: 3px solid var(--ink); padding: 12px 18px 14px; display: grid; gap: 12px; box-shadow: 0 -18px 30px -24px rgba(0,0,0,.35); }
+.search { border-bottom: 1px solid var(--ink); padding: 4px 0 8px; font: italic 400 18px/1.2 var(--italic); color: var(--muted); }
+.faces { display: grid; gap: 8px; }
+.faces .row { display: flex; gap: 14px; overflow: hidden; }
+.face { display: grid; justify-items: center; gap: 5px; flex: none; }
+.face i { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font: 400 15px/1 var(--display); font-style: normal; color: #fff; }
+.face span { font: 600 9.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.face.on i { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+.face.on span { color: var(--ink); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; z-index: 8; background: var(--paper); border-top: 1px solid var(--hair); display: flex; justify-content: space-around; align-items: flex-start; padding-top: 12px; }
+.tabbar span { display: grid; justify-items: center; gap: 6px; font: 600 10.5px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+.tabbar span::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: transparent; }
+.tabbar span.on { color: var(--ink); }
+.tabbar span.on::after { background: var(--ink); }
+
+/* place card */
+.card { position: absolute; left: 0; right: 0; bottom: 64px; z-index: 6; background: var(--paper); border-top: 3px solid var(--ink); display: grid; gap: 10px; padding: 14px 18px 16px; max-height: 470px; overflow: hidden; }
+.card.photo { padding-top: 0; border-top: 0; }
+.photo-top { height: 170px; margin: 0 -18px 4px; position: relative; overflow: hidden; }
+.photo-top .img { position: absolute; inset: 0; }
+.photo-top .img::after { content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.photo-top .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.1) 0%, transparent 40%, rgba(0,0,0,.35) 100%); }
+.photo-top .credit { position: absolute; left: 14px; bottom: 10px; font: 600 9.5px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.85); }
+.photo-top .dots { position: absolute; right: 14px; bottom: 12px; display: flex; gap: 4px; }
+.photo-top .dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.5); }
+.photo-top .dots i:first-child { background: #fff; }
+.img-lilia { background: radial-gradient(circle at 28% 38%, #F2C27A 0 9%, transparent 26%), radial-gradient(circle at 70% 60%, #E09A55 0 7%, transparent 24%), radial-gradient(ellipse at 50% 120%, #2B140D 10%, transparent 60%), linear-gradient(150deg, #B97A45 0%, #7A3420 50%, #2E150E 100%); }
+.img-tonight { background: radial-gradient(circle at 75% 30%, #F7D58E 0 6%, transparent 22%), radial-gradient(circle at 25% 70%, #C2553A 0 8%, transparent 30%), linear-gradient(160deg, #3B2A3D 0%, #1C1622 100%); }
+.img-bench { background: radial-gradient(ellipse at 50% 30%, #F6C78A 0%, transparent 45%), linear-gradient(180deg, #E8A06A 0%, #B65B4A 45%, #3E3A4E 70%, #232331 100%); }
+.cover-noimg { height: 96px; margin: -14px -18px 2px; position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 12px 18px; border-bottom: 3px solid var(--ink); }
+.cover-noimg .big { position: absolute; right: -6px; top: -32px; font: 400 190px/1 var(--display); color: rgba(255,255,255,.22); }
+.c-name { font: 400 40px/.95 var(--display); letter-spacing: -0.02em; }
+.c-addr { font-size: 12px; color: var(--muted); margin-top: -4px; }
+.c-score { display: flex; align-items: baseline; gap: 10px; border-block: 1px solid var(--hair); padding-block: 8px; }
+.c-score b { font: 400 50px/.8 var(--display); font-weight: 400; color: var(--hc); }
+.c-score .w { font: italic 400 19px/1 var(--italic); }
+.c-score .was { margin-left: auto; font: 600 9.5px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); text-align: right; }
+.c-score .was u { color: var(--ink); text-underline-offset: 2px; }
+.went { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.went i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 400 10.5px/1 var(--display); font-style: normal; color: #fff; }
+.went i + i { margin-left: -12px; box-shadow: 0 0 0 2px var(--paper); }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.acts span { font: 600 10px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; padding: 10px 11px; border: 1.5px solid var(--ink); }
+.acts span.p { background: var(--ink); color: var(--paper); }
+.visit { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: start; }
+.visit .thumb { width: 52px; height: 52px; }
+.visit .q { font: italic 400 17px/1.25 var(--italic); }
+.visit .q small { display: block; font: 600 9.5px/1.4 var(--sans); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 3px; }
+.compose { border-bottom: 1px solid var(--hair); padding-bottom: 7px; font: italic 400 16px/1.2 var(--italic); color: var(--faint); display: flex; justify-content: space-between; }
+.compose span:last-child { font: 600 9.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; font-style: normal; }
+
+/* add place */
+.drop { position: absolute; left: 46%; top: 30%; z-index: 3; }
+.drop i { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px var(--paper); }
+.drop b { position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px; border-radius: 50%; border: 1.5px solid var(--ink); opacity: .35; }
+.poi { position: absolute; z-index: 2; font: 600 9px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; display: flex; gap: 5px; align-items: center; color: var(--ink); }
+.poi::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.list { display: grid; }
+.list div { display: flex; justify-content: space-between; gap: 8px; padding-block: 9px; border-bottom: 1px solid var(--hair); font: 400 17px/1.1 var(--display); }
+.list div span { font: 600 9.5px/1.6 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.list div.sel { font-weight: 400; }
+.list div.sel::before { content: "→"; margin-right: 6px; font-family: var(--sans); }
+.slider { display: grid; gap: 8px; }
+.slider .read { display: flex; align-items: baseline; gap: 10px; }
+.slider .read b { font: 400 48px/.8 var(--display); font-weight: 400; color: var(--hc); }
+.slider .read .w { font: italic 400 19px/1 var(--italic); }
+.slider .read .nt { margin-left: auto; font: 600 9.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; border: 1.5px solid var(--ink); padding: 7px 8px; }
+.track { height: 6px; border-radius: 6px; position: relative; background: linear-gradient(90deg, #E4EEF8, #8CB8E2 30%, #B8B2A8 50%, #EBC48E 60%, #C55A30 80%, #6E1A14); }
+.track i { position: absolute; top: 50%; left: 87%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 0 3px 8px rgba(0,0,0,.2); }
+.save { display: flex; gap: 8px; }
+.save span { flex: 1; text-align: center; font: 600 10.5px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; padding: 13px; border: 1.5px solid var(--ink); }
+.save span.p { background: var(--ink); color: var(--paper); }
+.fine { font: italic 400 13px/1.3 var(--italic); color: var(--muted); }
+
+/* home + friends (scrolling pages) */
+.page { position: absolute; inset: 0; padding: 48px 20px 80px; display: flex; flex-direction: column; gap: 11px; overflow: hidden; }
+.page .lg { font: 700 24px/1 var(--logo); }
+.page .lg i { font-style: normal; color: #FF5C9D; }
+.mh { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid var(--ink); padding-bottom: 8px; }
+.greet { font: 400 33px/.95 var(--display); letter-spacing: -0.02em; }
+.dek { font: italic 400 17px/1.3 var(--italic); color: var(--muted); margin-top: -6px; }
+.sec { display: grid; gap: 9px; border-top: 1px solid var(--ink); padding-top: 9px; }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; }
+.sec-h .more { font: 600 9.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.wait { display: grid; gap: 6px; }
+.wait .nm { font: 400 19px/1 var(--display); display: flex; justify-content: space-between; align-items: baseline; }
+.wait .nm span { font: 600 9.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.ask { display: flex; gap: 10px; align-items: stretch; }
+.ask .im { width: 64px; flex: none; }
+.ask .tx { display: grid; gap: 4px; align-content: center; }
+.ask .tx p { font: italic 400 18px/1.2 var(--italic); }
+.ask .tx span { font: 600 9.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; }
+.line { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; line-height: 1.3; }
+.line i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 400 11.5px/1 var(--display); font-style: normal; color: #fff; }
+.line b { font-weight: 600; }
+.line .sc { font: 400 18px/1 var(--display); color: var(--hc); }
+.line small { display: block; font: 600 9px/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--kick); }
+.pq { font: 400 23px/1.1 var(--display); letter-spacing: -0.01em; }
+.pq small { display: block; font: 600 9.5px/1.5 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.filters { display: flex; gap: 12px; overflow: hidden; }
+.filters span { flex: none; font: 600 9.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding-bottom: 5px; border-bottom: 2px solid transparent; }
+.filters span.on { color: var(--ink); border-color: var(--ink); }
+.month { font: italic 400 15px/1 var(--italic); color: var(--muted); }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding-block: 7px; border-bottom: 1px solid var(--hair); }
+.entry .n { font: 400 18px/1.05 var(--display); }
+.entry .n small { display: block; font: 600 9px/1.5 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.entry .sc { font: 400 18px/1 var(--display); color: var(--hc); }
+.edge { font: 400 15px/1.3 var(--sans); }
+.edge b { font: 400 17px/1 var(--display); }
+.find { border-bottom: 1px solid var(--ink); padding: 4px 0 8px; font: italic 400 18px/1.2 var(--italic); color: var(--muted); }
+.friend { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-block: 8px; border-bottom: 1px solid var(--hair); }
+.friend i { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font: 400 18px/1 var(--display); font-style: normal; color: #fff; }
+.friend .n { font: 400 20px/1 var(--display); }
+.friend .n small { display: block; font: 600 9.5px/1.6 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 3px; }
+.friend .m { font: 400 22px/1 var(--display); text-align: right; }
+.friend .m small { display: block; font: 600 8.5px/1.5 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.invite { text-align: center; font: 600 10.5px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; padding: 13px; border: 1.5px solid var(--ink); }
+.banner { position: absolute; top: 44px; left: 0; right: 0; z-index: 4; background: var(--paper); border-bottom: 3px solid var(--ink); padding: 8px 18px 10px; display: grid; gap: 4px; }
+.banner .row { display: flex; justify-content: space-between; align-items: baseline; }
+.banner .disp { font-size: 30px; }
+.banner .nums { display: flex; gap: 16px; }
+.banner .nums b { font: 400 26px/1 var(--display); font-weight: 400; }
+.banner .nums span { font: 600 9px/1.3 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.welcome { position: absolute; inset: 0; padding: 70px 24px 34px; display: flex; flex-direction: column; gap: 14px; }
+.welcome .bigw { font: 400 62px/.88 var(--display); letter-spacing: -0.03em; }
+.welcome .cta { margin-top: auto; text-align: center; font: 600 11px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; padding: 16px; background: var(--ink); color: var(--paper); }
+.welcome .steps { display: flex; gap: 6px; justify-content: center; }
+.welcome .steps i { width: 22px; height: 3px; background: var(--hair); }
+.welcome .steps i:first-child { background: var(--ink); }
+.minimap { position: relative; height: 210px; margin: 6px -24px; overflow: hidden; border-block: 1px solid var(--hair); }
+
+.notes { padding-block: 40px 72px; }
+.notes .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 900px) { .notes .wrap { grid-template-columns: 1fr; } }
+.note { background: var(--paper); border-radius: 14px; padding: 18px 20px; box-shadow: 0 0 0 1px var(--rule-ui); display: grid; gap: 8px; align-content: start; }
+.note h3 { font: 400 24px/1.05 var(--display); }
+.note p, .note li { color: var(--ui-2); font-size: 14.5px; }
+.note ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
+.note b { color: var(--ui); font-weight: 600; }
+footer { border-top: 1px solid var(--rule-ui); padding-block: 26px 48px; color: var(--ui-3); font-size: 13.5px; }
+</style>
+
+<header>
+  <div class="wrap">
+    <div class="mast"><span class="lg">Pinky<i>.</i></span><span class="lab">the magazine skin · design · oct 11, 2026</span></div>
+    <h1>Same app. New edition.</h1>
+    <p class="deck">The flow you already like, Home, Map, Friends, every screen where it was, dressed as a city magazine: big display type, your notes as pull quotes, your photos full-bleed, pins in heat color with no numbers.</p>
+    <div class="keep">
+      <div><span class="lab">stays exactly the same</span><ul><li>The three tabs: <b>Home · Map · Friends</b>, words with a dot under the one you're on</li><li>Every screen, section and step, in the same order</li><li>Press and hold to add, the face row, the place card, first run</li><li>Scores keep their ice-to-oxblood colors</li></ul></div>
+      <div><span class="lab">what changes</span><ul><li><b>Type:</b> a display serif for names and titles, an italic for your words, small caps labels</li><li><b>Pins:</b> heat-colored dots, <b>no score numbers</b>, names in small caps</li><li><b>Rules and sections</b> like a printed page, photos full-bleed when you have one</li><li><b>Share becomes "Refer a friend"</b> on the place card</li></ul></div>
+    </div>
+    <div class="system">
+      <div class="sys"><span class="t3">type</span><span class="t1">Lilia</span><span class="t2">“get the cacio e pepe. sit at the bar.”</span><span class="t3">williamsburg · italian · been 3 times</span><span class="t4">Gloock for names and titles · Instrument Serif italic for your words · Instrument Sans small caps for labels and tabs</span></div>
+      <div class="sys"><span class="t3">color</span><div class="chips"><span style="background:#F8F5EF"></span><span style="background:#151311"></span><span style="background:#776F64"></span><span style="background:#8E2A1C"></span></div><span class="t4">Paper, ink, a warm gray, and an oxblood for section labels (the top of the heat scale). The logo's pink period stays the only pink.</span><div class="heatrow"><i style="background:#E4EEF8"></i><i style="background:#B2D0EC"></i><i style="background:#8CB8E2"></i><i style="background:#4F8FCC"></i><i style="background:#B8B2A8"></i><i style="background:#EBC48E"></i><i style="background:#DE9150"></i><i style="background:#C55A30"></i><i style="background:#9E3420"></i><i style="background:#6E1A14"></i></div></div>
+      <div class="sys"><span class="t3">pins</span><div class="pinrow">
+        <span><i style="width:14px;height:14px;border-radius:50%;background:#6E1A14;box-shadow:0 0 0 2.5px #F8F5EF,0 0 0 3.5px #0002"></i>a 10</span>
+        <span><i style="width:14px;height:14px;border-radius:50%;background:#D27A42;box-shadow:0 0 0 2.5px #F8F5EF,0 0 0 3.5px #0002"></i>a 7</span>
+        <span><i style="width:14px;height:14px;border-radius:50%;background:#B2D0EC;box-shadow:0 0 0 2.5px #F8F5EF,0 0 0 3.5px #0002"></i>a 2</span>
+        <span><i style="width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px #151311,0 0 0 2.5px #F8F5EF"></i>on your list</span></div>
+        <span class="t4">The color still tells you how you felt; the number lives on the card. Fewer numbers on the map makes it read like an illustrated city map, not a spreadsheet.</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="chap"><div class="wrap"><h2>The Map</h2><p>where the app opens.</p></div></section>
+<div class="wrap"><div class="phones">
+
+  <div class="ph"><div class="frame"><div class="scr">
+    <div class="map"><i class="st"></i><i class="park"></i><i class="river"></i>
+      <span class="pin" style="left:14%;top:30%;--h:#C55A30"><i></i><em>Devoción</em></span>
+      <span class="pin" style="left:50%;top:36%;--h:#8A2A1C"><i></i><em>Lilia</em></span>
+      <span class="pin" style="left:20%;top:46%;--h:#6E1A14"><i></i><em>the good bench</em></span>
+      <span class="pin" style="left:58%;top:49%;--h:#D27A42"><i></i><em>Joe's Pizza</em></span>
+      <span class="pin want" style="left:36%;top:25%"><i></i><em>Dante</em></span>
+      <span class="pin" style="left:16%;top:60%;--h:#E4B880"><i></i><em>Sey Coffee</em></span>
+      <span class="pin" style="left:54%;top:63%;--h:#B2D0EC"><i></i><em>the rooftop</em></span>
+    </div>
+    <div class="title"><span class="disp">Williamsburg</span><span class="kg">12 of your places · Brooklyn</span></div>
+    <div class="ctrl"><span>3D</span><span>◎</span></div>
+    <div class="sheet">
+      <div class="search">Search places and thoughts</div>
+      <div class="faces"><span class="kg">Whose map am I looking at?</span><div class="row">
+        <div class="face on"><i style="background:#151311">J</i><span>You</span></div>
+        <div class="face"><i style="background:#776F64">F</i><span>Friends</span></div>
+        <div class="face"><i style="background:#8E2A1C">N</i><span>NYC</span></div>
+        <div class="face"><i style="background:#E69F00">M</i><span>Mo</span></div>
+        <div class="face"><i style="background:#0072B2">S</i><span>Sam</span></div>
+        <div class="face"><i style="background:#009E73">P</i><span>Priya</span></div>
+      </div></div>
+    </div>
+    <div class="tabbar"><span>Home</span><span class="on">Map</span><span>Friends</span></div>
+  </div></div><div class="cap"><b>Your map</b><span>Pins keep the heat color and lose the numbers. The neighborhood title is the headline; the face row reads like a magazine's section nav.</span></div></div>
+
+  <div class="ph"><div class="frame"><div class="scr">
+    <div class="map"><i class="st"></i><i class="park"></i><i class="river"></i>
+      <span class="pin" style="left:22%;top:20%;--h:#C55A30"><i></i><em>Devoción</em></span>
+      <span class="pin big" style="left:52%;top:26%;--h:#8A2A1C"><i></i><em>Lilia</em></span>
+    </div>
+    <div class="card photo" style="--hc:#8A2A1C">
+      <div class="photo-top"><div class="img img-lilia"></div><div class="shade"></div><span class="credit">Your photo · Sep 12</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <span class="k">Italian · Williamsburg</span>
+      <h4 class="c-name">Lilia</h4>
+      <p class="c-addr">567 Union Ave</p>
+      <div class="c-score"><b>9.4</b><span class="w">obsessed</span><span class="was">Been 3 times</span></div>
+      <div class="went"><i style="background:#009E73">P</i><i style="background:#E69F00">M</i>Priya 9 · Mo 8.5 · +2</div>
+      <div class="acts"><span class="p">Been again</span><span>Directions</span><span>Refer a friend</span></div>
+    </div>
+    <div class="tabbar"><span>Home</span><span class="on">Map</span><span>Friends</span></div>
+  </div></div><div class="cap"><b>A place, with your photo</b><span>When a visit has a photo, it runs full-bleed on top. The score is the big number in its heat color. "Share" is now "Refer a friend."</span></div></div>
+
+  <div class="ph"><div class="frame"><div class="scr">
+    <div class="map"><i class="st"></i><i class="park"></i><i class="river"></i>
+      <span class="pin big" style="left:22%;top:22%;--h:#C55A30"><i></i><em>Devoción</em></span>
+    </div>
+    <div class="card" style="--hc:#C55A30">
+      <div class="cover-noimg" style="background:#C55A30"><span class="big">D</span><span class="k" style="color:#fff;position:relative">Coffee · Williamsburg</span></div>
+      <h4 class="c-name">Devoción</h4>
+      <p class="c-addr">69 Grand St</p>
+      <div class="c-score"><b>8.2</b><span class="w">great</span><span class="was">Was 7.5 · <u>Undo</u></span></div>
+      <div class="acts"><span class="p">Been again</span><span>Directions</span><span>Refer a friend</span></div>
+      <span class="kg">Your visits</span>
+      <div class="compose"><span>Another visit, another thought…</span><span>Photo</span></div>
+      <div class="visit"><div class="thumb" style="background:#E7E1D6"></div><p class="q">“the skylight room on a rainy day. flat white.”<small>Aug 30</small></p></div>
+    </div>
+    <div class="tabbar"><span>Home</span><span class="on">Map</span><span>Friends</span></div>
+  </div></div><div class="cap"><b>A place, no photo yet</b><span>No photo, no empty box: the cover becomes a band of the place's heat color with its initial. It still looks designed, and it tells you the score at a glance.</span></div></div>
+
+  <div class="ph"><div class="frame"><div class="scr">
+    <div class="map"><i class="st"></i><i class="park"></i><i class="river"></i>
+      <span class="poi" style="left:30%;top:24%">Pressed Juicery</span>
+      <span class="poi" style="left:56%;top:38%">Champion Pizza</span>
+      <span class="drop"><b></b><i></i></span>
+    </div>
+    <div class="card" style="--hc:#B04020;max-height:none;top:150px">
+      <span class="k">New place · Williamsburg</span>
+      <span class="kg">What's here?</span>
+      <div class="list"><div class="sel">Pressed Juicery<span>right here</span></div><div>Champion Pizza<span>45 m</span></div></div>
+      <div class="slider"><div class="read"><b>8.7</b><span class="w">great</span><span class="nt">Not yet</span></div><div class="track"><i></i></div></div>
+      <div class="compose"><span>What to order next time…</span><span>Photo</span></div>
+      <div class="save"><span>Cancel</span><span class="p">Save</span></div>
+      <p class="fine">Your notes and photos stay private unless you share them.</p>
+    </div>
+    <div class="tabbar"><span>Home</span><span class="on">Map</span><span>Friends</span></div>
+  </div></div><div class="cap"><b>Adding a place</b><span>Press and hold: the pin drops with a ring, "What's here?" lists what's around, and the slider runs ice to oxblood. Same steps as today.</span></div></div>
+
+  <div class="ph"><div class="frame"><div class="scr">
+    <div class="map"><i class="st"></i><i class="park"></i><i class="river"></i>
+      <span class="pin shared" style="left:48%;top:38%;--h:#8A2A1C"><i></i><em>Lilia</em></span>
+      <span class="pin" style="left:20%;top:48%;--h:#0072B2"><i style="background:#009E73"></i><em>Bemelmans</em></span>
+      <span class="pin" style="left:62%;top:56%;--h:#009E73"><i style="background:#009E73"></i><em>Dante</em></span>
+      <span class="pin" style="left:24%;top:66%;--h:#C55A30"><i style="width:9px;height:9px;background:transparent;box-shadow:inset 0 0 0 1.5px #151311"></i><em style="opacity:.6">Devoción</em></span>
+    </div>
+    <div class="banner"><div class="row"><span class="disp">Priya's map</span><span class="kg">Close</span></div><div class="nums"><div><b>23</b> <span>in common</span></div><div><b>81%</b> <span>match</span></div></div></div>
+    <div class="sheet" style="gap:8px">
+      <span class="kg">Whose map am I looking at?</span><div class="faces"><div class="row">
+        <div class="face"><i style="background:#151311">J</i><span>You</span></div>
+        <div class="face"><i style="background:#776F64">F</i><span>Friends</span></div>
+        <div class="face"><i style="background:#8E2A1C">N</i><span>NYC</span></div>
+        <div class="face"><i style="background:#E69F00">M</i><span>Mo</span></div>
+        <div class="face on"><i style="background:#009E73">P</i><span>Priya</span></div>
+      </div></div>
+    </div>
+    <div class="tabbar"><span>Home</span><span class="on">Map</span><span>Friends</span></div>
+  </div></div><div class="cap"><b>A friend's map over yours</b><span>Same lens rules as today: places you both love get the heavy ink ring, hers are in her color, yours go quiet. Two numbers in the banner, never a chart.</span></div></div>
+
+  <div class="ph"><div class="frame"><div class="scr dark">
+    <div class="map"><i class="st"></i><i class="park"></i><i class="river"></i>
+      <span class="pin" style="left:14%;top:30%;--h:#C55A30"><i></i><em>Devoción</em></span>
+      <span class="pin" style="left:50%;top:36%;--h:#B0402A"><i></i><em>Lilia</em></span>
+      <span class="pin" style="left:20%;top:46%;--h:#A0261C"><i></i><em>the good bench</em></span>
+      <span class="pin" style="left:58%;top:49%;--h:#D27A42"><i></i><em>Joe's Pizza</em></span>
+      <span class="pin" style="left:54%;top:63%;--h:#B2D0EC"><i></i><em>the rooftop</em></span>
+    </div>
+    <div class="title"><span class="disp">Williamsburg</span><span class="kg">12 of your places · 1:14 am</span></div>
+    <div class="sheet">
+      <div class="search">Search places and thoughts</div>
+      <div class="faces"><div class="row">
+        <div class="face on"><i style="background:#F3EFE8;color:#121110">J</i><span>You</span></div>
+        <div class="face"><i style="background:#3A3632">F</i><span>Friends</span></div>
+        <div class="face"><i style="background:#8E2A1C">N</i><span>NYC</span></div>
+        <div class="face"><i style="background:#E69F00">M</i><span>Mo</span></div>
+        <div class="face"><i style="background:#0072B2">S</i><span>Sam</span></div>
+      </div></div>
+    </div>
+    <div class="tabbar"><span>Home</span><span class="on">Map</span><span>Friends</span></div>
+  </div></div><div class="cap"><b>Late edition (dark mode)</b><span>Same page in the dark: ink and paper swap, pins get a soft glow in their heat color. Follows the phone's dark mode like the app does now.</span></div></div>
+</div></div>
+
+<section class="chap"><div class="wrap"><h2>Home</h2><p>what your New York is up to right now.</p></div></section>
+<div class="wrap"><div class="phones">
+
+  <div class="ph"><div class="frame"><div class="scr"><div class="page">
+    <div class="mh"><span class="lg">Pinky<i>.</i></span><span class="kg">Sat · Oct 11</span></div>
+    <h4 class="greet">Saturday evening in SoHo.</h4>
+    <p class="dek">Four months here, 31 places, 9 neighborhoods.</p>
+    <div class="sec"><div class="sec-h"><span class="k">Waiting for your score</span></div>
+      <div class="wait" style="--hc:#C55A30"><div class="nm">Café Kitsuné<span>Thursday</span></div><div class="track" style="height:5px"><i style="left:62%;width:18px;height:18px;margin:-9px"></i></div></div></div>
+    <div class="sec"><div class="sec-h"><span class="k">Tonight</span></div>
+      <div class="ask"><div class="im img-tonight"></div><div class="tx"><p>Saturday dinner in SoHo, under $60 a person?</p><span>Ask →</span></div></div>
+</div>
+    <div class="sec"><div class="sec-h"><span class="k">Your friends this week</span></div>
+      <div class="line" style="--hc:#6E1A14"><i style="background:#0072B2">S</i><span>Sam gave <b>Nan Xiang</b> a 10<small>On your list</small></span><b class="sc">10</b></div>
+      <div class="line" style="--hc:#C85F32"><i style="background:#E69F00">M</i><span>Mo went to <b>Dante</b><small>You love it too</small></span><b class="sc">8.1</b></div></div>
+  </div><div class="tabbar"><span class="on">Home</span><span>Map</span><span>Friends</span></div></div></div><div class="cap"><b>Home, top</b><span>The greeting is the cover line. Sections read like a magazine's front of book, in the same order as today.</span></div></div>
+
+  <div class="ph"><div class="frame"><div class="scr"><div class="page" style="padding-top:46px">
+    <div class="sec" style="border-top:0;padding-top:0"><div class="sec-h"><span class="k">Remember this</span></div>
+      <p class="pq">“first date w/ j. sit at the bar.”<small>Lilia · four months ago</small></p></div>
+    <div class="sec"><div class="sec-h"><span class="k">Your New York</span><span class="more">31 places</span></div>
+      <div class="filters"><span class="on">All</span><span>Williamsburg</span><span>LES</span><span>Coffee</span><span>Bars</span></div>
+      <span class="month">October</span>
+      <div class="entry" style="--hc:#C85F32"><span class="n">Dante<small>Bar · Greenwich Village</small></span><span class="sc">8.1</span></div>
+      <div class="entry" style="--hc:#D27A42"><span class="n">Joe's Pizza<small>Pizza · Williamsburg</small></span><span class="sc">7.6</span></div>
+      <span class="month">September</span>
+      <div class="entry" style="--hc:#8A2A1C"><span class="n">Lilia<small>Italian · Williamsburg</small></span><span class="sc">9.4</span></div>
+      <div class="entry" style="--hc:#6E1A14"><span class="n">the good bench at Domino<small>View · Williamsburg</small></span><span class="sc">10</span></div>
+    </div>
+  </div><div class="tabbar"><span class="on">Home</span><span>Map</span><span>Friends</span></div></div></div><div class="cap"><b>Home, scrolled</b><span>Your old note comes back as a pull quote. The diary is the table of contents, by month, with the same filters.</span></div></div>
+
+  <div class="ph"><div class="frame"><div class="scr"><div class="page" style="padding-top:46px">
+    <div class="sec" style="border-top:0;padding-top:0"><div class="sec-h"><span class="k">The edges of your map</span></div>
+      <p class="edge"><b>Upper East Side.</b> Priya's 10 is there: Bemelmans Bar.</p>
+      <p class="edge"><b>Greenpoint.</b> Next door to you, and Mo has been 6 times.</p>
+      <p class="edge"><b>Fort Greene.</b> Sam's favorite brunch is there.</p></div>
+    <div class="sec" style="margin-top:10px"><div class="sec-h"><span class="k">When it's empty</span></div>
+      <h4 class="greet" style="font-size:30px">Your New York starts with one place.</h4>
+      <p class="dek" style="margin-top:0">Add a few you already love. Score them, say a word, and your map starts to look like you.</p>
+      <div class="save" style="margin-top:4px"><span class="p">Add places you love</span></div>
+      <p class="fine" style="text-align:center">Or press and hold anywhere on the map</p></div>
+  </div><div class="tabbar"><span class="on">Home</span><span>Map</span><span>Friends</span></div></div></div><div class="cap"><b>Home, bottom and empty</b><span>The edges section closes the issue. The empty state is a real cover, not a gray placeholder.</span></div></div>
+</div></div>
+
+<section class="chap"><div class="wrap"><h2>Friends</h2><p>where your maps meet.</p></div></section>
+<div class="wrap"><div class="phones">
+
+  <div class="ph"><div class="frame"><div class="scr"><div class="page">
+    <div class="mh"><span class="disp" style="font-size:36px">Friends</span><span class="kg">5</span></div>
+    <p class="dek" style="margin-top:-4px">Add places, and see where your maps meet.</p>
+    <div class="find">Find a friend</div>
+    <div>
+      <div class="friend"><i style="background:#009E73">P</i><span class="n">Priya<small>23 in common · last went to Bemelmans</small></span><span class="m">81%<small>match</small></span></div>
+      <div class="friend"><i style="background:#E69F00">M</i><span class="n">Mo<small>17 in common · last went to Dante</small></span><span class="m">74%<small>match</small></span></div>
+      <div class="friend"><i style="background:#0072B2">S</i><span class="n">Sam<small>9 in common · last went to Nan Xiang</small></span><span class="m">62%<small>match</small></span></div>
+    </div>
+    <div class="invite">Invite a friend</div>
+  </div><div class="tabbar"><span>Home</span><span>Map</span><span class="on">Friends</span></div></div></div><div class="cap"><b>Friends</b><span>Same list, same order. The match number sits in the margin like a page number, in display type.</span></div></div>
+
+  <div class="ph"><div class="frame"><div class="scr"><div class="page">
+    <div class="mh"><span class="disp" style="font-size:36px">Friends</span><span class="kg">Lately</span></div>
+    <div class="sec" style="border-top:0;padding-top:0"><span class="k">Lately</span>
+      <div class="line" style="--hc:#6E1A14"><i style="background:#0072B2">S</i><span><b>Sam</b> went to <b>Nan Xiang</b><small>On your list</small></span><b class="sc">10</b></div>
+      <div class="line" style="--hc:#C85F32"><i style="background:#E69F00">M</i><span><b>Mo</b> went to <b>Dante</b></span><b class="sc">8.1</b></div>
+      <div class="line" style="--hc:#8A2A1C"><i style="background:#009E73">P</i><span><b>Priya</b> went to <b>Lilia</b><small>You love it too</small></span><b class="sc">9.0</b></div>
+      <div class="line" style="--hc:#E4B880"><i style="background:#E69F00">M</i><span><b>Mo</b> went to <b>Sey Coffee</b></span><b class="sc">6.4</b></div>
+    </div>
+    <div class="sec"><span class="k">From Priya's notes</span><p class="pq" style="font-size:20px">“the martini is the whole point.”<small>Bemelmans Bar · Priya · last week</small></p></div>
+  </div><div class="tabbar"><span>Home</span><span>Map</span><span class="on">Friends</span></div></div></div><div class="cap"><b>Friends, lately</b><span>The feed reads like dispatches. A friend's shared note can surface as a pull quote, only if she shared it.</span></div></div>
+
+  <div class="ph"><div class="frame"><div class="scr"><div class="welcome">
+    <span class="lg" style="font: 700 26px/1 var(--logo)">Pinky<i style="font-style:normal;color:#FF5C9D">.</i></span>
+    <h4 class="bigw">Your New York.</h4>
+    <p class="dek" style="margin-top:0">Every place you've been and what you thought, with your friends' maps laid over yours.</p>
+    <div class="minimap"><div class="map"><i class="st"></i><i class="park"></i><i class="river"></i>
+      <span class="pin" style="left:22%;top:34%;--h:#6E1A14"><i></i></span>
+      <span class="pin" style="left:52%;top:46%;--h:#C55A30"><i></i></span>
+      <span class="pin" style="left:36%;top:66%;--h:#8CB8E2"><i></i></span>
+      <span class="pin" style="left:70%;top:30%;--h:#D27A42"><i></i></span>
+    </div></div>
+    <div class="steps"><i></i><i></i><i></i><i></i></div>
+    <div class="cta">Start where you are</div>
+  </div></div></div><div class="cap"><b>First run</b><span>Same four steps as today. The welcome is the magazine's cover; the pins drop in heat color.</span></div></div>
+</div></div>
+
+<section class="notes"><div class="wrap">
+  <div class="note"><h3>Why it works</h3><ul><li><b>It's the "impress" look</b> without changing how the app works.</li><li><b>Your words get the spotlight:</b> notes as pull quotes are the most "Pinky" thing in the app.</li><li><b>No-number pins</b> make the map feel like an illustrated city guide.</li></ul></div>
+  <div class="note"><h3>What it takes</h3><ul><li><b>Fonts:</b> swap Hedvig for Gloock, Instrument Serif and Instrument Sans (all free Google fonts) in <b>tokens.ts</b>.</li><li><b>Components:</b> section rules, the photo cover and heat-band cover on the place card, small-caps labels, pins without numbers.</li><li><b>One convention change:</b> today the code says "one weight, never bold"; this skin uses small caps and a heavier display face.</li></ul></div>
+  <div class="note"><h3>Your call</h3><ul><li><b>Go:</b> I hand this spec to the Places session to build, screen by screen, keeping every flow.</li><li><b>Tweak:</b> type, the oxblood labels, the photo cover, the heat-band cover.</li><li><b>"Refer a friend"</b> replaces Share on the place card; say if it should also live on the Friends tab.</li></ul></div>
+</div></section>
+<footer><div class="wrap">Mockups are HTML and CSS at iPhone width, built from the app's real screens and words (Home, Map, Friends). On iPhone the map underneath is Apple Maps.</div></footer>
