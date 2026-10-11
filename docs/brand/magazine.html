@@ -226,6 +226,7 @@ header .deck { font: italic 400 clamp(20px, 2.2vw, 26px)/1.3 var(--italic); colo
 .friend .n { font: 400 20px/1 var(--display); }
 .friend .n small { display: block; font: 600 9.5px/1.6 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 3px; }
 .friend .m { font: 400 22px/1 var(--display); text-align: right; }
+.friend .m.chev { font: 500 20px/1 var(--sans); color: var(--faint); }
 .friend .m small { display: block; font: 600 8.5px/1.5 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .invite { text-align: center; font: 600 10.5px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; padding: 13px; border: 1.5px solid var(--ink); }
 .banner { position: absolute; top: 44px; left: 0; right: 0; z-index: 4; background: var(--paper); border-bottom: 3px solid var(--ink); padding: 8px 18px 10px; display: grid; gap: 4px; }
@@ -451,12 +452,12 @@ footer { border-top: 1px solid var(--rule-ui); padding-block: 26px 48px; color: 
     <p class="dek" style="margin-top:-4px">Add places, and see where your maps meet.</p>
     <div class="find">Find a friend</div>
     <div>
-      <div class="friend"><i style="background:#009E73">P</i><span class="n">Priya<small>23 in common · last went to Bemelmans</small></span><span class="m">81%<small>match</small></span></div>
-      <div class="friend"><i style="background:#E69F00">M</i><span class="n">Mo<small>17 in common · last went to Dante</small></span><span class="m">74%<small>match</small></span></div>
-      <div class="friend"><i style="background:#0072B2">S</i><span class="n">Sam<small>9 in common · last went to Nan Xiang</small></span><span class="m">62%<small>match</small></span></div>
+      <div class="friend"><i style="background:#009E73">P</i><span class="n">Priya<small>23 in common · 81% match</small></span><span class="m chev">›</span></div>
+      <div class="friend"><i style="background:#E69F00">M</i><span class="n">Mo<small>17 in common · 74% match</small></span><span class="m chev">›</span></div>
+      <div class="friend"><i style="background:#0072B2">S</i><span class="n">Sam<small>9 in common · 62% match</small></span><span class="m chev">›</span></div>
     </div>
     <div class="invite">Invite a friend</div>
-  </div><div class="tabbar"><span>Home</span><span>Map</span><span class="on">Friends</span></div></div></div><div class="cap"><b>Friends</b><span>Same list, same order. The match number sits in the margin like a page number, in display type.</span></div></div>
+  </div><div class="tabbar"><span>Home</span><span>Map</span><span class="on">Friends</span></div></div></div><div class="cap"><b>Friends</b><span>Same list, same order. The match moves into the line under each name, so the list stays about people; the big number is saved for a friend's map.</span></div></div>
 
   <div class="ph"><div class="frame"><div class="scr"><div class="page">
     <div class="mh"><span class="disp" style="font-size:36px">Friends</span><span class="kg">Lately</span></div>
