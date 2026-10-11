@@ -3,6 +3,7 @@
 import { Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/Glyph';
+import { photoUri } from '@/features/photo/photoUri';
 import { radius, usePalette } from '@/theme';
 
 export function Photo({ uri, size, style, onRemove }: { uri: string; size?: number; style?: StyleProp<ViewStyle>; onRemove?: () => void }) {
@@ -10,7 +11,7 @@ export function Photo({ uri, size, style, onRemove }: { uri: string; size?: numb
   const box = size ? { width: size, height: Math.round(size * 1.25), borderRadius: size < 80 ? 10 : 12 } : { width: '100%' as const, aspectRatio: 4 / 5, borderRadius: radius.md };
   return (
     <View style={style}>
-      <Image source={{ uri }} style={[styles.image, box, { borderColor: p.hairline, backgroundColor: p.fill }]} resizeMode="cover" accessibilityIgnoresInvertColors />
+      <Image source={{ uri: photoUri(uri) }} style={[styles.image, box, { borderColor: p.hairline, backgroundColor: p.fill }]} resizeMode="cover" accessibilityIgnoresInvertColors />
       {onRemove && (
         <Pressable onPress={onRemove} hitSlop={10} accessibilityLabel="Remove photo" style={[styles.remove, { backgroundColor: p.ink }]}>
           <Icon name="close" size={13} color={p.bg} />

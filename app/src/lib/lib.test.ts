@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToWatch } from './arrivals.ts';
 import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
 import { weekLabel } from './dates.ts';
+import { centerCrop, isStoredPhoto } from './photo.ts';
 import { edgesOfMap, filterOptions, friendsThisWeek, greeting, matchesFilter, rememberThis, tonightAsk, waitingForScore } from './home.ts';
 import { labelWidth, placeLabels } from './declutter.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, toScreen, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
@@ -643,5 +644,17 @@ describe('home', () => {
     assert.deepEqual(f.hoods.map((h) => [h.name, h.count]), [['West Village', 2], ['Williamsburg', 1]]);
     assert.ok(matchesFilter(places.get('dante')!, { hood: 'wv', category: 'bar' }));
     assert.ok(!matchesFilter(places.get('carota')!, { hood: 'wv', category: 'bar' }));
+  });
+});
+
+describe('photos', () => {
+  it('crops the largest centered 4:5', () => {
+    assert.deepEqual(centerCrop(4000, 3000), { originX: 800, originY: 0, width: 2400, height: 3000 }); // landscape
+    assert.deepEqual(centerCrop(3000, 4000), { originX: 0, originY: 125, width: 3000, height: 3750 }); // portrait
+    assert.deepEqual(centerCrop(1000, 1000), { originX: 100, originY: 0, width: 800, height: 1000 }); // square
+  });
+  it('stores photos by relative path', () => {
+    assert.ok(isStoredPhoto('photos/abc.jpg'));
+    assert.ok(!isStoredPhoto('data:image/jpeg;base64,xyz'));
   });
 });

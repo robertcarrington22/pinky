@@ -33,7 +33,8 @@ export function ListPanel({ s, from, onSelect, onClose }: Props) {
       await disableAutopin();
       return;
     }
-    const ok = await enableAutopin(from);
+    // iOS can refuse (no "Always" permission, or Expo Go): never leave the switch stuck.
+    const ok = await enableAutopin(from).catch(() => false);
     setAutoOn(ok);
     setAutoBlocked(!ok);
   };

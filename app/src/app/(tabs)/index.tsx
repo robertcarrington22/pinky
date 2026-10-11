@@ -2,7 +2,7 @@
 import BottomSheet, { BottomSheetFooter, BottomSheetScrollView, type BottomSheetFooterProps } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/Text';
 import { Glass } from '@/components/Glass';
@@ -509,7 +509,7 @@ export default function MapScreen() {
         keyboardBehavior="extend"
         keyboardBlurBehavior="restore"
         android_keyboardInputMode="adjustResize"
-        backgroundComponent={({ style }) => <Glass style={[style, { borderRadius: 28 }]} intensity={80} />}
+        backgroundComponent={SheetBackground}
         handleIndicatorStyle={{ backgroundColor: p.ink3, width: 40 }}
         style={styles.sheetShadow}
         footerComponent={mode === 'add' && addBar ? renderAddFooter : undefined}
@@ -709,6 +709,11 @@ export default function MapScreen() {
       </BottomSheet>
     </View>
   );
+}
+
+/** The sheet's glass. A stable component, so the blur isn't remounted on every render. */
+function SheetBackground({ style }: { style?: StyleProp<ViewStyle> }) {
+  return <Glass style={[style, { borderRadius: 28 }]} intensity={80} />;
 }
 
 const styles = StyleSheet.create({

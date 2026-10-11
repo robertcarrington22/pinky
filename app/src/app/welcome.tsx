@@ -42,8 +42,9 @@ export default function Welcome() {
 
   const finish = () => {
     onboarding.finish();
+    // Replace first-run with the tabs (so swiping back can't return here), then open the place.
+    router.replace('/');
     if (added.length) openOnMap({ place: added[added.length - 1].id });
-    else router.replace('/');
   };
 
   const askLocation = async () => {

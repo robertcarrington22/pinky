@@ -10,12 +10,15 @@ import { longitudeDeltaForZoom, zoomFromLongitudeDelta } from '@/lib/geo';
 import type { Palette } from '@/theme';
 
 import { GHOST_DOT, GhostMarker } from './GhostMarker';
-import { BUBBLE_BOX, NeighborhoodBubble, bubbleAnchor } from './NeighborhoodBubble';
-import { PlaceMarker, markerAnchor } from './PlaceMarker';
+import { BUBBLE_BOX, NeighborhoodBubble, bubbleAnchor, bubbleBox } from './NeighborhoodBubble';
+import { MARKER_CENTER_OFFSET, PlaceMarker, markerAnchor } from './PlaceMarker';
 import { androidMutedStyle } from './androidStyle';
 import type { LayerEntry, PlacesMapHandle, PlacesMapProps } from './types';
 
 const SCREEN_W = Dimensions.get('window').width;
+const RAD = Math.PI / 180;
+// Ghost dots: the dot over an 18 pt label; Apple Maps centers the view, so shift down half the label.
+const GHOST_CENTER_OFFSET = { x: 0, y: 9 };
 
 function regionFor(center: { latitude: number; longitude: number }, zoom: number): Region {
   const lngDelta = longitudeDeltaForZoom(zoom, SCREEN_W);
@@ -26,38 +29,73 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
   const { palette, layer, draftPin, initialCamera } = props;
   const map = useRef<MapView>(null);
   const lastZoom = useRef(initialCamera.zoom);
+  // Apple Maps reports altitude, not zoom, and a tilted camera's region spans the horizon, so
+  // zoom from the region is only right when the map is flat. `k` ties the two together:
+  // zoom = k - log2(distance from camera to center), learned from flat frames.
+  const k = useRef<number | null>(null);
+  const pitch = useRef(0);
+
+  const flyTo: PlacesMapHandle['flyTo'] = (coord, opts) => {
+    const zoom = opts?.zoom ?? 16.5;
+    const tilt = opts?.pitch ?? 0;
+    // Nudge the target up so it sits above the sheet (degrees of latitude per point).
+    const latShift = (opts?.offsetY ?? 0) * (longitudeDeltaForZoom(zoom, SCREEN_W) / SCREEN_W) * Math.cos(coord.latitude * RAD);
+    // Apple Maps flies by altitude: the camera distance for this zoom, raised for the tilt.
+    const distance = k.current !== null ? 2 ** (k.current - zoom) : (156543 * Math.cos(coord.latitude * RAD) * Dimensions.get('window').height) / 2 ** zoom;
+    pitch.current = tilt;
+    lastZoom.current = zoom;
+    map.current?.animateCamera(
+      {
+        center: { latitude: coord.latitude - latShift, longitude: coord.longitude },
+        pitch: tilt,
+        heading: 0,
+        zoom,
+        altitude: distance * Math.cos(tilt * RAD),
+      },
+      { duration: 750 },
+    );
+  };
 
   useImperativeHandle(ref, () => ({
-    flyTo(coord, opts) {
-      const zoom = opts?.zoom ?? 16.5;
-      // Nudge the target up so it sits above the sheet.
-      const latShift = (opts?.offsetY ?? 0) * (longitudeDeltaForZoom(zoom, SCREEN_W) / SCREEN_W);
-      map.current?.animateCamera(
-        {
-          center: { latitude: coord.latitude - latShift, longitude: coord.longitude },
-          pitch: opts?.pitch ?? 0,
-          heading: 0,
-          zoom,
-          altitude: 156543 * Math.cos((coord.latitude * Math.PI) / 180) / 2 ** zoom * 1000,
-        },
-        { duration: 750 },
-      );
-    },
+    flyTo,
     fitTo(coords, opts) {
+      // One place: fly to it rather than letting the map zoom all the way in.
+      if (coords.length === 1) return flyTo(coords[0], { zoom: 16 });
+      if (coords.length === 0) return;
       map.current?.fitToCoordinates(coords, {
         edgePadding: { top: 140, left: 60, right: 60, bottom: (opts?.bottomInset ?? 260) + 40 },
         animated: true,
       });
     },
-    setPitch(pitch) {
-      map.current?.animateCamera({ pitch }, { duration: 500 });
+    setPitch(p) {
+      pitch.current = p;
+      map.current?.animateCamera({ pitch: p }, { duration: 500 });
     },
   }));
 
-  const onRegion = (r: Region) => {
-    const zoom = zoomFromLongitudeDelta(r.longitudeDelta, SCREEN_W);
+  const report = (r: Region, zoom: number) => {
     if (Math.abs(zoom - lastZoom.current) > 0.05) lastZoom.current = zoom;
     props.onCamera({ center: { latitude: r.latitude, longitude: r.longitude }, zoom: lastZoom.current });
+  };
+  // While moving: the region is enough when flat; tilted, hold the zoom until the camera settles.
+  const onRegion = (r: Region) => report(r, pitch.current > 1 ? lastZoom.current : zoomFromLongitudeDelta(r.longitudeDelta, SCREEN_W));
+  // Settled: ask the camera. Google gives zoom; Apple gives altitude, read through `k`.
+  const onRegionDone = (r: Region) => {
+    const fromRegion = zoomFromLongitudeDelta(r.longitudeDelta, SCREEN_W);
+    map.current
+      ?.getCamera()
+      .then((cam) => {
+        pitch.current = cam.pitch ?? 0;
+        if (typeof cam.zoom === 'number' && Platform.OS === 'android') return report(r, cam.zoom);
+        if (!cam.altitude) return report(r, fromRegion);
+        const distance = cam.altitude / Math.max(0.2, Math.cos(pitch.current * RAD));
+        if (pitch.current <= 1) {
+          k.current = fromRegion + Math.log2(distance);
+          return report(r, fromRegion);
+        }
+        report(r, k.current !== null ? k.current - Math.log2(distance) : lastZoom.current);
+      })
+      .catch(() => report(r, fromRegion));
   };
 
   return (
@@ -79,7 +117,7 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
         rotateEnabled
         toolbarEnabled={false}
         onRegionChange={onRegion}
-        onRegionChangeComplete={onRegion}
+        onRegionChangeComplete={onRegionDone}
         onLongPress={(e) => props.onLongPress(e.nativeEvent.coordinate)}
         onPress={(e) => {
           if (e.nativeEvent.action !== 'marker-press') props.onPressMap();
@@ -93,6 +131,7 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
             key={`g:${g.id}`}
             coordinate={g.coord}
             anchor={{ x: 0.5, y: GHOST_DOT / 2 / (GHOST_DOT + 18) }}
+            centerOffset={GHOST_CENTER_OFFSET}
             onPress={() => props.onPressGhost(g)}
             displayPriority={i < 2 || g.id === props.pickedGhostId ? 'required' : 'high'}
             zIndex={g.id === props.pickedGhostId ? 1500 : 900 - i}
@@ -132,6 +171,7 @@ const LayerMarker = memo(function LayerMarker({
       <Marker
         coordinate={entry.coord}
         anchor={bubbleAnchor(entry.bubble)}
+        centerOffset={{ x: 0, y: -bubbleBox(entry.bubble.count).height / 2 }}
         onPress={() => onPressBubble(entry.bubble)}
         displayPriority="required"
         style={{ width: BUBBLE_BOX }}
@@ -144,6 +184,7 @@ const LayerMarker = memo(function LayerMarker({
     <Marker
       coordinate={entry.coord}
       anchor={markerAnchor(entry.item, entry.selected, entry.scale)}
+      centerOffset={MARKER_CENTER_OFFSET}
       onPress={() => onPressPlace(entry.item.place.id)}
       displayPriority={entry.item.role === 'context' ? 'low' : applePriority(Math.max(entry.item.priority, 75))}
       opacity={entry.opacity}

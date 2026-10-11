@@ -37,6 +37,12 @@ export function markerSize(item: MapItem, selected = false, scale = 1): number {
 const MIN_ICON = 17;
 
 /** Where the coordinate sits inside the marker view (center of the circle). */
+/**
+ * The same thing for Apple Maps, which ignores `anchor` and centers the whole marker view
+ * on the coordinate: shift the view down by half the label so the circle sits on the spot.
+ */
+export const MARKER_CENTER_OFFSET = { x: 0, y: LABEL_H / 2 };
+
 export function markerAnchor(item: MapItem, selected = false, scale = 1) {
   const s = markerSize(item, selected, scale);
   return { x: 0.5, y: s / 2 / (s + LABEL_H) };
