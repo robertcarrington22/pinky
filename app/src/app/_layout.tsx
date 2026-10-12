@@ -1,13 +1,14 @@
 import { HedvigLettersSans_400Regular } from '@expo-google-fonts/hedvig-letters-sans';
 import { HedvigLettersSerif_400Regular, useFonts } from '@expo-google-fonts/hedvig-letters-serif';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { LaunchPath } from '@/features/tabs/launch';
 import { usePalette } from '@/theme';
 
 // Registers the auto check-in background task; must load before the app renders.
@@ -24,6 +25,7 @@ if (Platform.OS !== 'web') {
 
 export default function RootLayout() {
   const p = usePalette();
+  const [launchedAt] = useState(usePathname());
   const [loaded, error] = useFonts({ HedvigLettersSerif_400Regular, HedvigLettersSans_400Regular });
 
   useEffect(() => {
@@ -32,9 +34,11 @@ export default function RootLayout() {
 
   if (!loaded && !error) return null;
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: p.bg }}>
-      <StatusBar style={p.scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }} />
-    </GestureHandlerRootView>
+    <LaunchPath.Provider value={launchedAt}>
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: p.bg }}>
+        <StatusBar style={p.scheme === 'dark' ? 'light' : 'dark'} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }} />
+      </GestureHandlerRootView>
+    </LaunchPath.Provider>
   );
 }

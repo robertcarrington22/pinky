@@ -1,11 +1,12 @@
 // Three tabs: Home (where the app opens), Map, Friends. In the live app you
 // sign in first (app/sign-in.tsx); someone new then goes through first run (app/welcome.tsx).
 import { Redirect, Tabs, router, usePathname } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 import { LIVE } from '@/data/live/config';
 import { useSession } from '@/data/live/session';
 import { onboarding } from '@/data/onboarding';
+import { LaunchPath } from '@/features/tabs/launch';
 import { TabBar } from '@/features/tabs/TabBar';
 
 // The app opens on Home (Robert, Oct 12, 2026). Only the first time this layout renders in a
@@ -16,9 +17,10 @@ export default function TabsLayout() {
   const [isNew] = useState(() => !onboarding.done());
   const session = useSession();
   const pathname = usePathname();
-  // Where the launch asked to go. Read once: while the session loads nothing renders and
-  // the path falls back to "/", which would swallow a link to /friends or a friend's map.
-  const [launchedAt] = useState(pathname);
+  // Where the launch started (read by the root layout, which mounts once). Not this layout's
+  // own first path: it can mount later, from a friend's "See their map", and while the session
+  // loads the path falls back to "/".
+  const launchedAt = useContext(LaunchPath);
   const ready = !(LIVE && session.status !== 'ready') && !isNew;
   const goHome = ready && !launch.done && launchedAt === '/' && pathname === '/';
   useEffect(() => {
