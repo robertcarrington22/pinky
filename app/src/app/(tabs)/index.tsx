@@ -27,6 +27,7 @@ import { useMapRequests } from '@/features/map/openOnMap';
 import { useMyLocation } from '@/features/location/useMyLocation';
 import { lensKey } from '@/features/lens/FaceRow';
 import { MapGuide, useMapGuide } from '@/features/map/MapGuide';
+import { HoldHint, useHoldHint } from '@/features/map/HoldHint';
 import { MapControls, NeighborhoodTitle, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
@@ -82,15 +83,17 @@ export default function MapScreen() {
   // A bubble you tapped open: its name and places, listed in the sheet.
   const [openBubble, setOpenBubble] = useState<{ name: string; with: string[]; ids: string[] } | null>(null);
 
-  // Location: the camera opens on you and "Drop a pin" lands where you're standing.
+  // Location: the camera opens on you at street level, so press and hold drops a pin right
+  // where you're standing (the "Drop a pin" button is gone; Robert, Oct 12, 2026).
   const loc = useMyLocation();
   // Location is how Places works, so it asks every launch until it's on; "Not now" only lasts this session.
   const [snoozed, setSnoozed] = useState(() => onboarding.locationSkipped());
   // First time on the map: a short guide to what you can do (press and hold first).
   const { show: showGuide, done: holdHintDone } = useMapGuide();
+  // Until your first press and hold, a pill says how to add a pin (HoldHint).
+  const { show: showHold, done: holdDone } = useHoldHint();
   const [offCard, setOffCard] = useState(false);
   const [askCard, setAskCard] = useState(false);
-  const [locating, setLocating] = useState(false);
   const dropAfterAllow = useRef(false);
   const [dropping, setDropping] = useState(false); // the card was opened by "Drop a pin"
   const [hoodId, setHoodId] = useState<string | null>(neighborhoodAt(FALLBACK.center)?.id ?? null);
@@ -234,6 +237,7 @@ export default function MapScreen() {
   const onLongPress = useCallback((coord: LatLng) => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     holdHintDone();
+    holdDone();
     tookOver.current = true;
     setSelectedId(null);
     setQuery('');
@@ -242,7 +246,7 @@ export default function MapScreen() {
     sheet.current?.snapToIndex(1); // 68%: the dropped pin stays visible above the form
     // Close enough that the places around your finger spread out and can be named.
     map.current?.flyTo(coord, { zoom: Math.max(zoom, 17.4), offsetY: halfOffset });
-  }, [zoom, startDraft, halfOffset, holdHintDone]);
+  }, [zoom, startDraft, halfOffset, holdHintDone, holdDone]);
 
   // Tapping a bubble opens it up: the sheet lists its places and the map flies in above
   // the sheet until they spring out (a neighborhood or micro-neighborhood goes all the way
@@ -300,17 +304,6 @@ export default function MapScreen() {
     else setOffCard(true);
   };
 
-  // "Drop a pin": right where you're standing, then "What's here?" lists the places
-  // within ~100 ft of you to pick from.
-  const dropPin = async () => {
-    if (loc.status !== 'granted') return needLocation(true);
-    setLocating(true);
-    const f = await loc.fix();
-    setLocating(false);
-    if (!f) return onLongPress(cameraCenter.current);
-    onLongPress(f.coord);
-  };
-
   const allowLocation = async () => {
     setAskCard(false);
     const ok = await loc.request();
@@ -318,9 +311,7 @@ export default function MapScreen() {
       if (dropAfterAllow.current) setOffCard(true);
       return;
     }
-    setLocating(true);
     const f = await loc.fix();
-    setLocating(false);
     if (!f) return;
     if (dropAfterAllow.current) onLongPress(f.coord);
     else map.current?.flyTo(f.coord, { zoom: HOME_ZOOM });
@@ -502,22 +493,8 @@ export default function MapScreen() {
       <TopFade />
       <NeighborhoodTitle {...title} />
       {/* Drop a pin where you're standing; press-and-hold anywhere does the same at your finger. */}
-      {sheetIndex === 0 && !draft && !selectedId && !locCard && !showGuide && (
-        <Pressable
-          onPress={dropPin}
-          disabled={locating}
-          accessibilityRole="button"
-          accessibilityLabel="Drop a pin where you are"
-          style={({ pressed }) => [
-            styles.dropPin,
-            { bottom: peek + 14, backgroundColor: p.accent, shadowColor: p.accent, transform: [{ scale: pressed ? 0.95 : 1 }] },
-          ]}
-        >
-          <Icon name={loc.status === 'granted' ? 'crosshairs-gps' : 'map-marker-plus'} size={20} color={p.accentInk} />
-          <Text style={[styles.dropPinText, { color: p.accentInk }]}>{locating ? 'Finding you…' : 'Drop a pin'}</Text>
-        </Pressable>
-      )}
       {showGuide && sheetIndex === 0 && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
+      {showHold && !showGuide && sheetIndex === 0 && !draft && !selectedId && !locCard && <HoldHint bottom={peek + 12} onDone={holdDone} />}
       {sheetIndex === 0 && !draft && !selectedId && locCard && (
         <LocationCard
           variant={locCard}
@@ -582,14 +559,6 @@ export default function MapScreen() {
                   <Icon name="close-circle" size={18} color={p.ink3} />
                 </Pressable>
               )}
-              <Pressable
-                onPress={() => openAsk(looksLikeQuestion(query) ? query : undefined)}
-                hitSlop={8}
-                accessibilityLabel="Plan it with AI search"
-                style={({ pressed }) => [styles.askButton, { backgroundColor: p.accent, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
-              >
-                <Icon name="creation" size={17} color={p.accentInk} />
-              </Pressable>
             </View>
           </View>
         )}
@@ -776,22 +745,6 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 16.5, height: SEARCH_H },
   // 3 + 4 px indicator + 3 (HANDLE_H): the slimmest handle that still reads as one.
   handle: { paddingVertical: 3 },
-  dropPin: {
-    position: 'absolute',
-    right: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 46,
-    paddingHorizontal: 16,
-    borderRadius: radius.pill,
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  dropPinText: { fontSize: 15.5, fontWeight: '600' },
-  askButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginRight: -4 },
   askRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 14, marginBottom: 6, padding: 14, borderRadius: radius.md },
   askRowText: { fontSize: 15.5 },
   askRowQuery: { ...fonts.quote, fontSize: 15, lineHeight: 20, marginTop: 2 },
