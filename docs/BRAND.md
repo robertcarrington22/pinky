@@ -51,7 +51,7 @@ Scores stay earth-toned (`lib/heat.ts`).
 ## Logo (decided Oct 10, 2026)
 
 - **Wordmark only, no symbol: `Pinky.`** in **Gloock** (the magazine display serif), capital P, all ink on white, period included (pink retired Oct 12, 2026). Switched from Gaegu Bold on Oct 11, 2026 so the logo matches the magazine look inside the app. (Explored and dropped: Nanum Pen Script, Gaegu, all caps.)
-- **App icon:** the whole wordmark on a white tile, **installed in `app/assets` and `app.json`** (splash and Android adaptive background are white). Files and the generator are in [docs/brand/assets](brand/assets): `pinky-icon-1024.png`, `pinky-icon-dark-1024.png`, Android foreground/background/monochrome, `pinky-splash.png`, `pinky-wordmark.png` (+ `-white`). Regenerate with `python make_icons.py`.
+- **App icon (locked Oct 12, 2026): "C".** Gloock `P.` in ink on warm paper `#F4EFE6`, the period tucked 0.09 em closer than Gloock sets it, just under the bowl. One icon in light and dark mode. Android adaptive: the same mark on the same paper. The splash and the in-app logo stay the full `Pinky.` wordmark (splash on the app paper `#F6F4F0`). Installed in `app/assets` and `app.json`; the generator is [docs/brand/assets/make_icons.py](brand/assets/make_icons.py) (`python make_icons.py`), and `pinky-icon-dark-1024.png` keeps B (reversed) for reference.
 - Gloock is SIL OFL, so it's free to ship. Long term, have a designer hand-letter the word in this style so the logo is ownable, not a typeable font.
 - Retired: the Hedvig serif wordmark and the "swear" hooks mark from brand book v2.
 

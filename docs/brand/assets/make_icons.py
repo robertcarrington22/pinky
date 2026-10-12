@@ -1,4 +1,4 @@
-"""Render the Pinky. logo assets: Gloock, capital P, all ink on white (period included).
+"""Render the Pinky. assets: the app icon (C: Gloock "P." in ink on warm paper) and the wordmark (all ink).
 
 Font: Gloock (SIL Open Font License), the magazine display serif. Run from this folder: python make_icons.py
 """
@@ -44,6 +44,34 @@ def tile(size, bg, ink, width_frac, dot=None, font=FONT):
     return out
 
 
+CREAM = (244, 239, 230, 255)   # #F4EFE6, the icon's warm paper
+TIGHT = 0.09                   # em: the icon's period sits this much closer to the P than Gloock sets it
+
+
+def p_mark(height_px, ink=INK):
+    """The icon's mark: Gloock "P." with the period tucked just under the bowl, ink on transparent."""
+    big = 4000
+    f = ImageFont.truetype(FONT, big)
+    im = Image.new("L", (big * 2, big * 2), 0)
+    d = ImageDraw.Draw(im)
+    x0, base = big // 3, big * 3 // 2
+    d.text((x0, base), "P", font=f, fill=255, anchor="ls")
+    d.text((x0 + f.getlength("P") - TIGHT * big, base), DOT, font=f, fill=255, anchor="ls")
+    im = im.crop(im.getbbox())
+    im = im.resize((round(im.width * height_px / im.height), height_px), Image.LANCZOS)
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    out.paste(Image.new("RGBA", im.size, ink), (0, 0), im)
+    return out
+
+
+def p_tile(size, bg, ink=INK, height_frac=0.56):
+    """App icon C (Robert, Oct 12, 2026): the P. centered on a tile, ink box height_frac of it tall."""
+    mark = p_mark(round(size * height_frac), ink)
+    out = Image.new("RGBA", (size, size), bg)
+    out.alpha_composite(mark, ((size - mark.width) // 2 + round(size * 0.01), (size - mark.height) // 2))
+    return out
+
+
 def rounded(im, radius_frac=0.2237):
     m = Image.new("L", im.size, 0)
     ImageDraw.Draw(m).rounded_rectangle((0, 0, im.width - 1, im.height - 1), radius=round(im.width * radius_frac), fill=255)
@@ -68,7 +96,7 @@ def homescreen(icon):
     for yy in range(H):
         t = yy / H
         d.line([(0, yy), (W, yy)], fill=tuple(round(top[i] * (1 - t) + bot[i] * t) for i in range(3)) + (255,))
-    names = ["Maps", "Hinge", "pinky", "Partiful", "Photos", "Messages", "Instagram", "Notes"]
+    names = ["Maps", "Hinge", "Pinky", "Partiful", "Photos", "Messages", "Instagram", "Notes"]
     fills = [(250, 250, 250), (255, 255, 255), None, (140, 100, 255), (255, 255, 255), (52, 199, 89), (225, 48, 108), (255, 214, 10)]
     lab = _font("arial.ttf", 30)
     s, gap, cols = 220, 90, 4
@@ -86,17 +114,19 @@ def homescreen(icon):
 
 
 if __name__ == "__main__":
-    icon = tile(1024, WHITE, INK, 0.76)
+    # App icon: C, the P. in ink on warm paper (chosen Oct 12, 2026). B, reversed, kept for reference.
+    icon = p_tile(1024, CREAM)
     icon.convert("RGB").save("pinky-icon-1024.png")
-    tile(1024, INK, WHITE, 0.76).convert("RGB").save("pinky-icon-dark-1024.png")
-    # Android adaptive: keep the word inside the 66% safe circle
-    tile(1024, (0, 0, 0, 0), INK, 0.56).save("pinky-android-foreground.png")
-    tile(1024, (0, 0, 0, 0), INK, 0.56).save("pinky-android-monochrome.png")
-    Image.new("RGB", (1024, 1024), (255, 255, 255)).save("pinky-android-background.png")
+    p_tile(1024, INK, WHITE).convert("RGB").save("pinky-icon-dark-1024.png")
+    # Android adaptive: the mark well inside the 66% safe circle, on the same paper
+    p_tile(1024, (0, 0, 0, 0), INK, 0.36).save("pinky-android-foreground.png")
+    p_tile(1024, (0, 0, 0, 0), INK, 0.36).save("pinky-android-monochrome.png")
+    Image.new("RGB", (1024, 1024), CREAM[:3]).save("pinky-android-background.png")
+    # Splash and in-app logo stay the full wordmark
     tile(1024, (0, 0, 0, 0), INK, 0.62).save("pinky-splash.png")
     wordmark(600).save("pinky-wordmark.png")
     wordmark(600, ink=WHITE).save("pinky-wordmark-white.png")
-    tile(1024, WHITE, INK, 0.8).resize((48, 48), Image.LANCZOS).convert("RGB").save("pinky-favicon.png")
+    p_tile(1024, CREAM).resize((48, 48), Image.LANCZOS).convert("RGB").save("pinky-favicon.png")
     rounded(icon).save("pinky-icon-preview.png")
     homescreen(icon).convert("RGB").save("pinky-homescreen-preview.png")
     print("done")
