@@ -36,7 +36,7 @@ const SIZES = {
 /** "OCT 3", "LAST WEEK": small, tracked, quiet. */
 export function Postmark({ children, tone }: { children: ReactNode; tone?: 'accent' }) {
   const p = usePalette();
-  return <Text style={[styles.postmark, { color: tone === 'accent' ? p.accent : p.ink3 }]}>{String(children).toUpperCase()}</Text>;
+  return <Text style={[styles.postmark, { color: tone === 'accent' ? p.accent : p.ink3 }]}>{(Array.isArray(children) ? children.join('') : String(children)).toUpperCase()}</Text>;
 }
 
 /** Your words, set apart. */
