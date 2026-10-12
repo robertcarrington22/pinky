@@ -18,3 +18,18 @@ export function referText(p: { name: string; hood?: string | null; score: number
   lines.push('', p.handle ? `From my map on Pinky (@${p.handle})` : 'From my map on Pinky');
   return lines.join('\n');
 }
+
+/**
+ * "Send the plan" from Ask Pinky: the picks in order, like a text from you.
+ *
+ *   Here's the plan:
+ *   7:30 · dinner: Lilia, Williamsburg
+ *   9:30 · drinks: Maison Premiere, Williamsburg
+ *
+ *   Planned on Pinky (@jesspark)
+ */
+export function planText(p: { picks: { name: string; slot?: string; hood?: string | null }[]; handle?: string | null }): string {
+  const lines = p.picks.map((k) => `${k.slot?.trim() ? `${k.slot.trim()}: ` : ''}${k.name}${k.hood ? `, ${k.hood}` : ''}`);
+  const head = p.picks.some((k) => k.slot?.trim()) ? 'Here’s the plan:' : p.picks.length === 1 ? 'Let’s go here:' : 'A few ideas:';
+  return [head, ...lines, '', p.handle ? `Planned on Pinky (@${p.handle})` : 'Planned on Pinky'].join('\n');
+}

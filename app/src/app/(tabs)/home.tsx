@@ -339,7 +339,17 @@ export default function Home() {
                       {e.friend ? `${e.friend.name}’s ${formatScore(e.friend.score)} is there: ${e.friend.place}.` : `Next to ${e.next}, where you’ve been.`}
                     </Text>
                   </View>
-                  <Icon name="chevron-right" size={20} color={p.ink3} />
+                  {/* Pinky+ plans a first afternoon there; the row itself shows the neighborhood. */}
+                  <Pressable
+                    onPress={() => openOnMap({ ask: `A first afternoon in ${e.hood.name}: somewhere to start, somewhere to eat` })}
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.planHere, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Plan an afternoon in ${e.hood.name}`}
+                  >
+                    <Icon name="creation" size={14} color={p.ink} />
+                    <Text style={[styles.planHereText, { color: p.ink }]}>Plan it</Text>
+                  </Pressable>
                 </Pressable>
               ))}
             </>
@@ -413,4 +423,6 @@ const styles = StyleSheet.create({
   entryQuote: { marginTop: 6 },
   entryMeta: { fontSize: 13.5, marginTop: 4 },
   edgeName: { ...fonts.display, fontSize: 21, letterSpacing: -0.5 },
+  planHere: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, height: 30, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  planHereText: { fontSize: 13.5 },
 });

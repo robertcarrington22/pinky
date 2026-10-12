@@ -14,7 +14,8 @@ app/                    Expo SDK 57 + Expo Router + TypeScript (iOS first)
   src/theme/            tokens.ts: every color, font, radius. No hard-coded colors in components.
 supabase/
   migrations/           schema source of truth (never edit an applied migration; add a new one)
-  tests/                pgTAP tests for RLS and RPCs
+  tests/                pgTAP tests for RLS and RPCs (ai.test.sql: what the AI may see)
+  functions/assistant/  Ask Pinky, the Pinky+ planner: index (door), planner (brain), ground (claim checks), eval/
 docs/DESIGN.md          product + design decisions
 ```
 
@@ -29,6 +30,8 @@ npm test               # node --test on src/**/*.test.ts (pure lib only)
 npm run check          # all three; run before calling anything done
 npx expo install <pkg> # always, never npm install for RN/Expo packages
 ```
+
+Ask Pinky (from `supabase/functions/assistant/`): `npx deno@2 check index.ts`, `npx deno@2 test`; eval: `npx deno@2 run -A eval/run.ts --dry`. Skills `pinky-ai` and `pinky-ai-eval` (.claude/skills) cover deploys, privacy rules and the eval.
 
 Database (needs Docker + Supabase CLI): `supabase start`, `supabase db reset`, `supabase test db`, `supabase gen types typescript --local > app/src/data/database.types.ts`.
 

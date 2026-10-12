@@ -19,7 +19,7 @@ import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
-import { referText } from './share.ts';
+import { planText, referText } from './share.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
 import { count } from './words.ts';
@@ -316,8 +316,8 @@ describe('auto check-in', () => {
 });
 
 describe('assistant snapshot', () => {
-  const pl = (id: string, lat: number): Place => ({ id, name: id, category: 'food', coord: { latitude: lat, longitude: -73.99 }, neighborhoodId: 'x' });
-  const places = new Map([pl('loved', 40.72), pl('meh', 40.73), pl('fine', 40.74), pl('wish', 40.75), pl('mos', 40.76)].map((p) => [p.id, p]));
+  const pl = (id: string, lat: number, kind?: Place['kind']): Place => ({ id, name: id, category: 'food', coord: { latitude: lat, longitude: -73.99 }, neighborhoodId: 'x', kind });
+  const places = new Map([pl('loved', 40.72, 'noodles'), pl('meh', 40.73, 'food' as Place['kind']), pl('fine', 40.74), pl('wish', 40.75), pl('mos', 40.76)].map((p) => [p.id, p]));
   const base = { visitCount: 1, firstVisitedOn: null, updatedAt: '2026-10-01' };
   const visits: Visit[] = [
     { ...base, userId: 'me', placeId: 'fine', status: 'been', score: 6 },
@@ -331,25 +331,34 @@ describe('assistant snapshot', () => {
     { id: 'a', userId: 'me', placeId: 'loved', visitedOn: '2026-09-01', body: 'old note', shared: false },
     { id: 'b', userId: 'me', placeId: 'loved', visitedOn: '2026-10-03', body: 'get the cacio e pepe', shared: false },
   ];
-  const snap = buildSnapshot({
+  const opts = {
     meId: 'me',
-    people: [{ id: 'me', handle: 'me', name: 'Jess', color: 0 }, { id: 'mo', handle: 'mo', name: 'Mo', color: 1 }],
     places, visits, thoughts,
     lookingAt: { latitude: 40.714, longitude: -73.958 },
     neighborhood: 'Williamsburg',
     now: new Date(2026, 9, 7, 19, 40),
-  });
+  };
+  const snap = buildSnapshot(opts);
   it('leads with your strongest opinions and their latest comment', () => {
     assert.deepEqual(snap.been.map((b) => b.name), ['loved', 'meh', 'fine']);
     assert.equal(snap.been[0].comment, 'get the cacio e pepe');
   });
-  it('includes your list and only friends’ 8+ places', () => {
+  it('includes your list and never friends’ places (the server reads those itself)', () => {
     assert.deepEqual(snap.list.map((l) => l.name), ['wish']);
-    assert.deepEqual(snap.friends, [{ name: 'Mo', favorites: [{ name: 'mos', neighborhood: '', score: 9, lat: 40.76, lng: -73.99 }] }]);
+    assert.equal('friends' in snap, false);
+    assert.equal(JSON.stringify(snap).includes('mos'), false);
   });
-  it('says when and where you are', () => {
+  it('sends a kind only when it says more than the category', () => {
+    assert.deepEqual(snap.been.map((b) => b.kind), ['noodles', undefined, undefined]);
+  });
+  it('says when and where the map is looking', () => {
     assert.equal(snap.now, 'Wed 7:40 PM');
     assert.equal(snap.looking_at.neighborhood, 'Williamsburg');
+  });
+  it('sends where you are only when the phone shares it, to ~100 m', () => {
+    assert.equal(snap.here, undefined);
+    assert.equal(buildSnapshot({ ...opts, here: null }).here, undefined);
+    assert.deepEqual(buildSnapshot({ ...opts, here: { latitude: 40.714_567, longitude: -73.958_449 } }).here, { lat: 40.715, lng: -73.958 });
   });
 });
 
@@ -608,7 +617,10 @@ describe('home', () => {
   it('greets the moment', () => {
     assert.equal(greeting(today, 'Williamsburg'), 'Friday evening in Williamsburg.');
     assert.equal(greeting(new Date(2026, 9, 10, 1), null), 'Friday night.');
-    assert.match(tonightAsk(today, 'the West Village'), /dinner in the West Village/);
+    assert.equal(tonightAsk(today, 'the West Village'), 'Friday night in the West Village: dinner, then a drink nearby, under $80 each');
+    assert.equal(tonightAsk(new Date(2026, 9, 7, 19), null), 'Wednesday dinner near me, under $60 a person');
+    assert.equal(tonightAsk(new Date(2026, 9, 11, 14), 'Greenpoint'), 'A slow Sunday afternoon in Greenpoint: a walk and somewhere to eat');
+    assert.equal(tonightAsk(new Date(2026, 9, 7, 13), 'Greenpoint'), 'Wednesday lunch in Greenpoint, under $30 a person');
   });
   it('lists places waiting for a score', () => {
     const visits = [v('me', 'lilia', null, '2026-10-07'), v('me', 'veselka', 8, '2026-10-01'), v('me', 'dante', null, '2026-10-08')];
@@ -685,5 +697,18 @@ describe('count', () => {
     assert.equal(count(0, 'place'), '0 places');
     assert.equal(count(12, 'neighborhood'), '12 neighborhoods');
     assert.equal(count(1, 'friend'), '1 friend');
+  });
+});
+
+describe('send the plan', () => {
+  it('lists the stops in order with their times', () => {
+    assert.equal(
+      planText({ picks: [{ name: 'Lilia', slot: '7:30 · dinner', hood: 'Williamsburg' }, { name: 'Maison Premiere', slot: '9:30 · drinks', hood: 'Williamsburg' }], handle: 'jesspark' }),
+      ['Here’s the plan:', '7:30 · dinner: Lilia, Williamsburg', '9:30 · drinks: Maison Premiere, Williamsburg', '', 'Planned on Pinky (@jesspark)'].join('\n'),
+    );
+  });
+  it('reads as ideas when there is no order', () => {
+    assert.equal(planText({ picks: [{ name: 'Lucali', hood: 'Carroll Gardens' }, { name: 'Dante' }] }), ['A few ideas:', 'Lucali, Carroll Gardens', 'Dante', '', 'Planned on Pinky'].join('\n'));
+    assert.equal(planText({ picks: [{ name: 'Lucali', slot: ' ' }] }).split('\n')[0], 'Let’s go here:');
   });
 });

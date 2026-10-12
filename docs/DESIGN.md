@@ -317,17 +317,29 @@ Backend migrations, RLS and pgTAP tests are written but not yet run (no Docker o
 
 **Decision (Robert, Oct 7):** friends' maps stay free. Charge for reach beyond your own circle, once there's enough of it to be worth paying for.
 
-**Free, always:** your map, thoughts, search, Rewind of your own year, friends' maps, places in common + taste match, dares, the NYC lens's top places citywide. These are the loops that make people open the app and pull friends in (friend curiosity, dares to non-users). A paywall there taxes growth before there is any.
+**Update (Robert, Oct 12): "keep the ai tooling paywalled... sell that shit."** The AI is the first thing behind Pinky+, now, because each ask costs real money (about $0.05-0.15 at Opus 5.5 with web search) and it's the clearest "worth paying for" in the app. Everything social stays free.
 
-**Places+ (~$4.99/mo or $39/yr), later:**
-- **Tastemaker maps:** follow curated maps from people you don't know (chefs, bartenders, neighborhood regulars, creators). Their places overlay yours the way a friend's do. Tastemakers can earn a share. This is the "see other people's places" that's worth paying for.
-- **For your taste:** places loved by strangers with a high taste match to you ("people who rate like you gave this a 9").
-- **The full leaderboard:** every neighborhood × category ("best coffee in Greenpoint"), trending this week. The free NYC lens keeps the citywide top list.
+**Free, always:** your map, scores, notes and photos; your list and auto check-in; search across all of New York; friends' maps, comparing places and taste match; refer a friend; the NYC lens's top places citywide; Rewind of your own year. These are the loops that make people open the app and pull friends in. A paywall there taxes growth before there is any.
+
+**Pinky+ now ($39.99/yr or $5.99/mo, 7-day free trial; everyone gets 3 free plans to feel it first; prices are placeholders until the App Store products exist):**
+- **Ask Pinky, the planner.** Say it like you'd text a friend ("Saturday with Mo, somewhere we'd both love, under $60 each"). It answers with 2-5 picks that land on your map, not a chat transcript.
+- **It knows your taste.** A one-line read of how you choose, from your own 9s and notes (the room, the noise, the dishes, how hard you score). It remembers what you tell it (vegetarian, no long waits), and you can see and forget every line.
+- **Plans with your friends.** Friends' scores are weighted by how alike you rate. "With Mo" reads Mo's whole map and finds what you'd both love. The faces and scores on each pick come from the database, never the model.
+- **Checked before you go.** Open at that time, walk-in or booking, what reviewers say, real menu prices with tax and tip, the forecast for outdoor plans, what's on that night.
+- **A plan, not a list.** Stops in order with times, a short walk apart; send the plan in a tap.
+- **Proactive:** Home's Tonight card and "Plan it" on the edges of your map run as Pinky+ plans.
+
+**Pinky+ later (once there's density, ~10k weekly active pinners in NYC), included for subscribers at no extra cost:**
+- **Tastemaker maps:** follow curated maps from people you don't know (chefs, bartenders, neighborhood regulars). Tastemakers can earn a share.
+- **For your taste:** places loved by strangers who rate like you ("people who rate like you gave this a 9"). It plugs straight into the planner as a fourth source.
+- **The full leaderboard:** every neighborhood x category ("best coffee in Greenpoint"), trending this week. The free NYC lens keeps the citywide top list.
 - **Your archive:** full export, unlimited Rewind range, shareable year-in-review cards.
 
-**When:** not before ~10k weekly active pinners in NYC; the tastemaker supply and taste-match recommendations are only good with density. Until then everything is free and we measure which of these people use most.
+**Why this split:** the AI costs money per ask, so it can't be free at scale. The social graph gets more valuable with every free user, so it must stay free. "Everything we add to Pinky+ comes with it" makes the subscription grow in value without new paywalls. Suggested (Robert to decide): founding subscribers keep their first price for life.
 
-**Never:** ads on the map, selling location data, pay-to-rank for businesses. The leaderboard's credibility is the product.
+**Never:** ads on the map, selling location data, pay-to-rank for businesses. The leaderboard's credibility is the product. Pinky+ never sees more of your friends than you do.
+
+**Copy:** the paywall is in `app/src/features/plus/Paywall.tsx` ("New York, planned around you."); the App Store subscription text is in [docs/PINKY_PLUS.md](PINKY_PLUS.md).
 
 **Precedents:** Corner and Beli both grew free first; Beli monetizes with a paid NYC dining club rather than gating friends. Mapstr Plus gates power features (tags, export), not friends.
 
@@ -389,4 +401,61 @@ No API key yet, so this pass is from the code plus one measurement; the function
 **Not applied (trade quality for cost; needs an eval first):**
 - **Claude Sonnet 5.5** for the assistant: half Opus 5.5's per-token price. Likely fine for "pick 3 places from a list", but unproven on taste-matching.
 - **Effort** is already `low`; nothing cheaper to try on that axis.
-- **Minimal eval to decide:** ~20 real questions (dinner tonight, something on my list nearby, plan a Saturday, where would a friend go, an off-topic one), judged by Robert on "would I go?" plus automatic checks (picks exist in the snapshot/tools, inside NYC, 2-5 picks). Run once on Opus 5.5 and once on Sonnet 5.5, compare cost per question and judgments.
+- **Minimal eval to decide:** built Oct 12 (§18): 21 real asks in `supabase/functions/assistant/eval/`, each with automatic checks plus a "Would I go?" blank. Run it once on Opus 5.5 and once with `--model claude-sonnet-5-5`, then compare cost per ask and Robert's judgments.
+
+---
+
+## 18. Ask Pinky: a planner, not a chat bot (Oct 12)
+
+Robert: "build the ai out as well as possible. use friends data… distance from user, who went and what they scored, as well as online reviews"; "think ai specific to taste and other things, aesthetic etc. … not a typical chat bot recommending restaurants"; "be smart about the ai, go outside of my scope when needed."
+
+**What it reads, per ask:**
+- *Your map* (from the phone): the places you've been, each with its score, kind and latest note, plus your list. Your location goes only when location is on, rounded to ~100 m, for that one answer; it's never stored or logged.
+- *How you choose* (computed on the server): your average score and how rare a 9 is, the kinds you rate highest and lowest, and where most of your map is. For the rest (the room, noise, dishes, drinks, price), the model reads your 9s and your notes.
+- *Your friends* (from the database, for your account only, under the app's own rules):
+  - each friend's taste match, with the same math as `overlap()`;
+  - friends' 8+ places near you, with who went, each score and any note they shared;
+  - a `friend_map` tool for one friend's whole map ("Saturday with Mo");
+  - `friends_places_near` for every friend score around a point, the low ones too.
+- *The edges of your map:* neighborhoods next to yours that you haven't been to, with a friend's best place in each (`ai_edges`).
+- *What you've told it* (`private.ai_memory`): up to 12 short lines about you, like "vegetarian" or "hates long waits", never places or times. Ask shows them back ("Keeping in mind: …"), and you can forget one line or all of them.
+- *The city:* our directory of 213k NYC places, by name, kind and distance. The web (`web_search_20260209` + `web_fetch_20260209`) covers reviews, hours, booking, menus and prices, what's on, and the forecast.
+
+**What it answers:**
+- A one-line read of your taste.
+- How it read the ask: what, where, when, the occasion, who's coming, the budget, how many.
+- A short reply.
+- 2-5 picks (3-4 stops with times for a night or a day).
+- 2-3 follow-up asks, and anything new it will remember.
+
+Each pick says why it fits you, gives an anchor in your own map ("Like Lilia (your 10), but a tighter room"), the vibe, hours, booking, reviews, the cost per person with tax and tip, and the walk.
+
+**Grounding, enforced in code (`supabase/functions/assistant/ground.ts`):** the model writes the words; the database owns the facts. After the model answers, the server fills in your visit, every friend who went (with their score and shared note), and the distance and walk, from the database and arithmetic. Then it checks the model's words:
+- A friend's score that doesn't match ("Mo's 9" when Mo gave it a 10), or a friend who never went: the line is rewritten from the facts.
+- A "your 9.4" that isn't true: dropped.
+- Ratings, hours, booking and prices: blanked unless the model actually searched the web for this ask.
+- Picks outside NYC, duplicates, and places you scored 6 or under: dropped.
+
+Every fix is logged as a count, never with the ask.
+
+**Privacy:** the same rules as the app: accepted follows only, never `only_me` visits, notes only when shared, nothing finer than a week about anyone. The AI's database functions are service-role only and scoped to the asking user. `supabase/tests/ai.test.sql` tests this with 30 checks, which were also run against the live project in a transaction that was rolled back.
+
+**Not a transcript:** picks land on the map, and "Send the plan" shares the stops as a text from you. Follow-ups are one tap ("Somewhere quieter"). Home's Tonight card offers a whole night out on Friday and Saturday, and each edge of your map has a "Plan it" button.
+
+**Deploy note:** since Oct 12, function deploys on this project fail on any remote import (npm:, jsr:, esm.sh), even for a one-line stub. Functions with no imports deploy fine. So the function has no dependencies: `claude.ts` is a small Messages API client over fetch (it retries on 429/5xx, and the loop resumes `pause_turn`), and `db.ts` calls PostgREST directly. If imports deploy again, the Anthropic SDK's tool runner is a drop-in replacement. v6 is live; it needs `ANTHROPIC_API_KEY` set as a function secret before it answers.
+
+**Eval (`supabase/functions/assistant/eval/`):** 21 asks:
+- dinner near me, something from my list nearby, Saturday with Mo, a $40 night, a candlelit date, coffee to work from;
+- where Priya would take me, surprise me, parents in town, vegetarian, not a bar, a bagel, a whole Saturday;
+- a rainy afternoon, food after a show, somewhere like Attaboy, a birthday for 6, a sober first date;
+- "cheaper" as a follow-up, an off-topic ask, and a prompt injection.
+
+It runs the exact planner on Jess's demo map, with the real directory and the web. The automatic checks:
+- the picks exist and are in NYC;
+- friend scores and your own scores are true, and web facts came from the web;
+- "near me" picks are walkable and budgets hold;
+- the friend's map was read, and off-topic asks get no picks.
+
+It leaves "Would I go?" for Robert. Run it again with `--model claude-sonnet-5-5` for the cost comparison in §17.
+
+**Next:** taste-matched strangers as a fourth source once there's density (§13, later); a weekly push with three places from your list near where you'll be; dictating a place; and booking deep links (Resy, OpenTable) when a pick needs one.

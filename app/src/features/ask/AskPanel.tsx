@@ -1,30 +1,38 @@
-// Plan it (Pinky+): say what you want in plain words ("Italian in the West Village, $75 a
-// person for two drinks and an entrée"). The answer shows how it read you (chips), a short
-// reply, and a few picks with an all-in cost per person and whether it fits the budget.
-// Picks land on the map too. Free users get a few plans, then the paywall (data/plus.ts).
+// Plan it (Pinky+): say what you want in plain words ("date night in the West Village, $75
+// a person", "Saturday with Mo"). The answer reads like a friend who knows the city: a line
+// on your taste, how it read the ask (chips), a short reply, and a few picks that land on the
+// map. Each pick says why it fits you, which friends went and what they gave it (avatars and
+// scores from the database, never from the model), what it's like inside, the walk, hours and
+// booking, what reviewers say, and the cost per person. Then: next asks to tap, what Pinky
+// will remember (forget it in a tap), and "Send the plan". Free users get a few plans, then
+// the paywall (data/plus.ts).
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 
-import { CategoryGlyph, Icon } from '@/components/Glyph';
+import { Avatar } from '@/components/Avatar';
+import { CategoryGlyph, Icon, type IconName } from '@/components/Glyph';
 import { SheetInput } from '@/components/SheetInput';
-import { Postmark } from '@/components/Signature';
+import { Postmark, ScoreChip } from '@/components/Signature';
 import { Text } from '@/components/Text';
-import { askPlaces, type AskAnswer, type AskTurn, type Pick, type Understood } from '@/data/assistant';
+import { aiMemory, askPlaces, type AskAnswer, type AskTurn, type FriendScore, type Pick, type Understood } from '@/data/assistant';
 import { PAYWALL_ON, plus, usePlus } from '@/data/plus';
 import { api, type State } from '@/data/store';
 import { distanceM } from '@/lib/geo';
 import { kindFromName, kindLabel } from '@/lib/kinds';
 import { neighborhoodAt } from '@/lib/neighborhoods';
 import { formatScore } from '@/lib/score';
+import { planText } from '@/lib/share';
 import { buildSnapshot } from '@/lib/snapshot';
-import type { LatLng, Place } from '@/lib/types';
-import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
+import type { LatLng, Person, Place } from '@/lib/types';
+import { categoryColor, categoryLabel, fonts, personColors, radius, usePalette } from '@/theme';
 
 type Props = {
   s: State;
   near: LatLng;
+  /** Where you are, only when location permission is granted. Sent rounded, never stored. */
+  here: LatLng | null;
   neighborhood: string | null;
   initialQuestion?: string;
   onPicks: (picks: Pick[]) => void;
@@ -34,8 +42,11 @@ type Props = {
   onClose: () => void;
 };
 
-/** The place on your map a pick refers to (same name, same block), if any. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The place on your map a pick refers to: the server's match, else same name on the same block. */
 export function matchPick(s: State, pick: Pick): Place | undefined {
+  if (pick.place_id && s.places.has(pick.place_id)) return s.places.get(pick.place_id);
   const name = pick.name.trim().toLowerCase();
   return [...s.places.values()].find(
     (p) => p.name.trim().toLowerCase() === name && distanceM(p.coord, { latitude: pick.lat, longitude: pick.lng }) < 150,
@@ -44,30 +55,48 @@ export function matchPick(s: State, pick: Pick): Place | undefined {
 
 function suggestions(s: State, neighborhood: string | null, now: Date): string[] {
   const h = now.getHours();
+  const day = now.getDay();
   const friend = s.people.find((p) => p.id !== s.meId)?.name;
   const hood = neighborhood ?? 'the West Village';
+  const weekend = day === 5 || day === 6;
   return [
-    'Italian in the West Village, $75 a person for two drinks and an entrée',
-    h < 11 ? `Coffee I can work from in ${hood}` : h < 16 ? `Lunch under $25 near me` : `Date night in ${hood}, under $100 for two`,
+    h < 11 ? `Coffee I can work from in ${hood}` : h < 16 ? 'Lunch under $25 near me' : `Date night in ${hood}, under $100 for two`,
+    friend ? `${weekend ? 'Tonight' : 'Saturday'} with ${friend}: somewhere we’d both love` : 'Somewhere new I’d love, based on my 9s',
     'Something from my list that’s close',
-    friend ? `Where would ${friend} take me for dinner?` : 'Somewhere new I’d love, based on my 9s',
+    'Surprise me: a neighborhood I haven’t tried',
   ];
 }
 
-/** The request as chips: "Italian", "West Village", "$75 a person", "2 drinks + an entrée". */
+/** The request as chips: "Italian", "West Village", "$75 a person", "date", "with Mo". */
 function chipsOf(u: Understood | null): string[] {
   if (!u) return [];
   return [
     u.what,
     u.where,
+    u.when,
+    u.occasion,
+    u.with?.length ? `with ${u.with.join(' & ')}` : null,
     u.budget_pp ? `$${u.budget_pp} a person` : null,
     u.order,
     u.party ? `${u.party} ${u.party === 1 ? 'person' : 'people'}` : null,
-    u.when,
-  ].filter((c): c is string => !!c);
+  ]
+    .filter((c): c is string => !!c)
+    // "date" says nothing "Date night" didn't.
+    .filter((c, i, all) => !all.some((o, j) => j !== i && o.toLowerCase().includes(c.toLowerCase()) && (o.length > c.length || j < i)));
 }
 
-export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onShow, onPaywall, onClose }: Props) {
+/** A friend from your people when we have them; otherwise their initial on a steady color. */
+function personFor(s: State, f: FriendScore): Person {
+  const known = s.people.find((p) => p.id === f.id);
+  if (known) return known;
+  let h = 0;
+  for (const ch of f.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return { id: f.id, handle: '', name: f.name, color: h % personColors.length };
+}
+
+const first = (name: string) => name.trim().split(/\s+/)[0];
+
+export function AskPanel({ s, near, here, neighborhood, initialQuestion, onPicks, onShow, onPaywall, onClose }: Props) {
   const p = usePalette();
   const { active, freeLeft } = usePlus();
   const [input, setInput] = useState('');
@@ -76,6 +105,9 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
   const [answer, setAnswer] = useState<AskAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
+  const [forgotten, setForgotten] = useState<string[]>([]);
+  // What Pinky already keeps in mind about you (live accounts), shown before you ask.
+  const [kept, setKept] = useState<string[]>([]);
   const [now] = useState(() => new Date());
   const examples = useMemo(() => suggestions(s, neighborhood, now), [s, neighborhood, now]);
 
@@ -88,7 +120,7 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
     setAsked(question);
     setLoading(true);
     setError(null);
-    const snapshot = buildSnapshot({ ...s, lookingAt: near, neighborhood, now: new Date() });
+    const snapshot = buildSnapshot({ ...s, lookingAt: near, neighborhood, here, now: new Date() });
     const res = await askPlaces(question, snapshot, turns);
     setLoading(false);
     void plus.refresh();
@@ -100,18 +132,39 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
     }
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setAnswer(res);
-    setTurns((t) => [...t, { role: 'user' as const, text: question }, { role: 'assistant' as const, text: res.reply }].slice(-6));
+    setForgotten([]);
+    // The picks ride along so "cheaper" or "closer" knows what it's changing.
+    const said = res.picks.length ? `${res.reply} (Picked: ${res.picks.map((k) => k.name).join(', ')}.)` : res.reply;
+    setTurns((t) => [...t, { role: 'user' as const, text: question }, { role: 'assistant' as const, text: said }].slice(-6));
     onPicks(res.picks);
   };
 
-  // Asked from the search box: run it once on open.
+  // Asked from the search box or Home's Tonight card: run it once on open.
   useEffect(() => {
     if (initialQuestion) Promise.resolve().then(() => ask(initialQuestion));
+    aiMemory.list().then(setKept, () => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const chips = chipsOf(answer?.understood ?? null);
   const budget = answer?.understood?.budget_pp ?? null;
+  const remembered = (answer?.remembered ?? []).filter((r) => !forgotten.includes(r));
+  const me = s.people.find((x) => x.id === s.meId);
+
+  const sendPlan = () => {
+    if (!answer) return;
+    const message = planText({
+      picks: answer.picks.map((k) => ({ name: k.name, slot: k.slot, hood: neighborhoodAt({ latitude: k.lat, longitude: k.lng })?.name })),
+      handle: me?.handle,
+    });
+    Share.share({ message }).catch(() => undefined);
+  };
+
+  const forget = (fact: string) => {
+    setForgotten((f) => [...f, fact]);
+    void aiMemory.forget(fact);
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+  };
 
   return (
     <View>
@@ -130,7 +183,7 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
         <SheetInput
           value={input}
           onChangeText={setInput}
-          placeholder={answer ? 'Change something: cheaper, later, closer…' : 'What, where, and what you’ll spend'}
+          placeholder={answer ? 'Cheaper, later, closer…' : 'Say it like you’d text a friend'}
           placeholderTextColor={p.ink3}
           style={[styles.input, { color: p.ink }]}
           returnKeyType="send"
@@ -155,6 +208,23 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
               <Icon name="arrow-top-left" size={16} color={p.ink3} />
             </Pressable>
           ))}
+          {kept.length > 0 && (
+            <View style={styles.kept}>
+              <Text style={[styles.memoryText, { color: p.ink3 }]}>
+                Keeping in mind: <Text style={{ color: p.ink2 }}>{kept.join(', ')}</Text>
+              </Text>
+              <Pressable
+                onPress={() => {
+                  setKept([]);
+                  void aiMemory.forget();
+                }}
+                hitSlop={10}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.memoryForget, { color: p.ink2 }]}>Forget all</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       )}
 
@@ -167,7 +237,7 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
       {loading && (
         <Animated.View entering={FadeIn} style={styles.loading}>
           <ActivityIndicator color={p.ink} />
-          <Text style={[styles.loadingText, { color: p.ink2 }]}>Checking menus, prices and your map…</Text>
+          <Text style={[styles.loadingText, { color: p.ink2 }]}>Reading your map and your friends’, checking what’s open…</Text>
         </Animated.View>
       )}
 
@@ -181,9 +251,15 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
         <View>
           {answer.sample && (
             <View style={styles.sample}>
-              <Postmark>Sample answer · prices are placeholders</Postmark>
+              <Postmark>Sample answer · ratings, hours and prices are placeholders</Postmark>
             </View>
           )}
+          {answer.taste_read ? (
+            <Animated.View entering={FadeIn.duration(300)} style={[styles.taste, { borderLeftColor: p.ink }]}>
+              <Postmark>How you choose</Postmark>
+              <Text style={[styles.tasteText, { color: p.ink }]}>{answer.taste_read}</Text>
+            </Animated.View>
+          ) : null}
           {chips.length > 0 && (
             <Animated.View entering={FadeIn.duration(250)} style={styles.chips}>
               {chips.map((c) => (
@@ -197,8 +273,42 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
             {answer.reply}
           </Animated.Text>
           {answer.picks.map((pick, i) => (
-            <PickCard key={`${pick.name}${i}`} s={s} pick={pick} budget={budget} index={i} onShow={onShow} />
+            <PickCard key={`${pick.name}${i}`} s={s} pick={pick} budget={budget} index={i} last={i === answer.picks.length - 1} onShow={onShow} />
           ))}
+
+          {answer.picks.length > 1 && (
+            <Pressable
+              onPress={sendPlan}
+              style={({ pressed }) => [styles.sendPlan, { backgroundColor: p.ink, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+              accessibilityRole="button"
+            >
+              <Icon name="export-variant" size={17} color={p.bg} />
+              <Text style={[styles.sendPlanText, { color: p.bg }]}>Send the plan</Text>
+            </Pressable>
+          )}
+
+          {answer.follow_ups.length > 0 && (
+            <View style={styles.followUps}>
+              {answer.follow_ups.map((f) => (
+                <Pressable key={f} onPress={() => ask(f)} style={({ pressed }) => [styles.followUp, { borderColor: p.ink3, opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button">
+                  <Text style={[styles.followUpText, { color: p.ink }]}>{f}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          {remembered.length > 0 && (
+            <Animated.View entering={FadeIn.delay(400)} exiting={FadeOut} style={[styles.memory, { backgroundColor: p.fill }]}>
+              <Icon name="bookmark-check-outline" size={16} color={p.ink2} />
+              <Text style={[styles.memoryText, { color: p.ink2 }]}>
+                I’ll remember: <Text style={{ color: p.ink }}>{remembered.join(', ')}</Text>.
+              </Text>
+              <Pressable onPress={() => remembered.forEach(forget)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Forget this">
+                <Text style={[styles.memoryForget, { color: p.ink }]}>Forget</Text>
+              </Pressable>
+            </Animated.View>
+          )}
+
           {PAYWALL_ON && !active && (
             <Pressable onPress={() => onPaywall()} style={styles.left} accessibilityRole="button">
               <Text style={[styles.leftText, { color: p.ink3 }]}>
@@ -225,55 +335,129 @@ function FitTag({ fit, budget }: { fit: Pick['fit']; budget: number | null }) {
   );
 }
 
-function PickCard({ s, pick, budget, index, onShow }: { s: State; pick: Pick; budget: number | null; index: number; onShow: Props['onShow'] }) {
+/** A small fact line with its icon: hours, booking, reviews. */
+function Fact({ icon, children }: { icon: IconName; children: string }) {
+  const p = usePalette();
+  return (
+    <View style={styles.fact}>
+      <Icon name={icon} size={14} color={p.ink3} />
+      <Text style={[styles.factText, { color: p.ink2 }]}>{children}</Text>
+    </View>
+  );
+}
+
+/** Who went, from the database: their faces, first names and scores, and a note they shared. */
+function WhoWent({ s, friends }: { s: State; friends: FriendScore[] }) {
+  const p = usePalette();
+  if (!friends.length) return null;
+  const note = friends.find((f) => f.note);
+  return (
+    <View style={styles.who}>
+      <View style={styles.whoRow}>
+        {friends.slice(0, 4).map((f) => (
+          <View key={f.id} style={styles.whoOne}>
+            <Avatar person={personFor(s, f)} size={20} />
+            <Text style={[styles.whoName, { color: p.ink }]}>{first(f.name)}</Text>
+            <ScoreChip score={f.score} size="sm" />
+          </View>
+        ))}
+        {friends.length > 4 && <Text style={[styles.whoName, { color: p.ink3 }]}>+{friends.length - 4}</Text>}
+      </View>
+      {note?.note ? (
+        <Text style={[styles.whoNote, { color: p.ink2 }]} numberOfLines={2}>
+          “{note.note}” <Text style={{ color: p.ink3 }}>{first(note.name)}</Text>
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function PickCard({ s, pick, budget, index, last, onShow }: { s: State; pick: Pick; budget: number | null; index: number; last: boolean; onShow: Props['onShow'] }) {
   const p = usePalette();
   const place = matchPick(s, pick);
   const mine = place ? s.visits.find((v) => v.userId === s.meId && v.placeId === place.id) : undefined;
+  const yours = pick.yours ?? (mine ? { status: mine.status, score: mine.score } : null);
+  const friends = pick.friends ?? [];
   const c = categoryColor[pick.category] ?? categoryColor.other;
   const kind = place?.kind ?? kindFromName(pick.name, pick.category);
   const hood = neighborhoodAt({ latitude: pick.lat, longitude: pick.lng })?.name;
-  const why =
-    mine?.status === 'been' && mine.score !== null
-      ? `You gave it ${formatScore(mine.score)}`
-      : mine?.status === 'want'
+  const walk = pick.distance_from === 'you' && pick.walk_min ? (pick.walk_min > 25 ? `${((pick.distance_m ?? 0) / 1609).toFixed(1)} mi away` : `${pick.walk_min} min walk`) : null;
+  const tag =
+    yours?.status === 'been' && yours.score !== null
+      ? `You gave it ${formatScore(yours.score)}`
+      : yours?.status === 'want'
         ? 'On your list'
-        : pick.source === 'friend'
-          ? 'A friend’s favorite'
-          : 'New for you';
+        : friends.length === 1
+          ? `${first(friends[0].name)} went`
+          : friends.length > 1
+            ? `${friends.length} friends went`
+            : 'New for you';
 
   const save = () => {
-    api.pinPlace({ name: pick.name, category: pick.category, coord: { latitude: pick.lat, longitude: pick.lng }, score: null, existingPlaceId: place?.id, poiId: pick.poi_id ? `fsq:${pick.poi_id}` : undefined });
+    const existing = place?.id ?? (pick.place_id && s.places.has(pick.place_id) ? pick.place_id : undefined);
+    // Friends' places come back with our own place id; only directory ids are Foursquare ids.
+    const poiId = pick.poi_id && !UUID.test(pick.poi_id) ? `fsq:${pick.poi_id}` : undefined;
+    api.pinPlace({ name: pick.name, category: pick.category, coord: { latitude: pick.lat, longitude: pick.lng }, score: null, existingPlaceId: existing, poiId });
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
   return (
     <Animated.View entering={FadeInDown.delay(120 + index * 90).duration(320)}>
-      <Pressable onPress={() => onShow(pick, place)} style={({ pressed }) => [styles.pick, { borderBottomColor: p.hairline, opacity: pressed ? 0.7 : 1 }]}>
-        <View style={[styles.pickGlyph, { backgroundColor: c + '1F' }]}>
-          <CategoryGlyph category={pick.category} kind={kind} size={17} color={c} />
+      <Pressable
+        onPress={() => onShow(pick, place)}
+        style={({ pressed }) => [styles.pick, { borderBottomColor: last ? 'transparent' : p.hairline, opacity: pressed ? 0.7 : 1 }]}
+      >
+        {pick.slot ? (
+          <View style={styles.slot}>
+            <Text style={[styles.slotText, { color: p.ink }]}>{pick.slot}</Text>
+            <View style={[styles.slotRule, { backgroundColor: p.hairline }]} />
+          </View>
+        ) : null}
+        <View style={styles.pickTop}>
+          <View style={[styles.pickGlyph, { backgroundColor: c + '1F' }]}>
+            <CategoryGlyph category={pick.category} kind={kind} size={17} color={c} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.pickName, { color: p.ink }]} numberOfLines={2}>
+              {pick.name}
+            </Text>
+            <Text style={[styles.pickMeta, { color: p.ink2 }]} numberOfLines={1}>
+              {[kindLabel(kind, pick.category, categoryLabel), hood, walk].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          {yours?.status !== 'been' && yours?.status !== 'want' && !mine && (
+            <Pressable onPress={save} hitSlop={10} accessibilityLabel={`Save ${pick.name} to your list`} style={[styles.save, { borderColor: p.hairline }]}>
+              <Icon name="bookmark-outline" size={17} color={p.ink} />
+            </Pressable>
+          )}
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.pickName, { color: p.ink }]} numberOfLines={2}>
-            {pick.name}
-          </Text>
-          <Text style={[styles.pickMeta, { color: p.ink2 }]} numberOfLines={1}>
-            {[kindLabel(kind, pick.category, categoryLabel), hood].filter(Boolean).join(' · ')}
-          </Text>
+
+        <View style={styles.pickBody}>
+          <Text style={[styles.why, { color: p.ink }]}>{pick.why}</Text>
+          <WhoWent s={s} friends={friends} />
+          {pick.like ? <Text style={[styles.like, { color: p.ink2 }]}>{pick.like}</Text> : null}
+          {pick.vibe ? <Text style={[styles.vibe, { color: p.ink3 }]}>{pick.vibe}</Text> : null}
+
+          {(pick.hours || pick.booking || pick.reviews) && (
+            <View style={styles.facts}>
+              {pick.hours ? <Fact icon="clock-outline">{pick.hours}</Fact> : null}
+              {pick.booking ? <Fact icon="calendar-check-outline">{pick.booking}</Fact> : null}
+              {pick.reviews ? <Fact icon="star-outline">{pick.reviews}</Fact> : null}
+            </View>
+          )}
+          {pick.review_note ? <Text style={[styles.reviewNote, { color: p.ink2 }]}>“{pick.review_note}”</Text> : null}
+
           {pick.cost_pp ? (
             <View style={styles.costRow}>
               <Text style={[styles.cost, { color: p.ink }]}>≈ ${pick.cost_pp} a person</Text>
               <FitTag fit={pick.fit} budget={budget} />
             </View>
           ) : null}
-          {pick.cost_note ? <Text style={[styles.costNote, { color: p.ink3 }]}>{pick.cost_note}</Text> : null}
-          <Text style={[styles.why, { color: p.ink2 }]}>{pick.why}</Text>
-          <Postmark>{why}</Postmark>
+          {pick.cost_pp && pick.cost_note ? <Text style={[styles.costNote, { color: p.ink3 }]}>{pick.cost_note}</Text> : null}
+          <View style={{ marginTop: 10 }}>
+            <Postmark>{tag}</Postmark>
+          </View>
         </View>
-        {!mine && (
-          <Pressable onPress={save} hitSlop={10} accessibilityLabel={`Save ${pick.name} to your list`} style={[styles.save, { borderColor: p.hairline }]}>
-            <Icon name="bookmark-outline" size={17} color={p.ink} />
-          </Pressable>
-        )}
       </Pressable>
     </Animated.View>
   );
@@ -291,25 +475,52 @@ const styles = StyleSheet.create({
   exampleText: { ...fonts.quote, flex: 1, fontSize: 16.5, lineHeight: 22 },
   asked: { ...fonts.quote, paddingHorizontal: 18, marginTop: 16, fontSize: 16, lineHeight: 22 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 18 },
-  loadingText: { fontSize: 15 },
+  loadingText: { fontSize: 15, flex: 1 },
   error: { marginHorizontal: 16, marginTop: 14, padding: 14, borderRadius: radius.md },
   errorText: { fontSize: 15, lineHeight: 21 },
   sample: { paddingHorizontal: 18, marginTop: 14 },
+  taste: { marginHorizontal: 18, marginTop: 16, paddingLeft: 12, borderLeftWidth: 2, gap: 4 },
+  tasteText: { ...fonts.quote, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 18, marginTop: 14 },
   chip: { paddingHorizontal: 11, height: 30, justifyContent: 'center', borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   chipText: { fontSize: 13.5 },
   reply: { ...fonts.quote, fontSize: 20, lineHeight: 27, letterSpacing: -0.3, paddingHorizontal: 18, marginTop: 14, marginBottom: 4 },
-  pick: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginHorizontal: 18, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth },
+  pick: { marginHorizontal: 18, paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth },
+  slot: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  slotText: { fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' },
+  slotRule: { flex: 1, height: StyleSheet.hairlineWidth },
+  pickTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   pickGlyph: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  pickName: { ...fonts.display, fontSize: 21, lineHeight: 25, letterSpacing: -0.5 },
+  pickName: { ...fonts.display, fontSize: 22, lineHeight: 26, letterSpacing: -0.5 },
   pickMeta: { fontSize: 13.5, marginTop: 2 },
-  costRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  pickBody: { paddingLeft: 48, marginTop: 8 },
+  why: { fontSize: 15, lineHeight: 21 },
+  who: { marginTop: 10, gap: 6 },
+  whoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  whoOne: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  whoName: { fontSize: 13.5 },
+  whoNote: { ...fonts.quote, fontSize: 14.5, lineHeight: 20 },
+  like: { ...fonts.quote, fontSize: 15, lineHeight: 21, marginTop: 10 },
+  vibe: { fontSize: 13, marginTop: 3, letterSpacing: 0.1 },
+  facts: { marginTop: 10, gap: 4 },
+  fact: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
+  factText: { fontSize: 13.5, lineHeight: 19, flex: 1 },
+  reviewNote: { ...fonts.quote, fontSize: 14.5, lineHeight: 20, marginTop: 4, paddingLeft: 21 },
+  costRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   cost: { fontSize: 15.5, letterSpacing: -0.2 },
   fit: { paddingHorizontal: 8, height: 22, borderRadius: 11, justifyContent: 'center' },
   fitText: { fontSize: 12 },
   costNote: { fontSize: 12.5, marginTop: 2 },
-  why: { fontSize: 14.5, lineHeight: 20, marginTop: 8, marginBottom: 6 },
   save: { width: 34, height: 34, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  sendPlan: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: radius.pill, marginHorizontal: 18, marginTop: 6 },
+  sendPlanText: { fontSize: 16, letterSpacing: -0.2 },
+  followUps: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 18, marginTop: 16 },
+  followUp: { paddingHorizontal: 13, height: 34, justifyContent: 'center', borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  followUpText: { fontSize: 14 },
+  memory: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 16, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.md },
+  kept: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14 },
+  memoryText: { fontSize: 13.5, lineHeight: 19, flex: 1 },
+  memoryForget: { fontSize: 13.5, textDecorationLine: 'underline' },
   left: { paddingHorizontal: 18, paddingVertical: 16 },
   leftText: { fontSize: 13.5 },
 });

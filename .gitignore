@@ -8,3 +8,6 @@ scripts/neighborhoods/out/
 scripts/neighborhoods/.loader_secret
 scripts/map/out/
 docs/demo/
+
+# Ask Pinky eval output (supabase/functions/assistant/eval/run.ts)
+supabase/functions/assistant/eval/results/
