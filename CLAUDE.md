@@ -60,6 +60,8 @@ Robert's dev board is the Artifact https://claude.ai/artifact/QHDXsT7fDheJkcTU6v
 - Read it first (Artifact `action: "read"` with that URL), edit the saved copy, and republish to the same `url`. Never publish a new artifact for it.
 - Screens are phone-size captures (375x812) from the web preview; retake the ones a change touched. Live flows use the test accounts (@anatest, @bentest, @camtest), never real people.
 - Keep its facts true: commit counts, test counts, what's tested and what isn't.
+- Post progress to its live feed as work lands (no republish needed): with `ArtifactData`, add a doc to collection `progress` (`at` ISO time, `kind` shipped | working | needs-you | blocked | note, `text`, `session` = your branch) and update `live/now` (`headline`, `detail`, `at`). Robert watches it as a desktop widget (the link with `#live`).
+- Publishing omits `capabilities` so the feed's database stays. Another session may have published since your last read: read, merge, then publish.
 
 ## Never
 
