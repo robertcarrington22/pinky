@@ -568,6 +568,7 @@ export default function MapScreen() {
               onPick={setPicked}
               onCancel={closeCard}
               onBar={setAddBar}
+              onWrite={() => sheet.current?.snapToIndex(2)}
               onSaved={(id) => {
                 startDraft(null);
                 setLens({ kind: 'me' });
@@ -587,7 +588,7 @@ export default function MapScreen() {
                   “{query.trim()}”
                 </Text>
               </View>
-              <Text style={[styles.askRowTag, { color: p.ink3 }]}>{PAYWALL_ON ? 'PLACES+' : 'AI'}</Text>
+              <Text style={[styles.askRowTag, { color: p.ink3 }]}>{PAYWALL_ON ? 'PINKY+' : 'AI'}</Text>
             </Pressable>
           )}
           {/* Pulled all the way up and empty: show what the search can do. */}
@@ -603,7 +604,7 @@ export default function MapScreen() {
                   “Italian in the West Village, $75 a person for two drinks and an entrée”
                 </Text>
               </View>
-              <Text style={[styles.askRowTag, { color: p.ink3 }]}>{PAYWALL_ON ? 'PLACES+' : 'AI'}</Text>
+              <Text style={[styles.askRowTag, { color: p.ink3 }]}>{PAYWALL_ON ? 'PINKY+' : 'AI'}</Text>
             </Pressable>
           )}
           {mode === 'plus' && paywall && (

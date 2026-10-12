@@ -45,6 +45,8 @@ type Props = {
   onCancel: () => void;
   /** The Save bar's state, rendered by the sheet as its footer. */
   onBar: (bar: AddBar | null) => void;
+  /** Typing a name or a note: the sheet rises so the Save bar never covers the field. */
+  onWrite: () => void;
   onSaved: (placeId: string) => void;
 };
 
@@ -58,7 +60,7 @@ function Glyph({ category, kind }: { category: Category; kind?: Poi['kind'] }) {
   );
 }
 
-export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, onPick, onCancel, onBar, onSaved }: Props) {
+export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, onPick, onCancel, onBar, onWrite, onSaved }: Props) {
   const p = usePalette();
   const [typed, setTyped] = useState('');
   const [chosenCategory, setChosenCategory] = useState<Category | null>(null);
@@ -218,6 +220,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
             style={[styles.name, { color: p.ink }]}
             returnKeyType="done"
             maxLength={80}
+            onFocus={onWrite}
           />
 
           {typed.trim().length > 0 && (
@@ -275,6 +278,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
           style={[styles.thought, { color: p.ink }]}
           multiline
           maxLength={500}
+          onFocus={onWrite}
         />
       </View>
     </View>
