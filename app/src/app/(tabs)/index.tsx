@@ -400,9 +400,16 @@ export default function MapScreen() {
     sheet.current?.snapToIndex(0);
   };
   // What the open sheet's X does; the left-edge swipe does the same (SwipeBack).
-  const canGoBack = mode === 'add' || mode === 'place' || mode === 'plus' || mode === 'ask' || mode === 'list' || mode === 'bubble';
+  // Searching goes back to the map; a friend's map (or the NYC or friends view) goes back to yours.
+  const canGoBack =
+    mode === 'add' || mode === 'place' || mode === 'plus' || mode === 'ask' || mode === 'list' || mode === 'bubble' || mode === 'search' || (mode === 'lens' && lens.kind !== 'me');
   const goBack = () => {
-    if (mode === 'add' || mode === 'place') closeCard();
+    if (mode === 'search') {
+      Keyboard.dismiss();
+      setQuery('');
+      sheet.current?.snapToIndex(0);
+    } else if (mode === 'lens') changeLens({ kind: 'me' });
+    else if (mode === 'add' || mode === 'place') closeCard();
     else if (mode === 'plus') closePaywall();
     else if (mode === 'ask') closeAsk();
     else if (mode === 'list') closeList();

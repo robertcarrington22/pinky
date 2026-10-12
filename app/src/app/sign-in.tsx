@@ -7,6 +7,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Logo } from '@/components/Logo';
+import { SwipeBack } from '@/features/sheet/SwipeBack';
 import { Avatar } from '@/components/Avatar';
 import { ColorSwatches } from '@/components/ColorSwatches';
 import { Text, TextInput } from '@/components/Text';
@@ -272,6 +273,8 @@ export default function SignIn() {
           </Text>
         )}
       </ScrollView>
+      {/* Swipe in from the left edge: back from the code to your email, like Back. */}
+      {shownStep === 'code' && <SwipeBack onBack={() => setStep('start')} />}
     </KeyboardAvoidingView>
   );
 }

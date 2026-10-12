@@ -11,6 +11,7 @@ import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Logo } from '@/components/Logo';
+import { SwipeBack } from '@/features/sheet/SwipeBack';
 import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { ScoreRow } from '@/components/ScoreRow';
 import { ScoreChip } from '@/components/Signature';
@@ -59,6 +60,16 @@ export default function Welcome() {
       // Carry on: search still works from the middle of the city.
     }
     setStep('places');
+  };
+
+  // Swipe in from the left edge to go back a step (Robert, Oct 12, 2026). Opened straight
+  // at "places" from Home, going back from there leaves first run.
+  const stepBack = () => {
+    if (step === 'friend') setStep('places');
+    else if (step === 'places') {
+      if (params.step === 'places') router.back();
+      else setStep('location');
+    } else if (step === 'location') setStep('hello');
   };
 
   return (
@@ -136,6 +147,7 @@ export default function Welcome() {
           </View>
         </Animated.View>
       )}
+      {step !== 'hello' && <SwipeBack onBack={stepBack} />}
     </View>
   );
 }
