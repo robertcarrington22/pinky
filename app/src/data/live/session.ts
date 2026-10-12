@@ -1,6 +1,6 @@
 // Who's signed in, and the account actions: sign in with Apple or a 6-digit email code,
-// make your profile (name, handle, color, picture), sign out, and follow people. In the demo build
-// (not LIVE) you're always "ready" and none of this runs.
+// make your profile (name, handle, color, picture), sign out, delete your account, and follow,
+// block or report people. In the demo build (not LIVE) you're always "ready" and none of this runs.
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
@@ -94,14 +94,31 @@ async function uploadAvatar(me: string, photo: string): Promise<string | null> {
   return null;
 }
 
+/**
+ * The App Review account (docs/APP_STORE.md): Apple's reviewer can't read an inbox, so this one
+ * address gets no email and signs in with a fixed code checked by the review-login function.
+ * Not a secret; the code is (it lives only in the database as a hash, and in App Store Connect).
+ */
+const REVIEW_EMAIL = 'appreview@example.com';
+const isReview = (email: string) => email.trim().toLowerCase() === REVIEW_EMAIL;
+
+export type Reason = 'spam' | 'offensive' | 'harassment' | 'impersonation' | 'other';
+
 export const account = {
   /** Email a 6-digit code. Creates the account the first time. */
   async sendEmailCode(email: string): Promise<string | null> {
+    if (isReview(email)) return null;
     const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } });
     return error ? friendly(error.message) : null;
   },
 
   async verifyEmailCode(email: string, code: string): Promise<string | null> {
+    if (isReview(email)) {
+      const { data } = await supabase.functions.invoke<{ ok: boolean; token_hash?: string }>('review-login', { body: { email, code } });
+      if (!data?.ok || !data.token_hash) return 'That code didn’t work. Check it, or send a new one.';
+      const { error } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
+      return error ? friendly(error.message) : null;
+    }
     const { error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' });
     return error ? friendly(error.message) : null;
   },
@@ -168,6 +185,63 @@ export const account = {
 
   async signOut() {
     await supabase.auth.signOut();
+  },
+
+  /**
+   * Delete your account and everything in it (App Store 5.1.1(v)); the `account` edge function
+   * does the work. Signed in with Apple: Apple asks you to confirm once more, which gives the
+   * server a fresh code to revoke Pinky's access with Apple. Returns null when you cancel that.
+   */
+  async deleteAccount(): Promise<{ error: string } | { deleted: true; appleRevoked: boolean | null } | null> {
+    const { data: s } = await supabase.auth.getSession();
+    const user = s.session?.user;
+    if (!user) return { error: 'You’re signed out. Sign in again.' };
+    const providers = (user.app_metadata?.providers as string[] | undefined) ?? [user.app_metadata?.provider];
+    let appleCode: string | undefined;
+    if (providers.includes('apple') && Platform.OS === 'ios') {
+      try {
+        const Apple = await import('expo-apple-authentication');
+        const cred = await Apple.signInAsync({ requestedScopes: [] });
+        appleCode = cred.authorizationCode ?? undefined;
+      } catch (e) {
+        if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return null;
+        // Apple isn't answering: delete anyway; the app says how to remove Pinky from your Apple ID.
+      }
+    }
+    const { data, error } = await supabase.functions.invoke<{ deleted?: boolean; apple_revoked?: boolean | null; message?: string }>('account', {
+      body: { action: 'delete', apple_code: appleCode },
+    });
+    if (error || !data?.deleted) return { error: data?.message ?? 'We couldn’t delete your account. Check your connection and try again.' };
+    // The account is gone on the server; clear this phone (signOut's server call would fail now).
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    return { deleted: true, appleRevoked: data.apple_revoked ?? null };
+  },
+
+  // Safety (App Store 1.2): block and report.
+  /** Block someone: no following either way, and you disappear from each other's search. */
+  async block(id: string): Promise<string | null> {
+    const { error } = await supabase.rpc('block_user', { p_user: id });
+    if (error) return friendly(error.message);
+    replaceState({ ...getState(), requests: (getState().requests ?? []).filter((p) => p.id !== id), requested: (getState().requested ?? []).filter((x) => x !== id) });
+    await refresh();
+    return null;
+  },
+
+  async unblock(id: string): Promise<string | null> {
+    const { error } = await supabase.rpc('unblock_user', { p_user: id });
+    return error ? friendly(error.message) : null;
+  },
+
+  /** The people you blocked, to unblock them. */
+  async blocked(): Promise<{ id: string; handle: string; name: string }[]> {
+    const { data } = await supabase.rpc('my_blocks');
+    return ((data ?? []) as { id: string; handle: string; display_name: string }[]).map((r) => ({ id: r.id, handle: r.handle, name: r.display_name }));
+  },
+
+  /** Report someone to Pinky; reviewed within 24 hours (docs/APP_STORE.md). */
+  async report(id: string, reason: Reason, detail?: string): Promise<string | null> {
+    const { error } = await supabase.rpc('report_user', { p_user: id, p_reason: reason, p_detail: detail ?? null });
+    return error ? (/too many/i.test(error.message) ? 'You’ve sent a lot of reports today. Try again tomorrow.' : friendly(error.message)) : null;
   },
 
   // People.

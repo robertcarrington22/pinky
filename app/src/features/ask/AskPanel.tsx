@@ -5,10 +5,11 @@
 // scores from the database, never from the model), what it's like inside, the walk, hours and
 // booking, what reviewers say, and the cost per person. Then: next asks to tap, what Pinky
 // will remember (forget it in a tap), and "Send the plan". Free users get a few plans, then
-// the paywall (data/plus.ts).
+// the paywall (data/plus.ts). Before the first ask on this phone, Pinky says what goes to
+// Anthropic and asks for a yes (App Store 5.1.2(i): personal data to a third-party AI).
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/Avatar';
@@ -17,6 +18,8 @@ import { CategoryGlyph, Icon, type IconName } from '@/components/Glyph';
 import { SheetInput } from '@/components/SheetInput';
 import { Postmark, ScoreChip } from '@/components/Signature';
 import { Text } from '@/components/Text';
+import { LINKS } from '@/data/links';
+import { storage } from '@/data/storage';
 import { aiMemory, askPlaces, type AskAnswer, type AskTurn, type FriendScore, type Pick, type Understood } from '@/data/assistant';
 import { PAYWALL_ON, plus, usePlus } from '@/data/plus';
 import { api, type State } from '@/data/store';
@@ -97,6 +100,9 @@ function personFor(s: State, f: FriendScore): Person {
 
 const first = (name: string) => name.trim().split(/\s+/)[0];
 
+/** Said yes to sending plans to Anthropic (once per phone; the privacy policy says the same). */
+const CONSENT_KEY = 'places.aiConsent';
+
 export function AskPanel({ s, near, here, neighborhood, initialQuestion, onPicks, onShow, onPaywall, onClose }: Props) {
   const p = usePalette();
   const { active, freeLeft } = usePlus();
@@ -109,12 +115,15 @@ export function AskPanel({ s, near, here, neighborhood, initialQuestion, onPicks
   const [forgotten, setForgotten] = useState<string[]>([]);
   // What Pinky already keeps in mind about you (live accounts), shown before you ask.
   const [kept, setKept] = useState<string[]>([]);
+  // An ask waiting on the consent card (the first one on this phone).
+  const [waiting, setWaiting] = useState<string | null>(null);
   const [now] = useState(() => new Date());
   const examples = useMemo(() => suggestions(s, neighborhood, now), [s, neighborhood, now]);
 
   const ask = async (q: string) => {
     const question = q.trim();
     if (!question || loading) return;
+    if (storage.get(CONSENT_KEY) !== '1') return setWaiting(question);
     if (!plus.canPlan()) return onPaywall(question);
     plus.usePlan();
     setInput('');
@@ -161,6 +170,13 @@ export function AskPanel({ s, near, here, neighborhood, initialQuestion, onPicks
     Share.share({ message }).catch(() => undefined);
   };
 
+  const agree = () => {
+    storage.set(CONSENT_KEY, '1');
+    const q = waiting;
+    setWaiting(null);
+    if (q) void ask(q);
+  };
+
   const forget = (fact: string) => {
     setForgotten((f) => [...f, fact]);
     void aiMemory.forget(fact);
@@ -199,7 +215,33 @@ export function AskPanel({ s, near, here, neighborhood, initialQuestion, onPicks
         </Pressable>
       </View>
 
-      {!answer && !loading && !error && (
+      {waiting !== null && (
+        <Animated.View entering={FadeInDown.duration(220)} style={[styles.consent, { borderColor: p.hairline }]}>
+          <Text style={[styles.consentTitle, { color: p.ink }]}>Before Pinky plans</Text>
+          <Text style={[styles.consentBody, { color: p.ink2 }]}>
+            To write your plan, Pinky sends your question, your places, scores and notes, your friends’ scores and the notes they shared
+            with you, and roughly where you are (if location is on) to Anthropic, the company that makes Claude. It’s used only to answer
+            you, never to train their models, and we don’t keep your question.
+          </Text>
+          <Pressable
+            onPress={agree}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.consentYes, { backgroundColor: p.ink, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+          >
+            <Text style={[styles.consentYesText, { color: p.bg }]}>Agree and plan</Text>
+          </Pressable>
+          <View style={styles.consentLinks}>
+            <Pressable onPress={() => setWaiting(null)} hitSlop={8} accessibilityRole="button">
+              <Text style={[styles.consentLink, { color: p.ink2 }]}>Not now</Text>
+            </Pressable>
+            <Pressable onPress={() => void Linking.openURL(LINKS.privacy)} hitSlop={8} accessibilityRole="link">
+              <Text style={[styles.consentLink, { color: p.ink2 }]}>Privacy Policy</Text>
+            </Pressable>
+          </View>
+        </Animated.View>
+      )}
+
+      {waiting === null && !answer && !loading && !error && (
         <View style={styles.examples}>
           {examples.map((c) => (
             <Pressable key={c} onPress={() => ask(c)} style={({ pressed }) => [styles.example, { borderBottomColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}>
@@ -469,6 +511,13 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 16.5, minHeight: 48 },
   send: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   examples: { paddingHorizontal: 18, marginTop: 10 },
+  consent: { marginHorizontal: 16, marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
+  consentTitle: { ...fonts.display, fontSize: 22, letterSpacing: -0.4 },
+  consentBody: { fontSize: 14.5, lineHeight: 21, marginTop: 8 },
+  consentYes: { height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  consentYesText: { fontSize: 16 },
+  consentLinks: { flexDirection: 'row', justifyContent: 'center', gap: 22, marginTop: 12 },
+  consentLink: { fontSize: 14, textDecorationLine: 'underline' },
   example: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth },
   exampleText: { ...fonts.quote, flex: 1, fontSize: 16.5, lineHeight: 22 },
   asked: { ...fonts.quote, paddingHorizontal: 18, marginTop: 16, fontSize: 16, lineHeight: 22 },

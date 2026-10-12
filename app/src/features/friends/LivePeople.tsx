@@ -1,15 +1,20 @@
 // Live app only, inside the Friends tab: people asking to follow you (approve or decline),
 // people on Pinky who match your search (follow; they approve), and you: your picture and
-// color (tap Edit to change them) and sign out.
+// color (tap Edit to change them), who you blocked, the privacy policy, terms and support,
+// sign out and delete your account (App Store 5.1.1(v)). ··· on a person reports or blocks them.
 // Following someone shows their map once they say yes; they see yours only if they follow you.
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { choose } from '@/components/choose';
+import { Icon } from '@/components/Glyph';
 import { ColorSwatches } from '@/components/ColorSwatches';
 import { Text } from '@/components/Text';
 import { account } from '@/data/live/session';
+import { LINKS } from '@/data/links';
 import { useStore } from '@/data/store';
+import { personMenu } from '@/features/friends/personMenu';
 import { pickPhoto } from '@/features/photo/pickPhoto';
 import type { Person } from '@/lib/types';
 import { fonts, radius, usePalette } from '@/theme';
@@ -24,6 +29,8 @@ export function LivePeople({ q }: { q: string }) {
   const [editing, setEditing] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<{ id: string; handle: string; name: string }[]>([]);
+  const [deleting, setDeleting] = useState(false);
   const term = q.trim();
   const active = term.length >= 2;
 
@@ -38,6 +45,10 @@ export function LivePeople({ q }: { q: string }) {
     }, 300);
     return () => clearTimeout(t);
   }, [term, active]);
+  // Who you blocked, while your account is open for editing.
+  useEffect(() => {
+    if (editing) account.blocked().then(setBlocked).catch(() => setBlocked([]));
+  }, [editing]);
   const results = active ? (found?.term === term ? found.people : []) : null;
   const searching = active && found?.term !== term;
 
@@ -56,6 +67,46 @@ export function LivePeople({ q }: { q: string }) {
     if (msg) setError(msg);
   };
 
+  const unblock = async (id: string) => {
+    setBlocked((b) => b.filter((x) => x.id !== id));
+    const msg = await account.unblock(id);
+    if (msg) setError(msg);
+  };
+
+  const deleteAccount = () =>
+    choose(
+      'Delete your account?',
+      'This permanently deletes your profile, places, scores, notes, photos, your list and who you follow. It can’t be undone.',
+      [
+        {
+          label: 'Delete account',
+          destructive: true,
+          onPress: async () => {
+            setDeleting(true);
+            setError(null);
+            const r = await account.deleteAccount();
+            setDeleting(false);
+            if (!r) return; // Cancelled at Apple's prompt.
+            if ('error' in r) return setError(r.error);
+            choose(
+              'Your account is deleted',
+              r.appleRevoked === false
+                ? 'Everything you kept in Pinky is gone. To also remove Pinky from your Apple ID, open Settings, tap your name, then Sign in with Apple.'
+                : 'Everything you kept in Pinky is gone. Thanks for trying it.',
+              [{ label: 'OK', cancel: true }],
+            );
+          },
+        },
+        { label: 'Cancel', cancel: true },
+      ],
+    );
+
+  const more = (person: Person) => (
+    <Pressable onPress={() => personMenu(person)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`More: report or block ${person.name}`} style={styles.more}>
+      <Icon name="dots-horizontal" size={20} color={p.ink2} />
+    </Pressable>
+  );
+
   return (
     <View>
       {(requests ?? []).length > 0 && (
@@ -68,6 +119,7 @@ export function LivePeople({ q }: { q: string }) {
                 <Text style={[styles.name, { color: p.ink }]}>{person.name}</Text>
                 <Text style={[styles.sub, { color: p.ink2 }]}>@{person.handle}</Text>
               </View>
+              {more(person)}
               <Pressable onPress={() => account.decline(person.id)} style={[styles.btn, { backgroundColor: p.fill }]} accessibilityRole="button">
                 <Text style={[styles.btnText, { color: p.ink }]}>Not now</Text>
               </Pressable>
@@ -95,6 +147,7 @@ export function LivePeople({ q }: { q: string }) {
                   <Text style={[styles.name, { color: p.ink }]}>{person.name}</Text>
                   <Text style={[styles.sub, { color: p.ink2 }]}>@{person.handle}</Text>
                 </View>
+                {more(person)}
                 <Pressable
                   onPress={() => !isAsked && account.follow(person.id)}
                   disabled={isAsked}
@@ -131,10 +184,47 @@ export function LivePeople({ q }: { q: string }) {
               </Pressable>
               <Text style={[styles.label, { color: p.ink2 }]}>Your color on friends’ maps</Text>
               <ColorSwatches value={me.color} onChange={(c) => void account.setColor(c)} />
+              {blocked.length > 0 && (
+                <>
+                  <Text style={[styles.label, { color: p.ink2 }]}>Blocked</Text>
+                  {blocked.map((b) => (
+                    <View key={b.id} style={styles.blockedRow}>
+                      <Text style={[styles.fine, { color: p.ink, flex: 1 }]}>
+                        {b.name} <Text style={{ color: p.ink3 }}>@{b.handle}</Text>
+                      </Text>
+                      <Pressable onPress={() => unblock(b.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Unblock ${b.name}`}>
+                        <Text style={[styles.fine, { color: p.ink, textDecorationLine: 'underline' }]}>Unblock</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                </>
+              )}
               {error && <Text style={[styles.error, { color: p.ink }]}>{error}</Text>}
-              <Pressable onPress={() => account.signOut()} accessibilityRole="button" hitSlop={8} style={{ marginTop: 18 }}>
-                <Text style={[styles.fine, { color: p.ink2, textDecorationLine: 'underline' }]}>Sign out</Text>
-              </Pressable>
+              <View style={styles.links}>
+                {(
+                  [
+                    ['Privacy', LINKS.privacy],
+                    ['Terms', LINKS.terms],
+                    ['Support', LINKS.support],
+                  ] as const
+                ).map(([label, url]) => (
+                  <Pressable key={label} onPress={() => void Linking.openURL(url)} hitSlop={8} accessibilityRole="link">
+                    <Text style={[styles.fine, { color: p.ink2, textDecorationLine: 'underline' }]}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <View style={styles.links}>
+                <Pressable onPress={() => account.signOut()} accessibilityRole="button" hitSlop={8}>
+                  <Text style={[styles.fine, { color: p.ink2, textDecorationLine: 'underline' }]}>Sign out</Text>
+                </Pressable>
+                <Pressable onPress={deleteAccount} disabled={deleting} accessibilityRole="button" hitSlop={8}>
+                  {deleting ? (
+                    <ActivityIndicator color={p.ink2} />
+                  ) : (
+                    <Text style={[styles.fine, { color: p.ink2, textDecorationLine: 'underline' }]}>Delete account</Text>
+                  )}
+                </Pressable>
+              </View>
             </View>
           )}
         </View>
@@ -158,4 +248,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13.5, marginTop: 16, marginBottom: 8 },
   error: { fontSize: 14, marginTop: 10 },
   fine: { fontSize: 13.5 },
+  more: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center' },
+  blockedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  links: { flexDirection: 'row', gap: 20, marginTop: 18 },
 });

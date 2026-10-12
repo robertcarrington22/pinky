@@ -1,7 +1,7 @@
 // A friend: who they are, one sentence about how your tastes meet, their map, then what
 // they love that you haven't tried (save any of it to your list in one tap) and where
 // you both went. Their scores are the chips; yours is in words. Never dated finer than
-// a week (nothing here is dated at all).
+// a week (nothing here is dated at all). Live app: ··· at the top reports or blocks them.
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
@@ -13,7 +13,9 @@ import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Glyph';
 import { PlaceRow } from '@/components/PlaceRow';
 import { Text } from '@/components/Text';
+import { LIVE } from '@/data/live/config';
 import { api, useStore } from '@/data/store';
+import { personMenu } from '@/features/friends/personMenu';
 import { openOnMap } from '@/features/map/openOnMap';
 import { Empty, SectionLabel } from '@/features/sheet/ui';
 import { scoresFor } from '@/lib/lens';
@@ -60,11 +62,25 @@ export default function Friend() {
 
   return (
     <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }}>
-      <Pressable onPress={() => router.back()} hitSlop={12} style={styles.back} accessibilityRole="button" accessibilityLabel="Back">
-        <Glass style={styles.backGlass} intensity={60}>
-          <Icon name="chevron-left" size={24} color={p.ink} />
-        </Glass>
-      </Pressable>
+      <View style={styles.top}>
+        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
+          <Glass style={styles.backGlass} intensity={60}>
+            <Icon name="chevron-left" size={24} color={p.ink} />
+          </Glass>
+        </Pressable>
+        {LIVE && (
+          <Pressable
+            onPress={() => personMenu(person, () => router.back())}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={`More: report or block ${person.name}`}
+          >
+            <Glass style={styles.backGlass} intensity={60}>
+              <Icon name="dots-horizontal" size={22} color={p.ink} />
+            </Glass>
+          </Pressable>
+        )}
+      </View>
 
       <View style={styles.head}>
         <Avatar person={person} size={52} />
@@ -129,7 +145,7 @@ export default function Friend() {
 }
 
 const styles = StyleSheet.create({
-  back: { alignSelf: 'flex-start', marginLeft: 14 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: 14 },
   backGlass: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   head: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 6 },
   name: { ...fonts.display, fontSize: 44, lineHeight: 48, letterSpacing: -1.4, marginTop: 14 },

@@ -16,7 +16,7 @@ import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';
 import { Postmark, Quote, ScoreChip } from '@/components/Signature';
 import { Text } from '@/components/Text';
-import { PAYWALL_ON, usePlus } from '@/data/plus';
+import { PAYWALL_ON, PLUS_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
 import { openOnMap } from '@/features/map/openOnMap';
 import { Paywall } from '@/features/plus/Paywall';
@@ -388,7 +388,7 @@ export default function Home() {
                   </View>
                   {/* Pinky+ plans a first afternoon there, shown only once you subscribe (Robert,
                       Oct 12, 2026). The row itself always shows the neighborhood. */}
-                  {(!PAYWALL_ON || plusActive) && (
+                  {PLUS_ON && (!PAYWALL_ON || plusActive) && (
                     <Pressable
                       onPress={() => openOnMap({ ask: `A first afternoon in ${e.hood.name}: somewhere to start, somewhere to eat` })}
                       hitSlop={8}
@@ -405,7 +405,7 @@ export default function Home() {
             </>
           )}
           {/* Pinky+ goes last: Home is about your own map first (Robert, Oct 12, 2026). */}
-          <PlanCard ask={ask} />
+          {PLUS_ON && <PlanCard ask={ask} />}
         </>
       )}
     </ScrollView>

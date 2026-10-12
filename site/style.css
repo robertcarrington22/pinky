@@ -1,0 +1,33 @@
+/* Pinky's public pages (privacy, terms, support), deployed with EAS Hosting (docs/APP_STORE.md).
+   Paper and ink, like the app: Gloock for the logo and titles, Instrument Sans for the rest. */
+@import url("https://fonts.googleapis.com/css2?family=Gloock&family=Instrument+Sans:wght@400;500&display=swap");
+
+:root {
+  --paper: #F6F4F0;
+  --ink: #1C1A17;
+  --ink2: #5F5A52;
+  --rule: #E3DED5;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --paper: #121214; --ink: #F1EEE7; --ink2: #B4AEA3; --rule: #2E2C28; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --paper: #121214; --ink: #F1EEE7; --ink2: #B4AEA3; --rule: #2E2C28; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16.5px/1.6 "Instrument Sans", system-ui, -apple-system, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 40px 16px 72px; }
+a { color: inherit; text-underline-offset: 3px; }
+.logo { font-family: Gloock, Georgia, serif; font-size: 30px; text-decoration: none; letter-spacing: -0.01em; }
+.logo.big { font-size: clamp(64px, 18vw, 120px); line-height: 1; display: block; margin-top: 18vh; }
+h1, h2, h3 { font-family: Gloock, Georgia, serif; font-weight: 400; line-height: 1.15; }
+h1 { font-size: clamp(36px, 8vw, 48px); margin: 36px 0 4px; }
+h2 { font-size: 26px; margin: 40px 0 10px; padding-top: 20px; border-top: 1px solid var(--rule); }
+h3 { font-size: 19px; margin: 22px 0 4px; }
+.meta { color: var(--ink2); font-size: 14px; margin: 0 0 24px; }
+.lede { font-family: Gloock, Georgia, serif; font-size: 22px; line-height: 1.35; }
+p, li { overflow-wrap: anywhere; }
+ul { padding-left: 20px; }
+li { margin: 6px 0; }
+b { font-weight: 500; }
+.foot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--ink2); font-size: 14.5px; }

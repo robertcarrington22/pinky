@@ -3,7 +3,7 @@
 // when they moved here ("Four months here" on Home). Then first run (app/welcome.tsx) takes over.
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Logo } from '@/components/Logo';
@@ -12,6 +12,7 @@ import { Avatar } from '@/components/Avatar';
 import { ColorSwatches } from '@/components/ColorSwatches';
 import { Text, TextInput } from '@/components/Text';
 import { account, useSession } from '@/data/live/session';
+import { LINKS } from '@/data/links';
 import { pickPhoto } from '@/features/photo/pickPhoto';
 import { fonts, radius, usePalette } from '@/theme';
 
@@ -153,6 +154,17 @@ export default function SignIn() {
               </Pressable>
             </View>
             <Text style={[styles.fine, { color: p.ink3 }]}>We never know where you are. Only the places you add.</Text>
+            <Text style={[styles.legal, { color: p.ink3 }]}>
+              By continuing, you agree to the{' '}
+              <Text onPress={() => void Linking.openURL(LINKS.terms)} style={styles.legalLink} accessibilityRole="link">
+                Terms
+              </Text>{' '}
+              and{' '}
+              <Text onPress={() => void Linking.openURL(LINKS.privacy)} style={styles.legalLink} accessibilityRole="link">
+                Privacy Policy
+              </Text>
+              .
+            </Text>
           </>
         )}
 
@@ -296,6 +308,8 @@ const styles = StyleSheet.create({
   secondary: { alignItems: 'center', paddingVertical: 12 },
   secondaryText: { fontSize: 15.5, textDecorationLine: 'underline' },
   fine: { fontSize: 13.5, lineHeight: 19, marginTop: 18, textAlign: 'center' },
+  legal: { fontSize: 12.5, lineHeight: 18, marginTop: 10, textAlign: 'center' },
+  legalLink: { textDecorationLine: 'underline' },
   label: { fontSize: 14, marginTop: 8 },
   handleRow: { flexDirection: 'row', alignItems: 'center', height: 54, borderRadius: radius.md, paddingHorizontal: 16 },
   at: { fontSize: 17, marginRight: 2 },

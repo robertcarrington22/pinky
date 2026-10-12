@@ -15,6 +15,12 @@ import { supabase } from './live/client';
 import { LIVE } from './live/config';
 import { storage } from './storage';
 
+/**
+ * Pinky+ is in this build at all. v1 on the App Store ships without it (Robert, Oct 12, 2026):
+ * the production profile sets EXPO_PUBLIC_PLUS=0 until App Store subscriptions are wired, so
+ * Ask Pinky, the paywall, Home's Pinky+ card and "Plan it" don't appear. Dev and preview keep it.
+ */
+export const PLUS_ON = process.env.EXPO_PUBLIC_PLUS !== '0';
 /** The AI tools are behind Pinky+ (paywall after the free plans). */
 export const PAYWALL_ON = true;
 /** Keep in sync with supabase/migrations/*_pinky_plus.sql (3 free tries per account). */
@@ -77,6 +83,15 @@ export const plus = {
       server = { active: row.active, freeLeft: row.free_left };
       emit();
     }
+  },
+  /**
+   * Restore purchases. Today: ask the server again (a trial or subscription on this account).
+   * TODO(billing): with StoreKit, restore the App Store transactions first (RevenueCat
+   * restorePurchases), which updates private.plus through the webhook, then refresh.
+   */
+  async restore(): Promise<boolean> {
+    await plus.refresh();
+    return state.active;
   },
   /** Dev: back to a fresh free user. */
   reset() {

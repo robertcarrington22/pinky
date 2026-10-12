@@ -2,16 +2,20 @@
 // answers), what stays free, two plans, one ink button. Quiet, like the rest of the app: no
 // gradients, no countdowns, no badges shouting. The copy sells the specifics: your taste, your
 // friends weighed by how they rate, checked before you go, a plan not a list (docs/DESIGN.md
-// §13). Billing is mock until App Store subscriptions land (data/plus.ts).
+// §13). Billing is mock until App Store subscriptions land (data/plus.ts). App Review 3.1.2
+// wants the plan's name, length and price, Restore purchases, and working Terms and Privacy
+// links on this screen.
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { CloseButton } from '@/components/CloseButton';
 import { Icon, type IconName } from '@/components/Glyph';
 import { Postmark } from '@/components/Signature';
 import { Text } from '@/components/Text';
+import { choose } from '@/components/choose';
+import { LINKS } from '@/data/links';
 import { plus, PRICES, usePlus } from '@/data/plus';
 import { fonts, radius, usePalette } from '@/theme';
 
@@ -35,6 +39,15 @@ export function Paywall({ query, onClose, onContinue }: Props) {
   const { freeLeft } = usePlus();
   const [yearly, setYearly] = useState(true);
   const example = query?.trim() || 'Saturday with Mo, somewhere we’d both love, under $60 each.';
+
+  const [restoring, setRestoring] = useState(false);
+  const restore = async () => {
+    setRestoring(true);
+    const on = await plus.restore();
+    setRestoring(false);
+    if (on) return onContinue();
+    choose('Nothing to restore', 'There’s no Pinky+ subscription on this Apple ID yet.', [{ label: 'OK', cancel: true }]);
+  };
 
   const start = () => {
     plus.startTrial();
@@ -81,7 +94,8 @@ export function Paywall({ query, onClose, onContinue }: Props) {
         <Text style={[styles.ctaText, { color: p.bg }]}>Try {PRICES.trialDays} days free</Text>
       </Pressable>
       <Text style={[styles.fine, { color: p.ink3 }]}>
-        Then {yearly ? `${PRICES.yearly} a year` : `${PRICES.monthly} a month`}. Cancel anytime in Settings.
+        Pinky+ {yearly ? 'Yearly' : 'Monthly'}: {PRICES.trialDays} days free, then {yearly ? `${PRICES.yearly} a year` : `${PRICES.monthly} a month`}. Renews
+        automatically until you cancel, at least a day before it renews, in Settings.
       </Text>
 
       <View style={styles.links}>
@@ -96,8 +110,16 @@ export function Paywall({ query, onClose, onContinue }: Props) {
             <Text style={[styles.link, { color: p.ink2 }]}>Not now</Text>
           </Pressable>
         )}
-        <Pressable onPress={() => undefined} hitSlop={8} accessibilityRole="button">
-          <Text style={[styles.link, { color: p.ink2 }]}>Restore purchases</Text>
+        <Pressable onPress={restore} disabled={restoring} hitSlop={8} accessibilityRole="button">
+          <Text style={[styles.link, { color: p.ink2, opacity: restoring ? 0.5 : 1 }]}>Restore purchases</Text>
+        </Pressable>
+      </View>
+      <View style={styles.legal}>
+        <Pressable onPress={() => void Linking.openURL(LINKS.terms)} hitSlop={8} accessibilityRole="link">
+          <Text style={[styles.legalText, { color: p.ink3 }]}>Terms of Use</Text>
+        </Pressable>
+        <Pressable onPress={() => void Linking.openURL(LINKS.privacy)} hitSlop={8} accessibilityRole="link">
+          <Text style={[styles.legalText, { color: p.ink3 }]}>Privacy Policy</Text>
         </Pressable>
       </View>
     </View>
@@ -145,4 +167,6 @@ const styles = StyleSheet.create({
   fine: { fontSize: 12.5, textAlign: 'center', marginTop: 8 },
   links: { flexDirection: 'row', justifyContent: 'center', gap: 22, marginTop: 14 },
   link: { fontSize: 14.5, textDecorationLine: 'underline' },
+  legal: { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 12 },
+  legalText: { fontSize: 12.5, textDecorationLine: 'underline' },
 });

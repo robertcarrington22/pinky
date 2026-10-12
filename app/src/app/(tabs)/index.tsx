@@ -16,7 +16,7 @@ import { AddFooter, AddPlace, type AddBar } from '@/features/add/AddPlace';
 import { AskPanel, matchPick } from '@/features/ask/AskPanel';
 import { Paywall } from '@/features/plus/Paywall';
 import { onboarding } from '@/data/onboarding';
-import { PAYWALL_ON, plus } from '@/data/plus';
+import { PAYWALL_ON, PLUS_ON, plus } from '@/data/plus';
 import type { Pick as AskPick } from '@/data/assistant';
 import { processDueArrivals, refreshRegions } from '@/features/autopin/autopin';
 import * as Notifications from 'expo-notifications';
@@ -364,6 +364,7 @@ export default function MapScreen() {
   );
   // AI search is Pinky+: a few free plans, then the paywall.
   const openAsk = (question?: string) => {
+    if (!PLUS_ON) return;
     Keyboard.dismiss();
     setQuery('');
     if (question && !plus.canPlan()) {
@@ -596,7 +597,7 @@ export default function MapScreen() {
           )}
           {mode === 'place' && selectedId && <PlaceCard key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
           {/* A request, not a name: offer to plan it (Pinky+). */}
-          {mode === 'search' && looksLikeQuestion(query) && (
+          {PLUS_ON && mode === 'search' && looksLikeQuestion(query) && (
             <Pressable onPress={() => openAsk(query)} style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}>
               <Icon name="creation" size={19} color={p.ink} />
               <View style={{ flex: 1 }}>
@@ -609,7 +610,7 @@ export default function MapScreen() {
             </Pressable>
           )}
           {/* Pulled all the way up and empty: show what the search can do. */}
-          {mode === 'lens' && sheetIndex === 2 && !query && (
+          {PLUS_ON && mode === 'lens' && sheetIndex === 2 && !query && (
             <Pressable
               onPress={() => openAsk('Italian in the West Village, $75 a person for two drinks and an entrée')}
               style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}
