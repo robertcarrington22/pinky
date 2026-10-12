@@ -16,8 +16,11 @@ export default function TabsLayout() {
   const [isNew] = useState(() => !onboarding.done());
   const session = useSession();
   const pathname = usePathname();
+  // Where the launch asked to go. Read once: while the session loads nothing renders and
+  // the path falls back to "/", which would swallow a link to /friends or a friend's map.
+  const [launchedAt] = useState(pathname);
   const ready = !(LIVE && session.status !== 'ready') && !isNew;
-  const goHome = ready && !launch.done && pathname === '/';
+  const goHome = ready && !launch.done && launchedAt === '/' && pathname === '/';
   useEffect(() => {
     if (!ready) return;
     launch.done = true;

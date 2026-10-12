@@ -26,6 +26,7 @@ import { formatMiles } from '@/lib/list';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore } from '@/lib/score';
 import type { LatLng, Place } from '@/lib/types';
+import { count } from '@/lib/words';
 import { categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 type Entry = { key: string; place: Place; score: number | null; on: string; said?: string; photo?: string };
@@ -151,7 +152,7 @@ export default function Home() {
         <Text style={[styles.title, { color: p.ink }]}>{empty ? 'Your New York' : greeting(now, hood ?? null)}</Text>
         {!empty && (
           <Text style={[styles.lede, { color: p.ink2 }]}>
-            {NUMBERS[months] ?? months} {months === 1 ? 'month' : 'months'} here, {view.been.length} places, {view.known.size} neighborhoods.
+            {NUMBERS[months] ?? months} {months === 1 ? 'month' : 'months'} here, {count(view.been.length, 'place')}, {count(view.known.size, 'neighborhood')}.
           </Text>
         )}
       </View>

@@ -22,6 +22,7 @@ import { guessCategory, highlight, searchPeople, searchPlaces } from './search.t
 import { referText } from './share.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
+import { count } from './words.ts';
 import type { Neighborhood, Place, Thought, Visit } from './types.ts';
 
 describe('score', () => {
@@ -673,5 +674,14 @@ describe('refer a friend', () => {
       referText({ name: 'Joe’s', hood: 'Williamsburg', score: 10, address: '  ' }),
       ["You'd love Joe’s in Williamsburg. I gave it a 10.", '', 'From my map on Pinky'].join('\n'),
     );
+  });
+});
+
+describe('count', () => {
+  it('says 1 place, not 1 places', () => {
+    assert.equal(count(1, 'place'), '1 place');
+    assert.equal(count(0, 'place'), '0 places');
+    assert.equal(count(12, 'neighborhood'), '12 neighborhoods');
+    assert.equal(count(1, 'friend'), '1 friend');
   });
 });

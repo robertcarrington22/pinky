@@ -18,6 +18,9 @@ export const supabase = createClient(SUPABASE_URL || 'http://localhost', SUPABAS
   },
 });
 
+// Development only, web preview: lets a developer sign in as a test account from the console.
+if (__DEV__ && Platform.OS === 'web') (globalThis as { __pinky?: unknown }).__pinky = { supabase };
+
 if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (s) => {
     if (s === 'active') supabase.auth.startAutoRefresh();

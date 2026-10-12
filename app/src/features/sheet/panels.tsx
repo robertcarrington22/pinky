@@ -6,7 +6,6 @@ import { Text } from '@/components/Text';
 import { Avatar } from '@/components/Avatar';
 import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { PlaceRow } from '@/components/PlaceRow';
-import { MOVED_IN } from '@/data/seed';
 import type { State } from '@/data/store';
 import { monthName, shortDate } from '@/lib/dates';
 import type { MapItem } from '@/lib/lens';
@@ -18,6 +17,7 @@ import { formatScore } from '@/lib/score';
 import { formatMiles } from '@/lib/list';
 import type { Poi } from '@/lib/poi';
 import { overlap } from '@/lib/taste';
+import { count } from '@/lib/words';
 import { scoresFor } from '@/lib/lens';
 import type { LatLng, Person, Place } from '@/lib/types';
 import { categoryColor, fonts, radius, usePalette } from '@/theme';
@@ -42,7 +42,7 @@ export function YouPanel({ s, onSelect, onOpenList }: { s: State; onSelect: Sele
     <View>
       <SheetTitle
         title="Your New York"
-        subtitle={`${been.length} places · ${hoods.size} neighborhoods · since ${monthName(MOVED_IN)}`}
+        subtitle={`${count(been.length, 'place')} · ${count(hoods.size, 'neighborhood')}${s.movedIn ? ` · since ${monthName(s.movedIn)}` : ''}`}
       />
       <Pressable
         onPress={onOpenList}
@@ -184,7 +184,7 @@ export function FriendsPanel({ s, items, onSelect }: { s: State; items: MapItem[
   const name = (id: string) => s.people.find((x) => x.id === id)?.name ?? '';
   return (
     <View>
-      <SheetTitle title="Your friends' New York" subtitle={`${s.people.length - 1} friends · ${items.filter((i) => i.role !== 'context').length} places`} />
+      <SheetTitle title="Your friends' New York" subtitle={`${count(s.people.length - 1, 'friend')} · ${count(items.filter((i) => i.role !== 'context').length, 'place')}`} />
       <SectionLabel>Most loved by your friends</SectionLabel>
       {top.map((i) => (
         <PlaceRow

@@ -20,6 +20,7 @@ import { heat } from '@/lib/heat';
 import { scoresFor } from '@/lib/lens';
 import { searchPeople } from '@/lib/search';
 import { overlap } from '@/lib/taste';
+import { count } from '@/lib/words';
 import { fonts, radius, usePalette } from '@/theme';
 
 export default function Friends() {
@@ -100,7 +101,7 @@ export default function Friends() {
           <View style={{ flex: 1 }}>
             <Text style={[styles.name, { color: p.ink }]}>{person.name}</Text>
             <Text style={[styles.sub, { color: p.ink2 }]} numberOfLines={1}>
-              {o.inCommon} places in common{o.match !== null ? ` · ${o.match}% match` : ''}
+              {count(o.inCommon, 'place')} in common{o.match !== null ? ` · ${o.match}% match` : ''}
             </Text>
           </View>
           <View style={styles.dots} accessibilityLabel={`Recent scores ${recent.map((v) => v.score).join(', ')}`}>

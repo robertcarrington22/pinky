@@ -20,6 +20,7 @@ import { scoresFor } from '@/lib/lens';
 import { neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore } from '@/lib/score';
 import { agreement, overlap } from '@/lib/taste';
+import { count } from '@/lib/words';
 import { fonts, radius, usePalette } from '@/theme';
 
 export default function Friend() {
@@ -69,7 +70,7 @@ export default function Friend() {
         <Avatar person={person} size={52} />
         <Text style={[styles.name, { color: p.ink }]}>{person.name}</Text>
         <Text style={[styles.handle, { color: p.ink2 }]}>
-          @{person.handle} · {view.count} places
+          @{person.handle} · {count(view.count, 'place')}
         </Text>
         <Text style={[styles.sentence, { color: p.ink }]}>{sentence}</Text>
         <Pressable

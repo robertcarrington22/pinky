@@ -37,6 +37,7 @@ import { itemsForLens } from '@/lib/lens';
 import { neighborhoodAt, neighborhoodById, scopeFor, scopeOfNeighborhood } from '@/lib/neighborhoods';
 import { mergeNearby, type Poi } from '@/lib/poi';
 import type { LatLng, Lens } from '@/lib/types';
+import { count } from '@/lib/words';
 import { fonts, radius, usePalette } from '@/theme';
 
 const BOROUGH_ZOOM = 12.4;
@@ -403,7 +404,7 @@ export default function MapScreen() {
   const theirCount = person ? visits.filter((v) => v.userId === person.id && v.status === 'been').length : 0;
   const bothCount = person ? items.filter((i) => i.role === 'both').length : 0;
   const title = person
-    ? { name: `${person.name}’s map`, sub: `${theirCount} places · ${bothCount} you’ve both been`, onClose: () => changeLens({ kind: 'me' }), closeLabel: 'Back to your map' }
+    ? { name: `${person.name}’s map`, sub: `${count(theirCount, 'place')} · ${bothCount} you’ve both been`, onClose: () => changeLens({ kind: 'me' }), closeLabel: 'Back to your map' }
     : { name: scope.name, sub: hoodCount > 0 ? `${hoodCount} ${noun}` : scope.borough };
 
   // Arriving from Home or Friends: open a place, lay a friend's map over yours, open your
