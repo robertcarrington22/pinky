@@ -106,9 +106,11 @@ export const CATEGORIES: Category[] = ['food', 'coffee', 'bar', 'music', 'museum
  * Person colors, your color on friends' maps: one main color, then a shade of it (Robert,
  * Oct 12, 2026: "fully customizable… one main color followed by a palette option"). Each color
  * runs eight shades, light to dark, minimal. Gray is the paper-to-ink ramp and comes first,
- * so colors stored before this keep their meaning. No pink (the logo's period owns it), which
- * is why there's no red. Ownership is also encoded by fill, size and label, so it reads in
- * grayscale. profiles.color stores color * SHADES + shade (0..55).
+ * so colors stored before this keep their meaning; new colors are only ever appended (Red and
+ * Pink came later; MAIN_ORDER shows them in hue order). Profiles are the one place besides the
+ * logo's period and the place ring where pink is allowed (Robert, Oct 12, 2026). Ownership is
+ * also encoded by fill, size and label, so it reads in grayscale. profiles.color stores
+ * color * SHADES + shade (0..71).
  */
 export const SHADES = 8;
 export const colorThemes = [
@@ -119,7 +121,11 @@ export const colorThemes = [
   { name: 'Yellow', shades: ['#FBF6E8', '#F3E6BF', '#E8D18E', '#D9B95E', '#C29A3E', '#9C7A2B', '#75591D', '#4D3A12'] },
   { name: 'Orange', shades: ['#FAF3EE', '#F0DCCD', '#E2BDA3', '#D09A77', '#B9774F', '#985A36', '#723F24', '#4A2816'] },
   { name: 'Purple', shades: ['#F5F2F8', '#E3DBEC', '#C9BADB', '#A994C4', '#8A70A8', '#6C5488', '#503D66', '#352843'] },
+  { name: 'Red', shades: ['#FBF0EE', '#F4D6D1', '#E8ADA4', '#D77F72', '#C1564A', '#9E3D33', '#772C25', '#4D1C18'] },
+  { name: 'Pink', shades: ['#FDF1F6', '#FAD7E6', '#F5B1CE', '#FF85B5', '#FF5C9D', '#D9407F', '#A82E61', '#701E40'] },
 ] as const;
+/** The main colors in the picker, in hue order (indices into colorThemes). */
+export const MAIN_ORDER = [0, 1, 2, 3, 4, 5, 7, 8, 6];
 /** The shade that stands for each main color in the picker. */
 export const MAIN_SHADE = 4;
 export const personColors: string[] = colorThemes.flatMap((t) => [...t.shades]);

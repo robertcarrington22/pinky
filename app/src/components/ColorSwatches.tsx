@@ -1,11 +1,11 @@
 // "Your color on friends' maps": one main color, then a shade of it. The top row is the main
 // colors; picking one keeps your shade position, so your face updates right away. The row
 // under it is that color's shades, light to dark, and the chosen one carries a check.
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/Glyph';
 import { luminance } from '@/lib/heat';
-import { colorThemes, MAIN_SHADE, onColor, personColorNames, SHADES, usePalette } from '@/theme';
+import { colorThemes, MAIN_ORDER, MAIN_SHADE, onColor, personColorNames, SHADES, usePalette } from '@/theme';
 
 export function ColorSwatches({ value, onChange }: { value: number; onChange: (i: number) => void }) {
   const p = usePalette();
@@ -14,8 +14,9 @@ export function ColorSwatches({ value, onChange }: { value: number; onChange: (i
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.row} accessibilityRole="tablist">
-        {colorThemes.map((t, ti) => {
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mains} accessibilityRole="tablist">
+        {MAIN_ORDER.map((ti) => {
+          const t = colorThemes[ti];
           const on = ti === main;
           return (
             <Pressable
@@ -30,7 +31,7 @@ export function ColorSwatches({ value, onChange }: { value: number; onChange: (i
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
       <View style={[styles.row, styles.shades]} accessibilityRole="radiogroup">
         {colorThemes[main].shades.map((c, si) => {
           const index = main * SHADES + si;
@@ -56,6 +57,7 @@ export function ColorSwatches({ value, onChange }: { value: number; onChange: (i
 const styles = StyleSheet.create({
   wrap: { gap: 12, marginTop: 2 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  mains: { gap: 4, paddingRight: 8 },
   ring: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   main: { width: 30, height: 30, borderRadius: 15, borderWidth: StyleSheet.hairlineWidth },
   shades: { gap: 9 },
