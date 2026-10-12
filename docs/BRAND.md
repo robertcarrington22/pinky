@@ -5,7 +5,8 @@
 ## Status
 
 - **Name: Pinky** (Robert's decision, Oct 10). The logo is `Pinky.` with a capital P, all in ink, period included. In running copy the voice stays lowercase ("pinky swear you'll go").
-- **Before launch:** a live App Store app called "Pinky: Make New Friends" (a video app for meeting people) exists. We still need a trademark search in our category, the App Store title `pinky: nyc places map`, and handles like @pinky.nyc.
+- **Before launch:** a live App Store app called "Pinky: Make New Friends" (a video app for meeting people) exists. We still need a trademark search in our category and handles like @pinky.nyc.
+- **App Store listing (Robert, Oct 12, 2026):** name **Pinky**, subtitle **Places worth remembering**. No "NYC" or "map" in either: Pinky grows past New York, and the map is a feature, not the purpose. If "Pinky" is taken: name `Pinky: Worth Remembering`. City and feature keywords go in the hidden keyword field.
 - **The app is named Pinky** (display name, permission prompts, first run, share text, alerts, "Pinky+"), Oct 11, 2026. Internal ids stay `places` (bundle id `com.robertcarrington.places`, slug, URL scheme) so TestFlight, EAS and links keep working.
 
 ## Who and what
