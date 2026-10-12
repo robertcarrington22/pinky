@@ -9,16 +9,17 @@ import { applePriority } from '@/lib/score';
 import { longitudeDeltaForZoom, zoomFromLongitudeDelta } from '@/lib/geo';
 import type { Palette } from '@/theme';
 
-import { GHOST_DOT, GhostMarker } from './GhostMarker';
-import { BUBBLE_BOX, NeighborhoodBubble, bubbleAnchor, bubbleBox } from './NeighborhoodBubble';
-import { MARKER_CENTER_OFFSET, PlaceMarker, markerAnchor } from './PlaceMarker';
+import { GhostMarker } from './GhostMarker';
+import { BUBBLE_BOX, NeighborhoodBubble } from './NeighborhoodBubble';
+import { PlaceMarker } from './PlaceMarker';
 import { androidMutedStyle } from './androidStyle';
 import type { LayerEntry, PlacesMapHandle, PlacesMapProps } from './types';
 
 const SCREEN_W = Dimensions.get('window').width;
 const RAD = Math.PI / 180;
 // Ghost dots: the dot over an 18 pt label; Apple Maps centers the view, so shift down half the label.
-const GHOST_CENTER_OFFSET = { x: 0, y: 9 };
+/** Every marker view is built with its point at the exact center (`centered`), so one anchor fits all. */
+const CENTER = { x: 0.5, y: 0.5 };
 
 function regionFor(center: { latitude: number; longitude: number }, zoom: number): Region {
   const lngDelta = longitudeDeltaForZoom(zoom, SCREEN_W);
@@ -150,13 +151,12 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
           <Marker
             key={`g:${g.id}`}
             coordinate={g.coord}
-            anchor={{ x: 0.5, y: GHOST_DOT / 2 / (GHOST_DOT + 18) }}
-            centerOffset={GHOST_CENTER_OFFSET}
+            anchor={CENTER}
             onPress={() => props.onPressGhost(g)}
             displayPriority={i < 2 || g.id === props.pickedGhostId ? 'required' : 'high'}
             zIndex={g.id === props.pickedGhostId ? 1500 : 900 - i}
           >
-            <GhostMarker poi={g} palette={palette} picked={g.id === props.pickedGhostId} />
+            <GhostMarker poi={g} palette={palette} picked={g.id === props.pickedGhostId} centered />
           </Marker>
         ))}
         {draftPin && (
@@ -164,7 +164,7 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
             coordinate={draftPin}
             draggable
             onDragEnd={(e) => props.onDraftMoved(e.nativeEvent.coordinate)}
-            anchor={{ x: 0.5, y: 0.5 }}
+            anchor={CENTER}
             displayPriority="required"
           >
             <DraftPin palette={palette} />
@@ -190,8 +190,7 @@ const LayerMarker = memo(function LayerMarker({
     return (
       <Marker
         coordinate={entry.coord}
-        anchor={bubbleAnchor(entry.bubble)}
-        centerOffset={{ x: 0, y: -bubbleBox(entry.bubble.count).height / 2 }}
+        anchor={CENTER}
         onPress={() => onPressBubble(entry.bubble)}
         displayPriority="required"
         style={{ width: BUBBLE_BOX }}
@@ -203,8 +202,7 @@ const LayerMarker = memo(function LayerMarker({
   return (
     <Marker
       coordinate={entry.coord}
-      anchor={markerAnchor(entry.item, entry.selected, entry.scale)}
-      centerOffset={MARKER_CENTER_OFFSET}
+      anchor={CENTER}
       onPress={() => onPressPlace(entry.item.place.id)}
       displayPriority={entry.item.role === 'context' ? 'low' : applePriority(Math.max(entry.item.priority, 75))}
       opacity={entry.opacity}
@@ -217,6 +215,7 @@ const LayerMarker = memo(function LayerMarker({
         selected={entry.selected}
         ownerColor={entry.ownerColor}
         scale={entry.scale}
+        centered
       />
     </Marker>
   );

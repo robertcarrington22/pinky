@@ -120,6 +120,7 @@ function Label({ children }: { children: string }) {
 
 export default function Home() {
   const p = usePalette();
+  const { active: plusActive } = usePlus();
   const insets = useSafeAreaInsets();
   const bottom = useTabBarHeight();
   const meId = useStore((s) => s.meId);
@@ -385,17 +386,20 @@ export default function Home() {
                       {e.friend ? `${e.friend.name}’s ${formatScore(e.friend.score)} is there: ${e.friend.place}.` : `Next to ${e.next}, where you’ve been.`}
                     </Text>
                   </View>
-                  {/* Pinky+ plans a first afternoon there; the row itself shows the neighborhood. */}
-                  <Pressable
-                    onPress={() => openOnMap({ ask: `A first afternoon in ${e.hood.name}: somewhere to start, somewhere to eat` })}
-                    hitSlop={8}
-                    style={({ pressed }) => [styles.planHere, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Plan an afternoon in ${e.hood.name}`}
-                  >
-                    <Icon name="creation" size={14} color={p.ink} />
-                    <Text style={[styles.planHereText, { color: p.ink }]}>Plan it</Text>
-                  </Pressable>
+                  {/* Pinky+ plans a first afternoon there, shown only once you subscribe (Robert,
+                      Oct 12, 2026). The row itself always shows the neighborhood. */}
+                  {(!PAYWALL_ON || plusActive) && (
+                    <Pressable
+                      onPress={() => openOnMap({ ask: `A first afternoon in ${e.hood.name}: somewhere to start, somewhere to eat` })}
+                      hitSlop={8}
+                      style={({ pressed }) => [styles.planHere, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Plan an afternoon in ${e.hood.name}`}
+                    >
+                      <Icon name="creation" size={14} color={p.ink} />
+                      <Text style={[styles.planHereText, { color: p.ink }]}>Plan it</Text>
+                    </Pressable>
+                  )}
                 </Pressable>
               ))}
             </>

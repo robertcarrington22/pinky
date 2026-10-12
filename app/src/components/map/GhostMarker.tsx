@@ -10,21 +10,26 @@ import { categoryColor, type Palette } from '@/theme';
 
 export const GHOST_WIDTH = 124;
 export const GHOST_DOT = 22;
+/** Room for the name under the dot (and, on iPhone, the same empty band above it). */
+const GHOST_LABEL_H = 18;
 
 export const GhostMarker = memo(function GhostMarker({
   poi,
   palette,
   picked,
   showLabel = true,
+  centered = false,
 }: {
   poi: Poi;
   palette: Palette;
   picked: boolean;
   showLabel?: boolean;
+  /** iPhone: a fixed-height view with the dot as its exact center, so it stays on its spot. */
+  centered?: boolean;
 }) {
   const c = categoryColor[poi.category];
   return (
-    <View style={styles.root} pointerEvents="box-none">
+    <View style={[styles.root, centered && { height: GHOST_DOT + GHOST_LABEL_H * 2, paddingTop: GHOST_LABEL_H }]} pointerEvents="box-none">
       <View
         style={[
           styles.dot,

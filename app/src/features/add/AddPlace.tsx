@@ -329,6 +329,19 @@ const styles = StyleSheet.create({
   photoSpotText: { fontSize: 13 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth },
   hint: { flex: 1, fontSize: 12.5, lineHeight: 16 },
-  save: { height: 46, paddingHorizontal: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  saveText: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
+  // Save is the one big thing on the sheet (Robert, Oct 12, 2026: "stand out… make it bigger").
+  save: {
+    height: 56,
+    minWidth: 164,
+    paddingHorizontal: 30,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  saveText: { fontSize: 18, fontWeight: '600', letterSpacing: -0.2 },
 });

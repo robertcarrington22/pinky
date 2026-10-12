@@ -51,6 +51,8 @@ function looksLikeQuestion(q: string): boolean {
 // Until we know where you are: all of New York. The map flies to you the moment it can,
 // so opening the app is the city closing in on where you're standing.
 const FALLBACK: CameraState = { center: { latitude: 40.728, longitude: -73.965 }, zoom: 11.4 };
+/** Where the map opens on you (and the locate button goes): street level, your block's places visible. */
+const HOME_ZOOM = 17;
 
 export default function MapScreen() {
   const p = usePalette();
@@ -156,8 +158,9 @@ export default function MapScreen() {
     setHoodId((prev) => (prev === n ? prev : n));
   }, []);
 
-  // Open on you, close enough to see the places around you: straight to where the phone
-  // last knew you were, then onto a fresh fix if you've moved since.
+  // Open on you at street level, close enough to press and hold right where you're standing
+  // (Robert, Oct 12, 2026): straight to where the phone last knew you were, then onto a fresh
+  // fix if you've moved since.
   const flewHome = useRef(false);
   // Once you've pressed, opened or searched something, the camera is yours: a late GPS fix
   // never yanks it away.
@@ -169,12 +172,12 @@ export default function MapScreen() {
       const first = await locGlance();
       if (first && !tookOver.current) {
         flewHome.current = true;
-        map.current?.flyTo(first, { zoom: 15.4 });
+        map.current?.flyTo(first, { zoom: HOME_ZOOM });
       }
       const f = await locFix();
       if (f && !tookOver.current && (!first || distanceM(first, f.coord) > 60)) {
         flewHome.current = true;
-        map.current?.flyTo(f.coord, { zoom: 15.4 });
+        map.current?.flyTo(f.coord, { zoom: HOME_ZOOM });
       }
     })().catch(() => undefined);
   }, [locStatus, locFix, locGlance]);
@@ -320,13 +323,13 @@ export default function MapScreen() {
     setLocating(false);
     if (!f) return;
     if (dropAfterAllow.current) onLongPress(f.coord);
-    else map.current?.flyTo(f.coord, { zoom: 15.4 });
+    else map.current?.flyTo(f.coord, { zoom: HOME_ZOOM });
   };
 
   const locate = async () => {
     if (loc.status !== 'granted') return needLocation(false);
     const f = await loc.fix();
-    if (f) map.current?.flyTo(f.coord, { zoom: Math.max(zoom, 15.4), pitch: is3d ? 55 : 0 });
+    if (f) map.current?.flyTo(f.coord, { zoom: Math.max(zoom, HOME_ZOOM), pitch: is3d ? 55 : 0 });
   };
 
   const askable = loc.status === 'undetermined' || (loc.status === 'denied' && loc.canAskAgain);
@@ -381,6 +384,12 @@ export default function MapScreen() {
     setAskPicks([]);
     setAsk({ question, key: Date.now(), near: cameraCenter.current });
     sheet.current?.snapToIndex(1);
+  };
+  // Picking what's here moves the pin to that place's own coordinates; the map follows, so
+  // you see the pin settle on the real spot above the sheet.
+  const pick = (poi: Poi | null) => {
+    setPicked(poi);
+    if (poi) map.current?.flyTo(poi.coord, { offsetY: halfOffset });
   };
   const closePaywall = () => {
     setPaywall(null);
@@ -470,7 +479,7 @@ export default function MapScreen() {
         }
         pickedGhostId={picked?.id ?? null}
         onPressGhost={(poi) => {
-          if (draft) return setPicked((cur) => (cur?.id === poi.id ? null : poi));
+          if (draft) return pick(picked?.id === poi.id ? null : poi);
           // An assistant pick: open it if it's yours, otherwise start adding it.
           if (poi.placeId) return select(poi.placeId);
           startDraft(poi.coord, poi);
@@ -597,7 +606,7 @@ export default function MapScreen() {
                 setLookTry((n) => n + 1);
               }}
               picked={picked}
-              onPick={setPicked}
+              onPick={pick}
               onCancel={closeCard}
               onBar={setAddBar}
               onWrite={() => sheet.current?.snapToIndex(2)}

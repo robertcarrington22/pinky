@@ -40,13 +40,12 @@ export function markerSize(item: MapItem, selected = false, scale = 1): number {
  */
 const MIN_ICON = 11;
 
-/** Where the coordinate sits inside the marker view (center of the circle). */
 /**
- * The same thing for Apple Maps, which ignores `anchor` and centers the whole marker view
- * on the coordinate: shift the view down by half the label so the circle sits on the spot.
+ * Where the coordinate sits inside the marker view (center of the circle), for the web map.
+ * iPhone uses `centered` instead: an empty band the label's height above the circle makes the
+ * circle the exact middle of the view, so the pin sits on its spot at every zoom whether
+ * Apple Maps centers the view or honors an anchor (an offset nudge drifted as you zoomed).
  */
-export const MARKER_CENTER_OFFSET = { x: 0, y: LABEL_H / 2 };
-
 export function markerAnchor(item: MapItem, selected = false, scale = 1) {
   const s = markerSize(item, selected, scale);
   return { x: 0.5, y: s / 2 / (s + LABEL_H) };
@@ -60,9 +59,11 @@ type Props = {
   ownerColor?: string;
   /** 1 close in; smaller as you zoom out. */
   scale?: number;
+  /** iPhone: balance the label with an empty band above, so the circle is the view's center. */
+  centered?: boolean;
 };
 
-export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel, selected, ownerColor, scale = 1 }: Props) {
+export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel, selected, ownerColor, scale = 1, centered = false }: Props) {
   const size = markerSize(item, selected, scale);
   const dot = size < MIN_ICON;
   const cat = categoryColor[item.place.category];
@@ -135,7 +136,7 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
           : item.myScore !== null ? formatScore(item.myScore) : '';
 
   return (
-    <View style={[styles.root, { height: size + LABEL_H }]} pointerEvents="box-none">
+    <View style={[styles.root, { height: size + LABEL_H * (centered ? 2 : 1), paddingTop: centered ? LABEL_H : 0 }]} pointerEvents="box-none">
       <View
         style={[
           styles.circle,
