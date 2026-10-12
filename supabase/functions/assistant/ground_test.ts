@@ -1,4 +1,4 @@
-// npx deno@2 test supabase/functions/assistant/ground_test.ts
+// npx deno@2 test --allow-read supabase/functions/assistant/ground_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
 
 import { anchorClaims, type Fact, friendClaims, groundPick, inNyc, walkMinutes, yourClaims } from "./ground.ts";

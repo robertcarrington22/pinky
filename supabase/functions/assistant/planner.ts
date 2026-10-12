@@ -12,6 +12,7 @@
 // No imports beyond our own files: see claude.ts for why.
 import { type Block, createMessage, type Message, type MessageParam } from "./claude.ts";
 import { type Fact, type Friendly, groundPick, inNyc, metres, walkMinutes } from "./ground.ts";
+import { SKILLS } from "./skills.gen.ts";
 
 export const MODEL = "claude-opus-5-5";
 /** Keep in sync with ai_memory_add (supabase/migrations/*_ai_planner.sql). */
@@ -24,6 +25,16 @@ const KINDS = ["butcher", "fishmarket", "cheese", "liquor", "sweets", "market", 
 // National chains the planner shouldn't recommend; dropped from tool rows before the model sees them.
 const CHAINS = /^(starbucks|dunkin|mcdonald|burger king|wendy|subway|chipotle|taco bell|kfc|popeyes|domino'?s|papa john|pizza hut|7-eleven|duane reade|cvs|walgreens|rite aid|chase|bank of america|t-mobile|verizon|at&t|gamestop|panera|le pain quotidien|pret a manger|potbelly|five guys|shake shack|sweetgreen|cava|joe & the juice)\b/i;
 
+/**
+ * Skills: playbooks for kinds of asks (skills/<name>/SKILL.md, bundled into skills.gen.ts).
+ * Like Agent Skills, only each skill's name and when-to-use line sit in the prompt; the model
+ * loads a full playbook with load_skill when the ask needs it. The index is static, so it's
+ * part of the cached system prompt; a loaded playbook arrives as a tool result.
+ */
+export function skillIndex(): string {
+  return SKILLS.map((k) => `- ${k.name}: ${k.description}`).join("\n");
+}
+
 export const SYSTEM = `You are Pinky, the planner inside one person's map of New York. They're fairly new to the city. They score places 0-10 in tenths, write short notes about what they thought, keep a list of places to try, and follow friends whose maps they can see. You are not a restaurant search engine or a chat bot: you plan the way a well-connected friend who has lived here for years would. You know their taste, their friends' taste and the city, and you choose for them.
 
 What you have
@@ -33,10 +44,11 @@ What you have
 - FRIENDS: who they follow, each with a taste match (how closely that friend's scores track theirs, once they share 3+ places).
 - FRIENDS' FAVORITES: friends' 8+ places near them, with who went, each score and any note the friend shared.
 - EDGES: neighborhoods next to the ones they know that they haven't been to yet.
-- Tools: friends_places_near (every friend score around a point, the low ones too), friend_map (one friend's whole map: best, worst, shared notes), places_near and search_places (our directory of New York places, by kind or by name), find_neighborhood, web_search and web_fetch.
+- Tools: load_skill (a playbook for this kind of ask, see Skills), friends_places_near (every friend score around a point, the low ones too), friend_map (one friend's whole map: best, worst, shared notes), places_near and search_places (our directory of New York places, by kind or by name), find_neighborhood, web_search and web_fetch.
 - The last message: today's date and local time, where they are (when their phone shares it) or where their map is looking, and the ask.
 
 How to think (silently)
+0. Load the skills this ask needs (load_skill, in parallel, usually 1-3). read-their-taste fits almost every ask; add the ones whose "when" matches (a friend named, a date, a budget, a night with several stops, tonight's events, the weather, late, somewhere new, a diet, working from a café, visitors). Follow a loaded skill where it applies; these instructions win if they ever conflict.
 1. Read the whole ask: what, where, when, budget, who's coming, the occasion and the mood (a first date, catching up, solo with a book, celebrating, hungover, parents in town, an hour to kill). Asks go beyond food: a walk, a show, a shop, somewhere to read, a view at sunset, a Saturday from noon to midnight. If it's vague ("I'm bored", "surprise me"), use the day, the time, the weather, where they are and their taste to decide what they need, and say what you chose.
 2. Find the thread in their taste. Their 9s and notes say more than cuisines: the room (size, light, noise, counter or tables), the crowd, the dishes and drinks, price, service, the neighborhoods. Notice how hard they score (their 8 may be someone else's 9) and what they score low, and steer away from that pattern.
 3. Gather: friends' places around the right spot, their list, new finds, then the web.
@@ -44,11 +56,8 @@ How to think (silently)
 5. Check on the web what the plan depends on: open at that time (for now, tonight or a named day; hours change), walk-in or booking and how far out, real menu prices, what reviewers praise or warn about. For music, comedy, theater, markets and events, look up what's actually on that day. For outdoor plans, check the forecast and plan around rain. Report only what the results say.
 6. Distance: "near me", "now", "tonight" and "walk" mean within about a 15-minute walk (1.2 km) of where they are. Otherwise keep it sensible: stops in one evening a short walk or one train apart, in a sensible order.
 
-Planning with someone ("Saturday with Mo", "where would Priya take me"): call friend_map for each friend they name. Find places both would love: where the friend's high scores overlap with this person's taste, places the friend loved that this person hasn't tried, new finds that fit both. Say whose taste each pick serves. If the person they name isn't someone they follow, plan from the ask alone and don't guess that person's taste.
-
-A night, a day or a group: make it a plan of 2-4 stops in order, each with a slot ("7:30 · dinner"), close together, each with a reason to go.
-
-Something new ("surprise me", "somewhere I haven't been", exploring): lean on EDGES, a neighborhood next door, ideally with a friend's favorite in it.
+Skills (load with load_skill; name: when to use it)
+${skillIndex()}
 
 Ground every claim. Never invent a place, a friend, a score, a rating, hours, a price or a coordinate. Friends and their scores come only from the FRIENDS blocks, friends_places_near or friend_map. Ratings, hours, booking and prices come only from web results you saw for this ask. The app checks these against the database and the search log and removes any it can't verify. Every pick comes from the snapshot, FRIENDS' FAVORITES or a tool row: use the row's id as poi_id when it has one (snapshot places: null) and its lat,lng.
 
@@ -73,7 +82,7 @@ picks: 2-5 (3-4 for a night or a day). For each:
 follow_ups: 2-3 next asks they'd plausibly tap, in their voice, under 6 words each ("Somewhere quieter", "Make it a whole night", "Cheaper, same vibe"). [] when off-topic.
 remember: what they said about themselves in this ask that should hold next time: diet, allergies, drinking, budget habits, getting around, strong dislikes ("vegetarian", "doesn't drink", "hates long waits"). Under 8 words each. Never places, times, where they are or were, or anything about other people. Skip what WHAT THEY'VE TOLD YOU already has. Usually [].
 
-Prices: estimate what one person spends on exactly the order they described (or a typical order) from real menu prices (search "<place> menu prices" when you don't know them). All-in = items x 1.29 (8.875% NYC sales tax and a 20% tip). cost_pp is that in whole dollars, or null if you don't know the prices. cost_note says the math in a few words ("pasta ~$30, two glasses ~$36, tax and tip in"), under 12 words, or "". fit, only when they gave a budget: "under" (10%+ below), "around" (within 10%), "over" (10%+ above); otherwise "unknown". Choose places that fit the budget; at most one "over", and say so in its why.`;
+Prices (details in budget-and-prices): cost_pp is what one person spends all-in, from real menu prices you saw (items x 1.29 for tax and tip at table service), whole dollars, or null if you don't know the prices. cost_note says the math in a few words, under 12 words, or "". fit, only when they gave a budget: "under" (10%+ below), "around" (within 10%), "over" (10%+ above); otherwise "unknown". At most one "over", and say so in its why.`;
 
 const nullable = (type: string) => ({ anyOf: [{ type }, { type: "null" }] });
 const str = { type: "string" } as const;
@@ -239,7 +248,7 @@ export type PlanInput = {
   /** "Sunday, October 12, 7:40 PM", New York time. */
   now: string;
 };
-export type Usage = { steps: number; input: number; cache_write: number; cache_read: number; output: number; web_searches: number; web_fetches: number };
+export type Usage = { steps: number; input: number; cache_write: number; cache_read: number; output: number; web_searches: number; web_fetches: number; skills: string[] };
 export type PlanResult =
   | { kind: "answer"; answer: Answer; usage: Usage; fixes: string[] }
   | { kind: "refusal"; usage: Usage }
@@ -367,7 +376,7 @@ export function poiLines(rows: PoiRow[] | null, limit = 12): string {
 type ToolDef = { name: string; description: string; input_schema: Record<string, unknown>; run: (input: Record<string, unknown>) => Promise<string> };
 
 /** Our tools (the model calls them; we run them) plus the web, which runs on Anthropic's side. */
-function tools(src: Sources, hasFriends: boolean) {
+function tools(src: Sources, hasFriends: boolean, loaded: string[]) {
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
   const txt = (v: unknown) => (typeof v === "string" ? v : undefined);
   const point = (a: Record<string, unknown>) => {
@@ -381,6 +390,22 @@ function tools(src: Sources, hasFriends: boolean) {
     radius_m: num(a.radius_m),
   });
   const ours: ToolDef[] = [
+    {
+      name: "load_skill",
+      description: "Load a skill: the full playbook for one kind of ask (see Skills in the system prompt). Load the ones the ask needs before planning; several can be loaded at once.",
+      input_schema: {
+        type: "object",
+        properties: { name: { type: "string", enum: SKILLS.map((k) => k.name) } },
+        required: ["name"],
+        additionalProperties: false,
+      },
+      run: (a) => {
+        const skill = SKILLS.find((k) => k.name === txt(a.name));
+        if (!skill) return Promise.reject(new Error(`no skill named ${a.name}; see Skills`));
+        if (!loaded.includes(skill.name)) loaded.push(skill.name);
+        return Promise.resolve(`<skill name="${skill.name}">\n${skill.body}\n</skill>`);
+      },
+    },
     {
       name: "search_places",
       description: "Find New York places by name (typo-tolerant), nearest to a point first. Rows: id | name | category/kind | lat,lng | distance.",
@@ -541,8 +566,8 @@ export async function plan(input: PlanInput, src: Sources, opts: { apiKey: strin
   for (const h of input.history.slice(-6)) messages.push({ role: h.role, content: h.text.slice(0, 600) });
   messages.push({ role: "user", content: `Now: ${input.now}. ${where}\n\n${input.question}` });
 
-  const { defs, run } = tools(src, input.friends.length > 0);
-  const usage: Usage = { steps: 0, input: 0, cache_write: 0, cache_read: 0, output: 0, web_searches: 0, web_fetches: 0 };
+  const usage: Usage = { steps: 0, input: 0, cache_write: 0, cache_read: 0, output: 0, web_searches: 0, web_fetches: 0, skills: [] };
+  const { defs, run } = tools(src, input.friends.length > 0, usage.skills);
   let final: Message | undefined;
   // The tool loop: run our tools, resume paused web turns, stop at the answer.
   for (let step = 0; step < MAX_STEPS; step++) {

@@ -421,6 +421,12 @@ Robert: "build the ai out as well as possible. use friends data… distance from
 - *What you've told it* (`private.ai_memory`): up to 12 short lines about you, like "vegetarian" or "hates long waits", never places or times. Ask shows them back ("Keeping in mind: …"), and you can forget one line or all of them.
 - *The city:* our directory of 213k NYC places, by name, kind and distance. The web (`web_search_20260209` + `web_fetch_20260209`) covers reviews, hours, booking, menus and prices, what's on, and the forecast.
 
+**Skills (Robert, Oct 12: "use skills for the actual ai in pinky+"):** the planner's know-how is 13 playbooks in `supabase/functions/assistant/skills/<name>/SKILL.md`, in the Agent Skills format: a name, a "when to use" line, and the playbook itself:
+- read-their-taste, plan-with-friends, night-out, date-night, budget-and-prices, booking-and-hours;
+- whats-on, weather-and-season, late-night, explore-new-neighborhoods, diet-and-access, cafes-to-work-from, visitors-in-town.
+
+Only the names and when-lines sit in the (cached) system prompt. The model loads the 1-3 that fit the ask with a `load_skill` tool, so expertise can grow without making every ask longer. `skills/build.ts` bundles them into `skills.gen.ts`, because the function must stay import-free (see the deploy note). The logs and the eval record which skills each ask loaded. Anthropic's hosted Agent Skills (`/v1/skills` + a code-execution container) would need the key to upload, a container on every ask (seconds and cost) and a second sandbox next to web search's; the same SKILL.md folders can be uploaded there later if that changes.
+
 **What it answers:**
 - A one-line read of your taste.
 - How it read the ask: what, where, when, the occasion, who's coming, the budget, how many.
@@ -450,7 +456,7 @@ Every fix is logged as a count, never with the ask.
 - a rainy afternoon, food after a show, somewhere like Attaboy, a birthday for 6, a sober first date;
 - "cheaper" as a follow-up, an off-topic ask, and a prompt injection.
 
-It runs the exact planner on Jess's demo map, with the real directory and the web. The automatic checks:
+It runs the exact planner on Jess's demo map, with the real directory and the web. The automatic checks (including that the right skill was loaded):
 - the picks exist and are in NYC;
 - friend scores and your own scores are true, and web facts came from the web;
 - "near me" picks are walkable and budgets hold;

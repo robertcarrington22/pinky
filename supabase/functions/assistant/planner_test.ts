@@ -1,4 +1,4 @@
-// npx deno@2 test supabase/functions/assistant/
+// npx deno@2 test --allow-read supabase/functions/assistant/
 // The planner's loop end to end with a scripted model (fetch is faked): our tool runs, a
 // paused web turn resumes, the answer is parsed, enriched from the sources and grounded.
 import { assertEquals } from "jsr:@std/assert@1";
@@ -19,7 +19,7 @@ const answer = {
 };
 
 const script = [
-  { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t1", name: "friend_map", input: { name: "Mo" } }, { type: "tool_use", id: "t2", name: "places_near", input: { lat: "oops" } }] },
+  { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t0", name: "load_skill", input: { name: "plan-with-friends" } }, { type: "tool_use", id: "t1", name: "friend_map", input: { name: "Mo" } }, { type: "tool_use", id: "t2", name: "places_near", input: { lat: "oops" } }] },
   { stop_reason: "pause_turn", content: [{ type: "server_tool_use", id: "s1", name: "web_search", input: { query: "lucali hours" } }] },
   { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(answer) }] },
 ];
@@ -69,8 +69,11 @@ Deno.test("plan: tool loop, pause, parse, enrich, ground", async () => {
     // Our tool ran with the model's input; the bad one came back as an error, not a crash.
     assertEquals(asked, ["Mo"]);
     const toolResults = sent[1].messages.at(-1)!.content as { tool_use_id: string; is_error?: boolean; content: string }[];
-    assertEquals(toolResults.map((r) => [r.tool_use_id, !!r.is_error]), [["t1", false], ["t2", true]]);
-    assertEquals(toolResults[0].content.includes("taste match 84%"), true);
+    assertEquals(toolResults.map((r) => [r.tool_use_id, !!r.is_error]), [["t0", false], ["t1", false], ["t2", true]]);
+    // A skill comes back as its playbook; only names and when-to-use lines are in the prompt.
+    assertEquals(toolResults[0].content.startsWith('<skill name="plan-with-friends">'), true);
+    assertEquals(res.usage.skills, ["plan-with-friends"]);
+    assertEquals(toolResults[1].content.includes("taste match 84%"), true);
     // The paused turn went back as the last assistant message.
     assertEquals(sent[2].messages.at(-1)!.role, "assistant");
     assertEquals(res.usage.steps, 3);

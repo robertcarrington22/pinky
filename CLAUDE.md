@@ -31,7 +31,7 @@ npm run check          # all three; run before calling anything done
 npx expo install <pkg> # always, never npm install for RN/Expo packages
 ```
 
-Ask Pinky (from `supabase/functions/assistant/`): `npx deno@2 check index.ts`, `npx deno@2 test`; eval: `npx deno@2 run -A eval/run.ts --dry`. Skills `pinky-ai` and `pinky-ai-eval` (.claude/skills) cover deploys, privacy rules and the eval.
+Ask Pinky (from `supabase/functions/assistant/`): `npx deno@2 check index.ts`, `npx deno@2 test --allow-read`; eval: `npx deno@2 run -A eval/run.ts --dry`. Skills `pinky-ai` and `pinky-ai-eval` (.claude/skills) cover deploys, privacy rules and the eval.
 
 Database (needs Docker + Supabase CLI): `supabase start`, `supabase db reset`, `supabase test db`, `supabase gen types typescript --local > app/src/data/database.types.ts`.
 

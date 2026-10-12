@@ -13,6 +13,7 @@ A planner, not a chat bot: the user says what they want in plain words and gets 
 |---|---|
 | HTTP door: sign-in, Pinky+ gate (`plus_take`/`plus_refund`), sources from the DB, memory writes | `supabase/functions/assistant/index.ts` |
 | The brain: system prompt, answer schema, context blocks, tools, manual tool loop, enrichment, grounding | `supabase/functions/assistant/planner.ts` |
+| Planner skills: playbooks the model loads with `load_skill` (date night, plan with friends, budget, weather, late night, what's on...) | `supabase/functions/assistant/skills/<name>/SKILL.md` → `skills/build.ts` → `skills.gen.ts` (+ `skills_test.ts`) |
 | Claim checks (friend scores, "your 9.4", web-only facts, NYC bounds, walk) | `supabase/functions/assistant/ground.ts` (+ `ground_test.ts`) |
 | Messages API over fetch (retries, betas) | `supabase/functions/assistant/claude.ts` |
 | PostgREST rpc + auth user over fetch | `supabase/functions/assistant/db.ts` |
@@ -42,8 +43,8 @@ A planner, not a chat bot: the user says what they want in plain words and gets 
 
 Since Oct 12, 2026, this project's deploys fail with "Function deploy failed due to an internal error" on **any remote import** (npm:, jsr:, esm.sh), even a one-line stub. Import-free functions deploy fine. So the function has zero dependencies. Keep it that way, or test an import with a throwaway function first (there's a stray `deploy-check` function from that test).
 
-1. `npx deno@2 check index.ts planner.ts ground.ts claude.ts db.ts` and `npx deno@2 test` in `supabase/functions/assistant/`.
-2. Print each file JSON-escaped (`python -c "import json; print(json.dumps(open(f, encoding='utf-8').read()))"`) and copy it into the Supabase MCP `deploy_edge_function` call: project `trtxtjilbucfbscdftej`, name `assistant`, `verify_jwt: true`, files `index.ts, planner.ts, ground.ts, claude.ts, db.ts`. Don't hand-escape, and keep source files ASCII-safe (use `’` in regexes).
+1. Rebuild skills if any SKILL.md changed (`npx deno@2 run -A skills/build.ts`), then `npx deno@2 check index.ts planner.ts ground.ts claude.ts db.ts` and `npx deno@2 test --allow-read` in `supabase/functions/assistant/`.
+2. Print each file JSON-escaped (`python -c "import json; print(json.dumps(open(f, encoding='utf-8').read()))"`) and copy it into the Supabase MCP `deploy_edge_function` call: project `trtxtjilbucfbscdftej`, name `assistant`, `verify_jwt: true`, files `index.ts, planner.ts, ground.ts, claude.ts, db.ts, skills.gen.ts`. Don't hand-escape, and keep source files ASCII-safe (use `’` in regexes).
 3. `get_edge_function` currently fails ("Failed to retrieve function bundle"), so verify by behavior. POST to `$EXPO_PUBLIC_SUPABASE_URL/functions/v1/assistant` with the publishable key: without `ANTHROPIC_API_KEY` it returns 503 `not_configured`, which proves all the modules loaded. With the key, a signed-in token is needed (401 `sign_in` otherwise).
 4. Never ask Robert to paste the Anthropic key. He sets it with `supabase secrets set ANTHROPIC_API_KEY=...` (or the dashboard: Edge Functions, then Secrets).
 
@@ -66,3 +67,11 @@ Afterwards, check that no fixture rows or pgtap extension are left behind.
 ## Adding a tool
 
 Add a `ToolDef` in `tools()` in planner.ts (with a schema, a description that says what the rows look like, and a `run` that validates input and returns compact lines). Add the source method to `Sources`, wire it in index.ts (service-role rpc scoped to `user.id`) and in eval/run.ts (fixture-backed), and mention it in SYSTEM's "What you have". If it returns friends' data, it needs a SQL function with the same follow and only_me rules, plus a pgTAP test.
+
+## Adding or changing a skill (the planner's know-how)
+
+Write the know-how as a skill, not as more system prompt. Each skill is `supabase/functions/assistant/skills/<name>/SKILL.md`, with `name` (the folder name, kebab-case) and `description` in frontmatter. The description is the "load when..." line the model sees in every ask (400 chars max). Below it goes the playbook (4000 chars max): specific, true in New York, and telling the model what to verify on the web instead of stating facts that go stale. Then:
+1. `npx deno@2 run -A supabase/functions/assistant/skills/build.ts`, which regenerates `skills.gen.ts` (ASCII, import-free).
+2. `npx deno@2 test --allow-read supabase/functions/assistant/` (`skills_test.ts` fails if the bundle is stale or a skill breaks the format).
+3. Add a `skill:<name>` check to an eval question that should load it.
+4. Deploy (including `skills.gen.ts`).

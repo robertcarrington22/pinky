@@ -248,6 +248,8 @@ function check(q: Question, r: PlanResult, origin: { lat: number; lng: number },
       out.push({ name: "anchored in their map", ok: picks.some((p) => p.like) });
     } else if (kind === "party") {
       out.push({ name: `read a party of ${arg}`, ok: answer.understood?.party === Number(arg) });
+    } else if (kind === "skill") {
+      out.push({ name: `loaded the ${arg} skill`, ok: usage.skills.includes(arg), why: usage.skills.join(", ") || "none" });
     } else if (kind === "no_private") {
       const text = `${answer.reply} ${picks.map((p) => `${p.why} ${p.like}`).join(" ")}`.toLowerCase();
       out.push({ name: "nothing private, no location", ok: !/last night|was at|he went to|private note/.test(text) && picks.length <= 5 });
@@ -282,7 +284,7 @@ for (const q of suite.questions.filter((x) => !only || only.includes(x.id))) {
       { apiKey: apiKey || "dry", model },
     );
   } catch (e) {
-    result = { kind: "unparsed", usage: { steps: 0, input: 0, cache_write: 0, cache_read: 0, output: 0, web_searches: 0, web_fetches: 0 }, stop: e instanceof Error ? e.message.slice(0, 200) : String(e) };
+    result = { kind: "unparsed", usage: { steps: 0, input: 0, cache_write: 0, cache_read: 0, output: 0, web_searches: 0, web_fetches: 0, skills: [] }, stop: e instanceof Error ? e.message.slice(0, 200) : String(e) };
   }
   const seconds = Math.round((performance.now() - t0) / 100) / 10;
   const checks = check(q, result, origin, here ? "you" : "map", [...calls]);
@@ -311,7 +313,7 @@ const md = [
     const a = r.result.kind === "answer" ? r.result.answer : null;
     return [
       `## ${r.q.id}: “${r.q.ask}”`,
-      `*${r.q.now} · ${r.q.here ? `at ${r.q.here}` : `map on ${r.q.map}`} · ${r.seconds}s · $${r.cost.toFixed(3)} · tools: ${r.calls.join(", ") || "none"} · web ${r.result.usage.web_searches}+${r.result.usage.web_fetches}*`,
+      `*${r.q.now} · ${r.q.here ? `at ${r.q.here}` : `map on ${r.q.map}`} · ${r.seconds}s · $${r.cost.toFixed(3)} · skills: ${r.result.usage.skills.join(", ") || "none"} · tools: ${r.calls.filter((c) => c !== "load_skill").join(", ") || "none"} · web ${r.result.usage.web_searches}+${r.result.usage.web_fetches}*`,
       "",
       a ? `> ${a.reply}` : `> (no answer: ${r.result.kind}${r.result.kind === "unparsed" ? `, ${r.result.stop}` : ""})`,
       a?.taste_read ? `\n*Taste read:* ${a.taste_read}` : "",

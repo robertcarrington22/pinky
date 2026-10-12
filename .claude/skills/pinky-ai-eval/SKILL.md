@@ -49,6 +49,7 @@ Per question:
 - `web`, `list`, `friend:<Name>` (a pick that friend scored 8+), `friend_map` (the tool was called);
 - `budget:<$>` (at most one "over"), `slots`, `vibe`, `occasion`, `category:<c>`, `not_category:<c>`;
 - `edge`, `remember:<word>`, `like`, `party:<n>`, `no_private`.
+- `skill:<name>`: the planner loaded that playbook (the report lists the skills each ask loaded).
 
 ## Add a question
 
