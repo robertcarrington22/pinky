@@ -9,6 +9,7 @@ import type { Person } from '@/lib/types';
 import { EMPTY, api, getState, replaceState } from '../store';
 import { supabase } from './client';
 import { LIVE } from './config';
+import { plus } from '../plus';
 import { photoBytes } from './photoBytes';
 import { remote } from './remote';
 import { PROFILE_COLUMNS, type ProfileRow, refresh, rememberAvatar, signAvatars, startSync, toPerson } from './sync';
@@ -52,6 +53,7 @@ async function settle() {
   }
   set({ status: 'ready' });
   startSync();
+  void plus.refresh();
 }
 
 if (LIVE) {

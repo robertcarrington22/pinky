@@ -1,4 +1,4 @@
-// Plan it (Places+): say what you want in plain words ("Italian in the West Village, $75 a
+// Plan it (Pinky+): say what you want in plain words ("Italian in the West Village, $75 a
 // person for two drinks and an entrée"). The answer shows how it read you (chips), a short
 // reply, and a few picks with an all-in cost per person and whether it fits the budget.
 // Picks land on the map too. Free users get a few plans, then the paywall (data/plus.ts).
@@ -89,9 +89,12 @@ export function AskPanel({ s, near, neighborhood, initialQuestion, onPicks, onSh
     setLoading(true);
     setError(null);
     const snapshot = buildSnapshot({ ...s, lookingAt: near, neighborhood, now: new Date() });
-    const res = await askPlaces(question, snapshot, turns, true);
+    const res = await askPlaces(question, snapshot, turns);
     setLoading(false);
+    void plus.refresh();
     if (!res.ok) {
+      // The server has the last word on Pinky+ (say, free plans used on another phone).
+      if (res.paywall) return onPaywall(question);
       setError(res.message);
       return;
     }

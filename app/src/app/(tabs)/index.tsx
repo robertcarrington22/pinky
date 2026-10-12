@@ -97,7 +97,7 @@ export default function MapScreen() {
   // Ask Places: open state (with an optional question from the search box) and the picks on the map.
   const [ask, setAsk] = useState<{ question?: string; key: number; near: LatLng } | null>(null);
   const [askPicks, setAskPicks] = useState<AskPick[]>([]);
-  // Places+ paywall, with the request that brought you here (so it can carry on after).
+  // Pinky+ paywall, with the request that brought you here (so it can carry on after).
   const [paywall, setPaywall] = useState<{ query?: string } | null>(null);
   // The add sheet's Save, pinned to the bottom of the sheet so it's always in reach.
   const [addBar, setAddBar] = useState<AddBar | null>(null);
@@ -362,7 +362,7 @@ export default function MapScreen() {
       })),
     [askPicks, s],
   );
-  // Planning search is Places+: a few free plans, then the paywall.
+  // AI search is Pinky+: a few free plans, then the paywall.
   const openAsk = (question?: string) => {
     Keyboard.dismiss();
     setQuery('');
@@ -572,7 +572,7 @@ export default function MapScreen() {
             />
           )}
           {mode === 'place' && selectedId && <PlaceCard key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
-          {/* A request, not a name: offer to plan it (Places+). */}
+          {/* A request, not a name: offer to plan it (Pinky+). */}
           {mode === 'search' && looksLikeQuestion(query) && (
             <Pressable onPress={() => openAsk(query)} style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}>
               <Icon name="creation" size={19} color={p.ink} />
