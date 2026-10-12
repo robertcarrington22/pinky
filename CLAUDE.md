@@ -41,7 +41,7 @@ Database (needs Docker + Supabase CLI): `supabase start`, `supabase db reset`, `
 - On iPhone the map is Apple's (muted, POIs hidden) and Apple names the neighborhoods: we only add pins and, zoomed out, bubbles (counts + icons, no names). The web preview's stand-in style is components/map/style.ts (OpenFreeMap tiles; fonts are SDF glyphs from scripts/map in the Storage bucket `map`).
 - Other tabs open things on the map with `openOnMap()` (features/map/openOnMap), never by duplicating map logic.
 - Platform files: `Foo.tsx` is native, `Foo.web.tsx` is the web preview. Keep their props identical (see `components/map/types.ts`).
-- Color encodes one thing per lens; ownership is also encoded by fill/size/label so it reads in grayscale. Person colors are the paper-to-ink neutral ramp in tokens (`personColors`), light to dark.
+- Color encodes one thing per lens; ownership is also encoded by fill/size/label so it reads in grayscale. Person colors: pick a main color, then one of its eight shades, light to dark (`colorThemes` in tokens; Gray, the paper-to-ink ramp, first; no red, no pink). `profiles.color` stores color * 8 + shade. Avatars glow softly in their color.
 - Type is Hedvig Letters (one weight): the serif (`fonts.display`) for place and neighborhood names, big scores and your own words; the sans for everything else. Import `Text`/`TextInput` from `@/components/Text`, never from react-native; hierarchy is size and ink, never bold.
 - Scores are 0.0–10.0 in tenths (you slide to 8.7). Show them with `formatScore`, color them with `heat`/`heatText`; never pink anywhere (the accent is the ink).
 

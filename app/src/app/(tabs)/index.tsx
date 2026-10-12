@@ -164,12 +164,17 @@ export default function MapScreen() {
   const { status: locStatus, fix: locFix, glance: locGlance } = loc;
   useEffect(() => {
     if (locStatus !== 'granted' || flewHome.current) return;
-    flewHome.current = true;
     (async () => {
       const first = await locGlance();
-      if (first && !tookOver.current) map.current?.flyTo(first, { zoom: 15.4 });
+      if (first && !tookOver.current) {
+        flewHome.current = true;
+        map.current?.flyTo(first, { zoom: 15.4 });
+      }
       const f = await locFix();
-      if (f && !tookOver.current && (!first || distanceM(first, f.coord) > 60)) map.current?.flyTo(f.coord, { zoom: 15.4 });
+      if (f && !tookOver.current && (!first || distanceM(first, f.coord) > 60)) {
+        flewHome.current = true;
+        map.current?.flyTo(f.coord, { zoom: 15.4 });
+      }
     })().catch(() => undefined);
   }, [locStatus, locFix, locGlance]);
 
@@ -719,9 +724,9 @@ function SheetBackground({ style }: { style?: StyleProp<ViewStyle> }) {
 
 // Resting, the sheet is just the handle and the search bar, sitting right on the tab bar
 // (Robert, Oct 12, 2026: as far down as possible, no wasted space).
-const HANDLE_H = 16;
+const HANDLE_H = 10;
 const SEARCH_H = 44;
-const SEARCH_GAP = 8;
+const SEARCH_GAP = 6;
 const SHEET_PEEK = HANDLE_H + SEARCH_H + SEARCH_GAP;
 
 const styles = StyleSheet.create({
@@ -738,8 +743,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   searchInput: { flex: 1, fontSize: 16.5, height: SEARCH_H },
-  // 6 + 4 px indicator + 6: a slimmer handle than the default 10 + 4 + 10.
-  handle: { paddingVertical: 6 },
+  // 3 + 4 px indicator + 3 (HANDLE_H): the slimmest handle that still reads as one.
+  handle: { paddingVertical: 3 },
   dropPin: {
     position: 'absolute',
     right: 14,

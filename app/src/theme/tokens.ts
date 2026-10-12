@@ -103,14 +103,27 @@ export const categoryLabel: Record<Category, string> = {
 export const CATEGORIES: Category[] = ['food', 'coffee', 'bar', 'music', 'museum', 'park', 'view', 'shop', 'other'];
 
 /**
- * Person colors, your color on friends' maps: one warm neutral ramp from paper to ink, light
- * to dark (Robert, Oct 12, 2026: "one theme of colors across a palette… light to dark,
- * minimalistic"). It echoes the app's own paper and ink, and stays clear of pink and of the
- * score heat. Ownership is also encoded by fill, size and label, so it reads in grayscale.
- * The index is what profiles.color stores (0..7).
+ * Person colors, your color on friends' maps: one main color, then a shade of it (Robert,
+ * Oct 12, 2026: "fully customizable… one main color followed by a palette option"). Each color
+ * runs eight shades, light to dark, minimal. Gray is the paper-to-ink ramp and comes first,
+ * so colors stored before this keep their meaning. No pink (the logo's period owns it), which
+ * is why there's no red. Ownership is also encoded by fill, size and label, so it reads in
+ * grayscale. profiles.color stores color * SHADES + shade (0..55).
  */
-export const personColors = ['#FFFFFF', '#EDE8DF', '#D8CEBE', '#B7AC9B', '#8E8374', '#6A6052', '#45403A', '#1B1A17'];
-export const personColorNames = ['Paper', 'Bone', 'Sand', 'Stone', 'Taupe', 'Umber', 'Graphite', 'Ink'];
+export const SHADES = 8;
+export const colorThemes = [
+  { name: 'Gray', shades: ['#FFFFFF', '#EDE8DF', '#D8CEBE', '#B7AC9B', '#8E8374', '#6A6052', '#45403A', '#1B1A17'] },
+  { name: 'Blue', shades: ['#F1F5FA', '#D8E4F0', '#B4CBE0', '#88ACCB', '#5E8BB2', '#426E95', '#2E5172', '#1C344F'] },
+  { name: 'Teal', shades: ['#EFF7F6', '#D3E9E7', '#A9D2CE', '#7AB5AF', '#4F958E', '#3A766F', '#2A5853', '#1B3A37'] },
+  { name: 'Green', shades: ['#F2F6F0', '#DCE6D7', '#BCD0B4', '#95B48A', '#6F9663', '#52774A', '#3B5936', '#263A23'] },
+  { name: 'Yellow', shades: ['#FBF6E8', '#F3E6BF', '#E8D18E', '#D9B95E', '#C29A3E', '#9C7A2B', '#75591D', '#4D3A12'] },
+  { name: 'Orange', shades: ['#FAF3EE', '#F0DCCD', '#E2BDA3', '#D09A77', '#B9774F', '#985A36', '#723F24', '#4A2816'] },
+  { name: 'Purple', shades: ['#F5F2F8', '#E3DBEC', '#C9BADB', '#A994C4', '#8A70A8', '#6C5488', '#503D66', '#352843'] },
+] as const;
+/** The shade that stands for each main color in the picker. */
+export const MAIN_SHADE = 4;
+export const personColors: string[] = colorThemes.flatMap((t) => [...t.shades]);
+export const personColorNames: string[] = colorThemes.flatMap((t) => t.shades.map((_, i) => `${t.name}, shade ${i + 1} of ${SHADES}`));
 /** Ink on a person color: dark on pale ones (white, saffron, sky), white on the rest. */
 export const onColor = { dark: '#1B1A17', light: '#FFFFFF' };
 

@@ -1,7 +1,8 @@
 // The first time you land on the map: a short guide to what you can do, one card at a time,
 // floating over the map. Press and hold first (with a ring that fills like a held finger),
-// then tapping a pin, asking for exactly what you want, and a friend's map. Next / Skip;
-// it never comes back once you've finished, skipped, or pressed and held for real.
+// then tapping a pin, asking for exactly what you want, and a friend's map. Next / Skip.
+// You see it once (Robert, Oct 12, 2026): it's retired the moment it first shows, and stays
+// up for that visit until you finish, skip, or press and hold for real.
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -62,6 +63,10 @@ function HoldRing() {
 export function MapGuide({ bottom, onDone }: { bottom: number; onDone: () => void }) {
   const p = usePalette();
   const [i, setI] = useState(0);
+  // Seen once is enough: the next launch won't show it again.
+  useEffect(() => {
+    storage.set(KEY, '1');
+  }, []);
   const card = CARDS[i];
   const last = i === CARDS.length - 1;
 

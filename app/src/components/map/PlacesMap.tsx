@@ -34,8 +34,16 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
   // zoom = k - log2(distance from camera to center), learned from flat frames.
   const k = useRef<number | null>(null);
   const pitch = useRef(0);
+  // Apple Maps drops camera moves sent before it's ready (the first "open on you" among them),
+  // so the latest one waits here and runs on onMapReady.
+  const ready = useRef(false);
+  const pending = useRef<(() => void) | null>(null);
 
   const flyTo: PlacesMapHandle['flyTo'] = (coord, opts) => {
+    if (!ready.current) {
+      pending.current = () => flyTo(coord, opts);
+      return;
+    }
     const zoom = opts?.zoom ?? 16.5;
     const tilt = opts?.pitch ?? 0;
     // Nudge the target up so it sits above the sheet (degrees of latitude per point).
@@ -56,17 +64,23 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
     );
   };
 
+  const fitTo: PlacesMapHandle['fitTo'] = (coords, opts) => {
+    // One place: fly to it rather than letting the map zoom all the way in.
+    if (coords.length === 1) return flyTo(coords[0], { zoom: 16 });
+    if (coords.length === 0) return;
+    if (!ready.current) {
+      pending.current = () => fitTo(coords, opts);
+      return;
+    }
+    map.current?.fitToCoordinates(coords, {
+      edgePadding: { top: 140, left: 60, right: 60, bottom: (opts?.bottomInset ?? 260) + 40 },
+      animated: true,
+    });
+  };
+
   useImperativeHandle(ref, () => ({
     flyTo,
-    fitTo(coords, opts) {
-      // One place: fly to it rather than letting the map zoom all the way in.
-      if (coords.length === 1) return flyTo(coords[0], { zoom: 16 });
-      if (coords.length === 0) return;
-      map.current?.fitToCoordinates(coords, {
-        edgePadding: { top: 140, left: 60, right: 60, bottom: (opts?.bottomInset ?? 260) + 40 },
-        animated: true,
-      });
-    },
+    fitTo,
     setPitch(p) {
       pitch.current = p;
       map.current?.animateCamera({ pitch: p }, { duration: 500 });
@@ -104,6 +118,12 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
         ref={map}
         style={StyleSheet.absoluteFill}
         initialRegion={regionFor(initialCamera.center, initialCamera.zoom)}
+        onMapReady={() => {
+          ready.current = true;
+          const run = pending.current;
+          pending.current = null;
+          run?.();
+        }}
         mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
         customMapStyle={Platform.OS === 'android' ? androidMutedStyle(palette.scheme) : undefined}
         userInterfaceStyle={palette.scheme}
