@@ -4,7 +4,7 @@
 
 ## Status
 
-- **Name: Pinky** (Robert's decision, Oct 10). The logo is `Pinky.` with a capital P and a pink period. In running copy the voice stays lowercase ("pinky swear you'll go").
+- **Name: Pinky** (Robert's decision, Oct 10). The logo is `Pinky.` with a capital P, all in ink, period included. In running copy the voice stays lowercase ("pinky swear you'll go").
 - **Before launch:** a live App Store app called "Pinky: Make New Friends" (a video app for meeting people) exists. We still need a trademark search in our category, the App Store title `pinky: nyc places map`, and handles like @pinky.nyc.
 - **The app is named Pinky** (display name, permission prompts, first run, share text, alerts, "Pinky+"), Oct 11, 2026. Internal ids stay `places` (bundle id `com.robertcarrington.places`, slug, URL scheme) so TestFlight, EAS and links keep working.
 
@@ -32,17 +32,17 @@ Lowercase, short, a little dramatic, never mean. Use the words she uses for dati
 
 Never say: hidden gems, leave a review, check in, your network, location data, curated, vibe-checked, foodie. Score words stay as in `lib/score.ts`.
 
-## Color: a pinky's worth of pink
+## Color: paper and ink, no pink
+
+**No pink (Robert, Oct 12, 2026):** "sharp and sophisticated, something users take seriously". The logo's period is ink. Pink is only a profile color people can pick for themselves. This replaces the pink rows below.
 
 | Token | Hex | Use |
 |---|---|---|
 | paper | `#F6F4F0` | ground (matches app `bg`) |
 | ink | `#1C1A17` | words, buttons (matches app `accent`) |
 | night | `#121214` | dark mode, night posters |
-| pinky | `#FF5C9D` | only the logo dot, the swear mark, the dare's "pinky swear" button and the jinx ring |
-| blush | `#FBD9E6` | stickers and merch only |
 
-Scores stay earth-toned (`lib/heat.ts`); pink never colors a score. The app's "never pink" rule stands except for the two exceptions above, **pending Robert's yes**.
+Scores stay earth-toned (`lib/heat.ts`).
 
 ## Type
 
@@ -50,7 +50,7 @@ Scores stay earth-toned (`lib/heat.ts`); pink never colors a score. The app's "n
 
 ## Logo (decided Oct 10, 2026)
 
-- **Wordmark only, no symbol: `Pinky.`** in **Gloock** (the magazine display serif), capital P, ink on white, period in pinky `#FF5C9D`. The period is the only pink. Switched from Gaegu Bold on Oct 11, 2026 so the logo matches the magazine look inside the app. (Explored and dropped: Nanum Pen Script, Gaegu, all caps.)
+- **Wordmark only, no symbol: `Pinky.`** in **Gloock** (the magazine display serif), capital P, all ink on white, period included (pink retired Oct 12, 2026). Switched from Gaegu Bold on Oct 11, 2026 so the logo matches the magazine look inside the app. (Explored and dropped: Nanum Pen Script, Gaegu, all caps.)
 - **App icon:** the whole wordmark on a white tile, **installed in `app/assets` and `app.json`** (splash and Android adaptive background are white). Files and the generator are in [docs/brand/assets](brand/assets): `pinky-icon-1024.png`, `pinky-icon-dark-1024.png`, Android foreground/background/monochrome, `pinky-splash.png`, `pinky-wordmark.png` (+ `-white`). Regenerate with `python make_icons.py`.
 - Gloock is SIL OFL, so it's free to ship. Long term, have a designer hand-letter the word in this style so the logo is ownable, not a typeable font.
 - Retired: the Hedvig serif wordmark and the "swear" hooks mark from brand book v2.

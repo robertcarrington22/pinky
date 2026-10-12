@@ -1,4 +1,4 @@
-"""Render the Pinky. logo assets: Gloock, capital P, ink on white, pink period.
+"""Render the Pinky. logo assets: Gloock, capital P, all ink on white (period included).
 
 Font: Gloock (SIL Open Font License), the magazine display serif. Run from this folder: python make_icons.py
 """
@@ -7,13 +7,13 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 FONT = "Gloock-Regular.ttf"
 INK = (28, 26, 23, 255)        # #1C1A17, the app's ink
 WHITE = (255, 255, 255, 255)
-PINK = (255, 92, 157, 255)     # #FF5C9D, the only pink
 WORD, DOT = "Pinky", "."   # capital P; Gloock since Oct 11, 2026 (magazine look)
 DOT_SCALE = 1.0                # Gloock's period is already round and big enough
 
 
-def wordmark(height_px, ink=INK, dot=PINK, pad=0.12, font=FONT, dot_scale=DOT_SCALE):
-    """Transparent wordmark whose ink (ascender to descender) spans height_px."""
+def wordmark(height_px, ink=INK, dot=None, pad=0.12, font=FONT, dot_scale=DOT_SCALE):
+    """Transparent wordmark whose ink (ascender to descender) spans height_px. The period is ink too."""
+    dot = ink if dot is None else dot
     size = 1000
     f = ImageFont.truetype(font, size)
     fd = ImageFont.truetype(font, int(size * dot_scale))
@@ -32,7 +32,7 @@ def wordmark(height_px, ink=INK, dot=PINK, pad=0.12, font=FONT, dot_scale=DOT_SC
     return out
 
 
-def tile(size, bg, ink, width_frac, dot=PINK, font=FONT):
+def tile(size, bg, ink, width_frac, dot=None, font=FONT):
     """Square icon: wordmark centered, ink width = width_frac of the tile."""
     probe = wordmark(1000, ink, dot, pad=0, font=font)
     h = round(1000 * (size * width_frac) / probe.width)
@@ -91,7 +91,7 @@ if __name__ == "__main__":
     tile(1024, INK, WHITE, 0.76).convert("RGB").save("pinky-icon-dark-1024.png")
     # Android adaptive: keep the word inside the 66% safe circle
     tile(1024, (0, 0, 0, 0), INK, 0.56).save("pinky-android-foreground.png")
-    tile(1024, (0, 0, 0, 0), INK, 0.56, dot=INK).save("pinky-android-monochrome.png")
+    tile(1024, (0, 0, 0, 0), INK, 0.56).save("pinky-android-monochrome.png")
     Image.new("RGB", (1024, 1024), (255, 255, 255)).save("pinky-android-background.png")
     tile(1024, (0, 0, 0, 0), INK, 0.62).save("pinky-splash.png")
     wordmark(600).save("pinky-wordmark.png")

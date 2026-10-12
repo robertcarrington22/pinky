@@ -107,8 +107,8 @@ export const CATEGORIES: Category[] = ['food', 'coffee', 'bar', 'music', 'museum
  * Oct 12, 2026: "fully customizable… one main color followed by a palette option"). Each color
  * runs eight shades, light to dark, minimal. Gray is the paper-to-ink ramp and comes first,
  * so colors stored before this keep their meaning; new colors are only ever appended (Red and
- * Pink came later; MAIN_ORDER shows them in hue order). Profiles are the one place besides the
- * logo's period and the place ring where pink is allowed (Robert, Oct 12, 2026). Ownership is
+ * Pink came later; MAIN_ORDER shows them in hue order). Pink here is a color people can choose for
+ * themselves; the brand itself has no pink (Robert, Oct 12, 2026). Ownership is
  * also encoded by fill, size and label, so it reads in grayscale. profiles.color stores
  * color * SHADES + shade (0..71).
  */
@@ -155,9 +155,9 @@ export const fonts = {
 } as const;
 
 /**
- * The logo: "Pinky." in Gloock, ink, with a pink period (docs/BRAND.md). The period is the
- * only pink in the app (besides the ring around a place); never use logo.dot for anything else.
+ * The logo: "Pinky." in Gloock, all ink, period included (docs/BRAND.md). No pink: Robert,
+ * Oct 12, 2026, "sharp and sophisticated, something users take seriously".
  */
-export const logo = { family: 'Gloock_400Regular', dot: '#FF5C9D' } as const;
+export const logo = { family: 'Gloock_400Regular' } as const;
 
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };
