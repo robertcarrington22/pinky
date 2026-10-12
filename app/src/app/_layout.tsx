@@ -1,3 +1,4 @@
+import { Gloock_400Regular } from '@expo-google-fonts/gloock';
 import { HedvigLettersSans_400Regular } from '@expo-google-fonts/hedvig-letters-sans';
 import { HedvigLettersSerif_400Regular, useFonts } from '@expo-google-fonts/hedvig-letters-serif';
 import { Stack, usePathname } from 'expo-router';
@@ -26,7 +27,7 @@ if (Platform.OS !== 'web') {
 export default function RootLayout() {
   const p = usePalette();
   const [launchedAt] = useState(usePathname());
-  const [loaded, error] = useFonts({ HedvigLettersSerif_400Regular, HedvigLettersSans_400Regular });
+  const [loaded, error] = useFonts({ HedvigLettersSerif_400Regular, HedvigLettersSans_400Regular, Gloock_400Regular });
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => undefined);

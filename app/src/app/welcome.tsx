@@ -10,9 +10,10 @@ import { useEffect, useState } from 'react';
 import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Logo } from '@/components/Logo';
 import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { ScoreRow } from '@/components/ScoreRow';
-import { Postmark, ScoreChip } from '@/components/Signature';
+import { ScoreChip } from '@/components/Signature';
 import { Text, TextInput } from '@/components/Text';
 import { useCitySearch } from '@/data/citySearch';
 import { onboarding } from '@/data/onboarding';
@@ -74,7 +75,7 @@ export default function Welcome() {
         <Animated.View entering={FadeIn.duration(400)} style={styles.flex}>
           <Pins />
           <View style={styles.pad}>
-            <Postmark>Pinky</Postmark>
+            <Logo size={34} />
             <Text style={[styles.hero, { color: p.ink }]}>Your New York.</Text>
             <Text style={[styles.body, { color: p.ink2 }]}>
               Every place you’ve been, what you thought of it, and where your friends go. Built by you, one pin at a time.

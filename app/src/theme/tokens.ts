@@ -134,4 +134,10 @@ export const fonts = {
   quote: { fontFamily: SERIF },
 } as const;
 
+/**
+ * The logo: "Pinky." in Gloock, ink, with a pink period (docs/BRAND.md). The period is the
+ * only pink in the app (besides the ring around a place); never use logo.dot for anything else.
+ */
+export const logo = { family: 'Gloock_400Regular', dot: '#FF5C9D' } as const;
+
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };

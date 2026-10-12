@@ -6,9 +6,9 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Logo } from '@/components/Logo';
 import { Avatar } from '@/components/Avatar';
 import { ColorSwatches } from '@/components/ColorSwatches';
-import { Postmark } from '@/components/Signature';
 import { Text, TextInput } from '@/components/Text';
 import { account, useSession } from '@/data/live/session';
 import { pickPhoto } from '@/features/photo/pickPhoto';
@@ -109,7 +109,7 @@ export default function SignIn() {
   return (
     <KeyboardAvoidingView style={[styles.root, { backgroundColor: p.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[styles.pad, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-        <Postmark>Pinky</Postmark>
+        <Logo size={34} />
 
         {shownStep === 'start' && (
           <>

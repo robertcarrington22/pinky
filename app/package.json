@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/gloock": "^0.4.2",
     "@expo-google-fonts/hedvig-letters-sans": "^0.4.1",
     "@expo-google-fonts/hedvig-letters-serif": "^0.4.3",
     "@expo-google-fonts/instrument-sans": "^0.4.2",
