@@ -22,7 +22,7 @@ Deno.test("every skill is in the system prompt's index, by name and when to use 
 
 Deno.test("generated module is ASCII so deploys copy it byte for byte", async () => {
   const text = await Deno.readTextFile(new URL("./skills.gen.ts", import.meta.url));
-  assert(!/[^\x00-\x7f]/.test(text));
+  assert([...text].every((c) => c.charCodeAt(0) < 128));
 });
 
 Deno.test("SKILL.md format is enforced", () => {

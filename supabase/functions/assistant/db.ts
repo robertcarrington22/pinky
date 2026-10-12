@@ -20,6 +20,16 @@ export function database(url: string, serviceKey: string) {
         return { data: null, error: { message: `${fn}: ${e instanceof Error ? e.message : String(e)}` } };
       }
     },
+    /** Rows from a table through PostgREST (service role), e.g. select("place_facts", "key=in.(a,b)&select=key,checked_on"). */
+    async select<T = unknown>(table: string, query: string): Promise<Result<T[]>> {
+      try {
+        const res = await fetch(`${url}/rest/v1/${table}?${query}`, { headers, signal: AbortSignal.timeout(15_000) });
+        if (!res.ok) return { data: null, error: { message: `${table}: ${res.status} ${(await res.text()).slice(0, 200)}` } };
+        return { data: (await res.json()) as T[], error: null };
+      } catch (e) {
+        return { data: null, error: { message: `${table}: ${e instanceof Error ? e.message : String(e)}` } };
+      }
+    },
     /** The signed-in user behind an access token, or null. */
     async user(token: string): Promise<{ id: string } | null> {
       if (!token) return null;

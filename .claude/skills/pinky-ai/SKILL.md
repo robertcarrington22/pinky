@@ -15,6 +15,10 @@ A planner, not a chat bot: the user says what they want in plain words and gets 
 | The brain: system prompt, answer schema, context blocks, tools, manual tool loop, enrichment, grounding | `supabase/functions/assistant/planner.ts` |
 | Planner skills: playbooks the model loads with `load_skill` (date night, plan with friends, budget, weather, late night, what's on...) | `supabase/functions/assistant/skills/<name>/SKILL.md` → `skills/build.ts` → `skills.gen.ts` (+ `skills_test.ts`) |
 | Claim checks (friend scores, "your 9.4", web-only facts, NYC bounds, walk) | `supabase/functions/assistant/ground.ts` (+ `ground_test.ts`) |
+| Fast path: read the ask, route, vouched candidates, quality gate, one writer call, facts filled from place_facts | `supabase/functions/assistant/fast.ts` (+ `fast_test.ts`) |
+| Model layer: Claude or open-model hosts (Groq, DeepInfra, Together, Fireworks, OpenRouter), prices | `supabase/functions/assistant/llm.ts` |
+| Opening hours and New York's clock | `supabase/functions/assistant/hours.ts` (+ `hours_test.ts`) |
+| Background research into `place_facts` | `supabase/functions/assistant/research.ts` |
 | Messages API over fetch (retries, betas) | `supabase/functions/assistant/claude.ts` |
 | PostgREST rpc + auth user over fetch | `supabase/functions/assistant/db.ts` |
 | Loop test with a scripted model | `supabase/functions/assistant/planner_test.ts` |
@@ -44,7 +48,7 @@ A planner, not a chat bot: the user says what they want in plain words and gets 
 Since Oct 12, 2026, this project's deploys fail with "Function deploy failed due to an internal error" on **any remote import** (npm:, jsr:, esm.sh), even a one-line stub. Import-free functions deploy fine. So the function has zero dependencies. Keep it that way, or test an import with a throwaway function first (there's a stray `deploy-check` function from that test).
 
 1. Rebuild skills if any SKILL.md changed (`npx deno@2 run -A skills/build.ts`), then `npx deno@2 check index.ts planner.ts ground.ts claude.ts db.ts` and `npx deno@2 test --allow-read` in `supabase/functions/assistant/`.
-2. Print each file JSON-escaped (`python -c "import json; print(json.dumps(open(f, encoding='utf-8').read()))"`) and copy it into the Supabase MCP `deploy_edge_function` call: project `trtxtjilbucfbscdftej`, name `assistant`, `verify_jwt: true`, files `index.ts, planner.ts, ground.ts, claude.ts, db.ts, skills.gen.ts`. Don't hand-escape, and keep source files ASCII-safe (use `’` in regexes).
+2. Print each file JSON-escaped (`python -c "import json; print(json.dumps(open(f, encoding='utf-8').read()))"`) and copy it into the Supabase MCP `deploy_edge_function` call: project `trtxtjilbucfbscdftej`, name `assistant`, `verify_jwt: true`, files `index.ts, planner.ts, fast.ts, llm.ts, hours.ts, research.ts, ground.ts, claude.ts, db.ts, skills.gen.ts`. Don't hand-escape, and keep source files ASCII-safe (use `’` in regexes).
 3. `get_edge_function` currently fails ("Failed to retrieve function bundle"), so verify by behavior. POST to `$EXPO_PUBLIC_SUPABASE_URL/functions/v1/assistant` with the publishable key: without `ANTHROPIC_API_KEY` it returns 503 `not_configured`, which proves all the modules loaded. With the key, a signed-in token is needed (401 `sign_in` otherwise).
 4. Never ask Robert to paste the Anthropic key. He sets it with `supabase secrets set ANTHROPIC_API_KEY=...` (or the dashboard: Edge Functions, then Secrets).
 
@@ -75,3 +79,11 @@ Write the know-how as a skill, not as more system prompt. Each skill is `supabas
 2. `npx deno@2 test --allow-read supabase/functions/assistant/` (`skills_test.ts` fails if the bundle is stale or a skill breaks the format).
 3. Add a `skill:<name>` check to an eval question that should load it.
 4. Deploy (including `skills.gen.ts`).
+
+## Two paths
+
+Every ask tries the fast path first (fast.ts). It hands off to the full planner (planner.ts) when the ask is an event, "surprise me", forecast-dependent or a big day plan, or when there are too few vouched candidates, or not enough prices or hours for what was asked. The writer can also escalate. Rules for changing it:
+- Never let the fast path settle for weak picks to avoid a handoff: quality first. Tighten `sufficient()` before loosening it.
+- Facts shown on a fast pick (hours, booking, price, room, known for, Pinky score) come only from `place_facts` (fresh within `FRESH_DAYS`) or the community aggregate, never from the writer.
+- `place_facts` holds our own words and checked facts, never third-party ratings or review text.
+- Models are env-configured: `FAST_MODEL`, `INTENT_MODEL`, `RESEARCH_MODEL`, `AI_PATH=full` to switch the fast path off. Open-model keys: `GROQ_API_KEY` etc. (llm.ts).

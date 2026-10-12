@@ -5,7 +5,16 @@
 // about yourself, and answers with a few picks the app puts on the map (Robert, Oct 12, 2026).
 //
 // This file is the door: sign-in, Pinky+, the database as the planner's sources, memory.
-// The brain is planner.ts (shared with the eval); the claim checks are ground.ts.
+// Two brains: the fast path (fast.ts: our database and checked facts, one small model call to
+// read the ask and one to write) answers most asks in seconds for about a cent or two; the
+// full planner (planner.ts: tools, skills and the live web) takes the rest, and anything the
+// fast path can't answer well. The claim checks are ground.ts for both.
+//
+// Models (function secrets, all optional): FAST_MODEL writes the fast path (default
+// "anthropic:claude-sonnet-5-5"); INTENT_MODEL reads the ask (default "anthropic:claude-haiku-4-5");
+// RESEARCH_MODEL fills place_facts in the background (default "claude-sonnet-5-5"); AI_PATH
+// "full" turns the fast path off. Open models: e.g. FAST_MODEL="groq:openai/gpt-oss-120b"
+// with GROQ_API_KEY (llm.ts lists the hosts).
 //
 // What goes in:
 //   - From the app: a compact snapshot of your map (your places with score, kind and latest
@@ -35,8 +44,14 @@
 // No imports beyond our own files: see claude.ts for why.
 import { ClaudeError } from "./claude.ts";
 import { database } from "./db.ts";
+import { type Candidate, fastPlan, FRESH_DAYS } from "./fast.ts";
 import type { Fact } from "./ground.ts";
-import { type EdgeRow, type FriendMap, type FriendPlace, type FriendRow, nycNow, plan, type PoiRow, type Snapshot, type Sources, type Turn } from "./planner.ts";
+import { costOf, modelRef } from "./llm.ts";
+import { type Answer, type EdgeRow, type FriendMap, type FriendPlace, type FriendRow, nycNow, plan, type PoiRow, type Snapshot, type Sources, type Turn } from "./planner.ts";
+import { factsKey, researchPlace } from "./research.ts";
+
+// Supabase's edge runtime keeps the worker alive for background work handed to waitUntil.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -130,26 +145,83 @@ Deno.serve(async (req) => {
       const { data } = await db.rpc<Fact[]>("ai_enrich", { p_user: user.id, p_picks: picks });
       return data ?? [];
     },
+    candidates: (a) =>
+      rows<Candidate>(db.rpc("ai_candidates", { p_user: user.id, p_lat: a.lat, p_lng: a.lng, p_radius_m: a.radius_m, p_category: a.category ?? null, p_kind: a.kind ?? null, p_limit: 80 })),
+    factsChecked: async (keys) => {
+      if (!keys.length) return {};
+      const list = keys.map((k) => `"${k.replace(/"/g, "")}"`).join(",");
+      const { data } = await db.select<{ key: string; checked_on: string }>("place_facts", `select=key,checked_on&key=in.(${encodeURIComponent(list)})`);
+      return Object.fromEntries((data ?? []).map((r) => [r.key, r.checked_on]));
+    },
+    saveFacts: async (key, name, facts) => {
+      await db.rpc("ai_facts_upsert", { p_key: key, p_name: name, p_facts: facts });
+    },
   };
+
+  // After a full-planner answer: research the picks we have no fresh facts for, in the
+  // background, so the next ask about them can take the fast path. Paid once per place.
+  const backfill = async (answer: Answer) => {
+    const researchRef = modelRef(Deno.env.get("RESEARCH_MODEL") ?? "anthropic:claude-sonnet-5-5", (k) => Deno.env.get(k));
+    if (!researchRef || researchRef.provider !== "anthropic") return;
+    const keyed = answer.picks.map((p) => ({ p, key: factsKey(p) })).filter((x): x is { p: typeof x.p; key: string } => !!x.key);
+    const checked = await sources.factsChecked(keyed.map((x) => x.key));
+    const stale = keyed.filter((x) => !checked[x.key] || (Date.now() - new Date(checked[x.key]).getTime()) / 86_400_000 > FRESH_DAYS).slice(0, 3);
+    await Promise.all(stale.map(async ({ p, key }) => {
+      const { facts, usage } = await researchPlace(researchRef.apiKey, researchRef.model, { name: p.name, lat: p.lat, lng: p.lng });
+      console.log(JSON.stringify({ event: "assistant_research", found: !!facts, cost: Math.round(costOf(usage) * 10000) / 10000, ms: usage.ms }));
+      if (facts) await sources.saveFacts(key, p.name, facts);
+    }));
+  };
+
+  const planInput = {
+    question,
+    snapshot: snap,
+    history: (body.history ?? []).filter((h) => (h.role === "user" || h.role === "assistant") && typeof h.text === "string"),
+    friends,
+    favorites: favoritesRes.data ?? [],
+    edges: edgesRes.data ?? [],
+    memory: memoryRes.data ?? [],
+    here,
+    origin,
+    now: nycNow(),
+  };
+  const remember = async (answer: Answer) => {
+    if (!answer.remember.length) return [];
+    const { data } = await db.rpc<string[]>("ai_memory_add", { p_user: user.id, p_facts: answer.remember });
+    return data ?? [];
+  };
+
+  // The fast path: our database and checked facts. It hands off when it can't answer well.
+  const env = (k: string) => Deno.env.get(k);
+  const writerRef = modelRef(env("FAST_MODEL") ?? "anthropic:claude-sonnet-5-5", env);
+  const intentRef = modelRef(env("INTENT_MODEL") ?? "anthropic:claude-haiku-4-5", env);
+  let handoff = "";
+  if (env("AI_PATH") !== "full" && writerRef && intentRef) {
+    try {
+      const fast = await fastPlan(planInput, sources, { intentModel: intentRef, writerModel: writerRef });
+      const stages = fast.stages.map((s) => ({ stage: s.stage, ms: s.ms, note: s.note, model: s.usage?.model, cost: s.usage ? Math.round(costOf(s.usage) * 10000) / 10000 : 0 }));
+      if (fast.kind !== "escalate") {
+        console.log(JSON.stringify({ event: "assistant_fast", gate, outcome: fast.kind, picks: fast.answer.picks.length, fixes: fast.kind === "answer" ? fast.fixes : [], stages }));
+        if (fast.kind === "offtopic") await giveBack();
+        const remembered = await remember(fast.answer);
+        const { remember: _r, ...out } = fast.answer;
+        return json({ ...out, remembered, path: "fast" });
+      }
+      handoff = fast.reason;
+      console.log(JSON.stringify({ event: "assistant_handoff", reason: fast.reason, stages }));
+    } catch (err) {
+      handoff = "fast path error";
+      console.log(JSON.stringify({ event: "assistant_fast_error", message: err instanceof Error ? err.message.slice(0, 300) : "unknown" }));
+    }
+  }
 
   try {
     const result = await plan(
-      {
-        question,
-        snapshot: snap,
-        history: (body.history ?? []).filter((h) => (h.role === "user" || h.role === "assistant") && typeof h.text === "string"),
-        friends,
-        favorites: favoritesRes.data ?? [],
-        edges: edgesRes.data ?? [],
-        memory: memoryRes.data ?? [],
-        here,
-        origin,
-        now: nycNow(),
-      },
+      planInput,
       sources,
       { apiKey },
     );
-    const log = { event: "assistant_usage", gate, friends: friends.length, ...result.usage };
+    const log = { event: "assistant_usage", gate, friends: friends.length, handoff, ...result.usage };
     if (result.kind === "refusal") {
       console.log(JSON.stringify({ ...log, outcome: "refusal" }));
       return json({ reply: "I can't help with that one. Ask me about places in New York.", picks: [], follow_ups: [] });
@@ -163,13 +235,12 @@ Deno.serve(async (req) => {
     console.log(JSON.stringify({ ...log, outcome: "answer", picks: answer.picks.length, fixes }));
 
     // What you said about yourself that should hold next time (you can see and clear it).
-    let remembered: string[] = [];
-    if (answer.remember.length) {
-      const { data } = await db.rpc<string[]>("ai_memory_add", { p_user: user.id, p_facts: answer.remember });
-      remembered = data ?? [];
-    }
+    const remembered = await remember(answer);
     const { remember: _r, ...out } = answer;
-    return json({ ...out, remembered });
+    // Learn the picks' facts in the background for next time.
+    const learning = backfill(answer).catch((e) => console.log(JSON.stringify({ event: "assistant_research_error", message: String(e).slice(0, 200) })));
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(learning);
+    return json({ ...out, remembered, path: "full", handoff });
   } catch (err) {
     await giveBack();
     if (err instanceof ClaudeError && err.status === 429) return json({ error: "busy", message: "Lots of people asking right now. Try again in a minute." }, 429);

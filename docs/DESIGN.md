@@ -401,7 +401,7 @@ No API key yet, so this pass is from the code plus one measurement; the function
 **Not applied (trade quality for cost; needs an eval first):**
 - **Claude Sonnet 5.5** for the assistant: half Opus 5.5's per-token price. Likely fine for "pick 3 places from a list", but unproven on taste-matching.
 - **Effort** is already `low`; nothing cheaper to try on that axis.
-- **Minimal eval to decide:** built Oct 12 (§18): 21 real asks in `supabase/functions/assistant/eval/`, each with automatic checks plus a "Would I go?" blank. Run it once on Opus 5.5 and once with `--model claude-sonnet-5-5`, then compare cost per ask and Robert's judgments.
+- **Minimal eval to decide:** built Oct 12 (§18): 21 real asks in `supabase/functions/assistant/eval/`, each with automatic checks plus a "Would I go?" blank. Run it once on Opus 5.5 and once with `--model claude-sonnet-5-5`, then compare cost per ask and Robert's judgments. Since the fast path (§18), the bigger lever is how many asks the database can answer well; the eval also compares fast-path writers (`--writer`).
 
 ---
 
@@ -465,3 +465,37 @@ It runs the exact planner on Jess's demo map, with the real directory and the we
 It leaves "Would I go?" for Robert. Run it again with `--model claude-sonnet-5-5` for the cost comparison in §17.
 
 **Next:** taste-matched strangers as a fourth source once there's density (§13, later); a weekly push with three places from your list near where you'll be; dictating a place; and booking deep links (Resy, OpenTable) when a pick needs one.
+
+### The fast path: quality first, cost second (Oct 12)
+
+Robert: "the pinky rec should always be worthwhile and thought out. i care deeply about quality, want cost to be optimized."
+
+**Where the full planner's money went** (typical ask on Opus 5.5, about $0.18):
+- Writing its reasoning and a 17-field answer: ~45%.
+- Reading web results: ~28%.
+- Search fees ($0.01 each): ~17%.
+- The rest is cached context.
+
+It also took 20-40 seconds of tool and web round trips. The model was doing filtering that Postgres does for free, and looking up the same facts about the same places for every user.
+
+**How it works now (`supabase/functions/assistant/fast.ts`):**
+1. A small model (Claude Haiku 4.5) reads the ask into parts: what, where, when, budget, who's coming, occasion, stops, and whether it needs the web right now.
+2. Route. Off-topic gets a kind line with no model call. Events, "surprise me", forecast-dependent asks and big day plans go to the full planner.
+3. Candidates (`ai_candidates`): only places someone vouched for, meaning on your list, your own 7+, a friend's 7+, Pinky's community (3+ raters, the leaderboard's rule) or researched facts, each with our checked facts. They're ranked by taste-weighted friend scores, open at that time, in budget, distance, and occasion fit. Never somewhere you scored 6 or under, and never somewhere a friend who's coming along disliked.
+4. The quality gate: too few vouched places, or an ask that needs prices or hours we don't have, goes to the full planner. The fast path never settles.
+5. One writer call picks 2-4 from those candidates and says why. It can also hand off when nothing truly fits ("escalate").
+6. Hours, booking, price, the room, what it's known for and the Pinky community score are filled in from `place_facts`, never by the writer. Friend scores and "your 9.4" are checked as everywhere.
+
+**`place_facts`: one shared table of what we've checked.** Weekly hours, typical price per person with tax and tip, walk-in or book, the room, what it's known for, who it's good for, closed or not, sources and the date checked. It's written in our own words, with no third-party ratings or review text. After a full-planner answer, the picks without fresh facts are researched in the background (`research.ts`, about $0.03-0.05 a place, `waitUntil`), so the next ask about them takes the fast path. Facts older than 45 days count as unknown. A nightly Batch API refresh of popular places at half price is the next step.
+
+**Writers are swappable** (`llm.ts`): Claude Haiku 4.5, Sonnet 5.5 or Opus 5.5, or an open-weight model on an OpenAI-compatible host (Groq, DeepInfra, Together, Fireworks, OpenRouter), set by `FAST_MODEL` (default `anthropic:claude-sonnet-5-5`). With the database doing the work, the writer costs roughly $0.001 (gpt-oss-120b) to $0.013 (Sonnet) a plan, so it's chosen on quality and speed. An open-model host must not retain or train on API data before real users' maps go to it.
+
+**Estimate at 20 plans a month:** about 80% fast at ~$0.015 and 20% full at ~$0.18 comes to ~$0.04 a plan, ~$0.85 a subscriber a month, against ~$3.60 for the full planner alone. The fast path answers in a few seconds. These are estimates until the key is set; the logs record path, model, time and cost per stage for every ask.
+
+**Deploy:** v8 (the full planner) is live. The fast path is built and tested (25 unit tests; 38 database checks on the live project in a rolled-back transaction), and its migration (`*_ai_fast_path.sql`) is applied. The function deploys once the eval has picked the writer, so it ships as one validated release.
+
+**Choosing the writer (the eval):**
+- Seed facts once: `run.ts --research 40`.
+- Run `--path auto` with `--writer anthropic:claude-sonnet-5-5`, again with `anthropic:claude-haiku-4-5`, and with `groq:openai/gpt-oss-120b`.
+- Put them side by side with `eval/compare.ts`, and mark "Would I go?" per ask.
+- Ship the cheapest writer that clears Robert's bar.

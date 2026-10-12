@@ -4,7 +4,7 @@
 -- functions are service-role only; your memory is yours to see and clear.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(38);
 
 -- Jess follows Mo (accepted) and Pat (pending). A stranger scores places too.
 insert into auth.users (id, email) values
@@ -120,6 +120,26 @@ select throws_ok($$ select ai_memory_get('00000000-0000-0000-0000-0000000000a1')
 
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000000b2", "role": "authenticated"}', true);
 select is((select count(*)::int from my_ai_memory()), 0, 'memory: Mo sees none of Jess''s');
+reset role;
+
+-- The fast path's candidates: vouched places only, under the same rules.
+insert into pois (id, name, category, kind, location) values
+  ('fsq-ai-research', 'Research Only AI', 'food', 'restaurant', st_setsrid(st_makepoint(-73.9530, 40.7170), 4326)::geography);
+select ai_facts_upsert('place:' || (select id from pl where key = 'lilia'), 'Lilia AI', '{"price_pp": 85, "booking": "reserve", "known_for": "hand-rolled pasta", "vibe": ["loud"], "hours": {"mon": [["17:00","22:30"]]}}'::jsonb);
+select ai_facts_upsert('poi:fsq-ai-research', 'Research Only AI', '{"known_for": "late-night noodles", "price_pp": 25}'::jsonb);
+create temp table cands as select * from ai_candidates('00000000-0000-0000-0000-0000000000a1', 40.7175, -73.9524, 3000);
+select is((select friends->0->>'score' from cands where name = 'Lilia AI'), '9.5', 'candidates: a friend''s score rides along');
+select is((select jsonb_array_length(friends) from cands where name = 'Lilia AI'), 1, 'candidates: only accepted follows');
+select is((select facts->>'known_for' from cands where name = 'Lilia AI'), 'hand-rolled pasta', 'candidates: our checked facts ride along');
+select is((select count(*)::int from cands where name = 'Secret Spot AI'), 0, 'candidates: an only_me visit vouches for nothing');
+select is((select place_id from cands where name = 'Research Only AI'), null, 'candidates: a researched place nobody added yet');
+select ai_facts_upsert('place:' || (select id from pl where key = 'lilia'), 'Lilia AI', '{"closed": true, "known_for": "closed"}'::jsonb);
+select is((select count(*)::int from ai_candidates('00000000-0000-0000-0000-0000000000a1', 40.7175, -73.9524, 3000) where name = 'Lilia AI'), 0, 'candidates: closed for good is never a pick');
+
+select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}', true);
+set local role authenticated;
+select throws_ok($$ select * from ai_candidates('00000000-0000-0000-0000-0000000000a1', 40.7, -73.95) $$, '42501', null, 'candidates are not callable by users');
+select throws_ok($$ select * from place_facts $$, '42501', null, 'place_facts is server-only');
 reset role;
 
 -- Pinky+: three free tries, then the paywall; a failed try comes back.

@@ -15,7 +15,7 @@ app/                    Expo SDK 57 + Expo Router + TypeScript (iOS first)
 supabase/
   migrations/           schema source of truth (never edit an applied migration; add a new one)
   tests/                pgTAP tests for RLS and RPCs (ai.test.sql: what the AI may see)
-  functions/assistant/  Ask Pinky, the Pinky+ planner: index (door), planner (brain), ground (claim checks), eval/
+  functions/assistant/  Ask Pinky (Pinky+): index (door), fast (fast path), planner (full planner), ground (claim checks), skills/, eval/
 docs/DESIGN.md          product + design decisions
 ```
 

@@ -12,6 +12,7 @@
 // No imports beyond our own files: see claude.ts for why.
 import { type Block, createMessage, type Message, type MessageParam } from "./claude.ts";
 import { type Fact, type Friendly, groundPick, inNyc, metres, walkMinutes } from "./ground.ts";
+import type { Candidate } from "./fast.ts";
 import { SKILLS } from "./skills.gen.ts";
 
 export const MODEL = "claude-opus-5-5";
@@ -19,9 +20,9 @@ export const MODEL = "claude-opus-5-5";
 export const MEMORY_MAX = 12;
 const MAX_BEEN = 60;
 
-const CATEGORIES = ["food", "coffee", "bar", "music", "museum", "park", "view", "shop", "other"] as const;
+export const CATEGORIES = ["food", "coffee", "bar", "music", "museum", "park", "view", "shop", "other"] as const;
 // Kinds from app/src/lib/kinds.ts (KIND_IDS); keep in sync. A kind is finer than a category: a butcher is a shop.
-const KINDS = ["butcher", "fishmarket", "cheese", "liquor", "sweets", "market", "bodega", "grocery", "books", "records", "clothes", "flowers", "plants", "boba", "tea", "coffee", "karaoke", "winebar", "beer", "jazz", "comedy", "theater", "cinema", "club", "gallery", "publicart", "dogpark", "playground", "beach", "waterfront", "trail", "garden", "rooftop", "bridge", "monument", "pizza", "bagel", "bakery", "dessert", "noodles", "sushi", "chinese", "tacos", "burger", "chicken", "bbq", "steak", "seafood", "breakfast", "deli", "street", "juice", "plant", "shop", "bar", "venue", "museum", "park", "view", "restaurant"] as const;
+export const KINDS = ["butcher", "fishmarket", "cheese", "liquor", "sweets", "market", "bodega", "grocery", "books", "records", "clothes", "flowers", "plants", "boba", "tea", "coffee", "karaoke", "winebar", "beer", "jazz", "comedy", "theater", "cinema", "club", "gallery", "publicart", "dogpark", "playground", "beach", "waterfront", "trail", "garden", "rooftop", "bridge", "monument", "pizza", "bagel", "bakery", "dessert", "noodles", "sushi", "chinese", "tacos", "burger", "chicken", "bbq", "steak", "seafood", "breakfast", "deli", "street", "juice", "plant", "shop", "bar", "venue", "museum", "park", "view", "restaurant"] as const;
 // National chains the planner shouldn't recommend; dropped from tool rows before the model sees them.
 const CHAINS = /^(starbucks|dunkin|mcdonald|burger king|wendy|subway|chipotle|taco bell|kfc|popeyes|domino'?s|papa john|pizza hut|7-eleven|duane reade|cvs|walgreens|rite aid|chase|bank of america|t-mobile|verizon|at&t|gamestop|panera|le pain quotidien|pret a manger|potbelly|five guys|shake shack|sweetgreen|cava|joe & the juice)\b/i;
 
@@ -231,6 +232,11 @@ export interface Sources {
   findNeighborhood(name: string): Promise<{ name: string; borough: string; lat: number; lng: number }[]>;
   /** The facts for each pick, in order: the place on Pinky, your visit, friends who went. */
   enrich(picks: { poi_id: string | null; name: string; lat: number; lng: number }[]): Promise<Fact[]>;
+  // The fast path (fast.ts): vouched places with facts, and the shared facts table.
+  candidates(a: { lat: number; lng: number; radius_m: number; category?: string; kind?: string }): Promise<Candidate[]>;
+  /** When each facts key was last checked (missing keys have no facts). */
+  factsChecked(keys: string[]): Promise<Record<string, string>>;
+  saveFacts(key: string, name: string, facts: Record<string, unknown>): Promise<void>;
 }
 
 export type PlanInput = {

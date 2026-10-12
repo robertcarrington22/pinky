@@ -1,6 +1,6 @@
 # Pinky+: what it is, and the words that sell it
 
-What's in it and why: [DESIGN.md §13](DESIGN.md). How the AI works: [§18](DESIGN.md). This file is the copy: the paywall, the App Store, and the lines to reuse. Voice: calm, specific, warm, sentence case, a friend who's been here a while (docs/BRAND.md). No hype words, no slang, no pink outside the logo's period.
+What's in it and why: [DESIGN.md §13](DESIGN.md). How the AI works: [§18](DESIGN.md). This file is the copy: the paywall, the App Store, and the lines to reuse. Voice: calm, specific, warm, sentence case, a friend who's been here a while (docs/BRAND.md). No hype words, no slang, no pink anywhere (the logo is all ink; Robert, Oct 12).
 
 ## The one line
 

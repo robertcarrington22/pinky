@@ -43,6 +43,9 @@ Deno.test("plan: tool loop, pause, parse, enrich, ground", async () => {
       return Promise.resolve([{ id: "mo", name: "Mo Khan", handle: "mo.k", taste_match: 84, in_common: 9, places: [] }]);
     },
     findNeighborhood: () => Promise.resolve([]),
+    candidates: () => Promise.resolve([]),
+    factsChecked: () => Promise.resolve({}),
+    saveFacts: () => Promise.resolve(),
     enrich: (picks) =>
       Promise.resolve(picks.map((p) =>
         p.name === "Lucali"
