@@ -59,7 +59,8 @@ export default function SignIn() {
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
   const [handleEdited, setHandleEdited] = useState(false);
-  const [color, setColor] = useState(0);
+  // Stone: a middle tone, until they pick.
+  const [color, setColor] = useState(3);
   const [moved, setMoved] = useState<number | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
 

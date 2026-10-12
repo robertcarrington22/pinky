@@ -1,5 +1,5 @@
-// "Your color on friends' maps": the person palette as a row of swatches. The chosen one
-// carries a check, in ink or white so it reads on black and white swatches too.
+// "Your color on friends' maps": the person palette, light to dark, as a row of swatches.
+// The chosen one carries a check, in ink or white so it reads on every tone.
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/Glyph';
@@ -18,7 +18,7 @@ export function ColorSwatches({ value, onChange }: { value: number; onChange: (i
             onPress={() => onChange(i)}
             style={({ pressed }) => [
               styles.swatch,
-              { backgroundColor: c, borderColor: light || luminance(c) < 0.03 ? p.hairline : 'transparent', transform: [{ scale: pressed ? 0.92 : 1 }] },
+              { backgroundColor: c, borderColor: p.hairline, transform: [{ scale: pressed ? 0.92 : 1 }] },
             ]}
             accessibilityRole="radio"
             accessibilityState={{ selected: i === value }}

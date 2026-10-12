@@ -103,13 +103,14 @@ export const categoryLabel: Record<Category, string> = {
 export const CATEGORIES: Category[] = ['food', 'coffee', 'bar', 'music', 'museum', 'park', 'view', 'shop', 'other'];
 
 /**
- * Person colors, your color on friends' maps: six clear hues plus black and white
- * (Robert, Oct 12, 2026). Kept clear of pink, and far enough apart to tell in color
- * blindness; ownership is also encoded by fill and size, never hue alone. The index is
- * what profiles.color stores, so only ever append.
+ * Person colors, your color on friends' maps: one warm neutral ramp from paper to ink, light
+ * to dark (Robert, Oct 12, 2026: "one theme of colors across a palette… light to dark,
+ * minimalistic"). It echoes the app's own paper and ink, and stays clear of pink and of the
+ * score heat. Ownership is also encoded by fill, size and label, so it reads in grayscale.
+ * The index is what profiles.color stores (0..7).
  */
-export const personColors = ['#2F62D9', '#E9A319', '#1F946C', '#4FAEEA', '#E2602A', '#7A55E0', '#1B1A17', '#FFFFFF'];
-export const personColorNames = ['Blue', 'Saffron', 'Green', 'Sky', 'Orange', 'Violet', 'Black', 'White'];
+export const personColors = ['#FFFFFF', '#EDE8DF', '#D8CEBE', '#B7AC9B', '#8E8374', '#6A6052', '#45403A', '#1B1A17'];
+export const personColorNames = ['Paper', 'Bone', 'Sand', 'Stone', 'Taupe', 'Umber', 'Graphite', 'Ink'];
 /** Ink on a person color: dark on pale ones (white, saffron, sky), white on the rest. */
 export const onColor = { dark: '#1B1A17', light: '#FFFFFF' };
 
