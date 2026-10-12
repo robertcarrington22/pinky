@@ -1,6 +1,8 @@
-// The Places+ paywall, in the sheet: what planning search does (with the kind of request it
-// answers), two plans, one ink button. Quiet, like the rest of the app: no gradients, no
-// countdowns, no badges shouting. Mock billing for now (data/plus.ts).
+// The Pinky+ paywall, in the sheet: what Ask Pinky does for you (with the kind of request it
+// answers), what stays free, two plans, one ink button. Quiet, like the rest of the app: no
+// gradients, no countdowns, no badges shouting. The copy sells the specifics: your taste, your
+// friends weighed by how they rate, checked before you go, a plan not a list (docs/DESIGN.md
+// §13). Billing is mock until App Store subscriptions land (data/plus.ts).
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -13,9 +15,10 @@ import { plus, PRICES, usePlus } from '@/data/plus';
 import { fonts, radius, usePalette } from '@/theme';
 
 const PERKS: { icon: IconName; title: string; body: string }[] = [
-  { icon: 'tag-outline', title: 'Plans around your budget', body: 'Real menu prices, tax and tip in, per person.' },
-  { icon: 'heart-outline', title: 'Knows your taste', body: 'Your scores, your list, and your friends’ 9s and 10s.' },
-  { icon: 'map-marker-outline', title: 'Lands on your map', body: 'Every pick is a real place you can save in a tap.' },
+  { icon: 'heart-outline', title: 'It knows your taste', body: 'Your 9s, your notes, and what you’ve told it.' },
+  { icon: 'account-multiple-outline', title: 'Plans with your friends', body: 'Their scores, weighed by how alike you rate.' },
+  { icon: 'clock-check-outline', title: 'Checked before you go', body: 'Open then, walk-in or booking, real prices.' },
+  { icon: 'map-marker-path', title: 'A plan, not a list', body: 'Stops in order, on your map, sent in a tap.' },
 ];
 
 type Props = {
@@ -30,7 +33,7 @@ export function Paywall({ query, onClose, onContinue }: Props) {
   const p = usePalette();
   const { freeLeft } = usePlus();
   const [yearly, setYearly] = useState(true);
-  const example = query?.trim() || 'Italian in the West Village, $75 a person for two drinks and an entrée.';
+  const example = query?.trim() || 'Saturday with Mo, somewhere we’d both love, under $60 each.';
 
   const start = () => {
     plus.startTrial();
@@ -48,7 +51,7 @@ export function Paywall({ query, onClose, onContinue }: Props) {
       </View>
 
       <Animated.Text entering={FadeInDown.duration(320)} style={[styles.title, { color: p.ink }]}>
-        Ask New York for exactly what you want.
+        New York, planned around you.
       </Animated.Text>
       <Text style={[styles.example, { color: p.ink2 }]}>“{example}”</Text>
 
@@ -63,6 +66,8 @@ export function Paywall({ query, onClose, onContinue }: Props) {
           </View>
         ))}
       </View>
+
+      <Text style={[styles.free, { color: p.ink2 }]}>Your map, your friends’ maps and search stay free. Always.</Text>
 
       <View style={styles.plans}>
         <Plan on={yearly} onPress={() => setYearly(true)} label="Yearly" price={PRICES.yearly} sub={`${PRICES.yearlyPerMonth} a month`} note="Best value" />
@@ -125,11 +130,12 @@ const styles = StyleSheet.create({
   close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   title: { ...fonts.display, fontSize: 33, lineHeight: 37, letterSpacing: -1, marginTop: 10 },
   example: { ...fonts.quote, fontSize: 17, lineHeight: 24, marginTop: 10 },
-  perks: { marginTop: 18, paddingTop: 16, gap: 14, borderTopWidth: StyleSheet.hairlineWidth },
+  perks: { marginTop: 16, paddingTop: 14, gap: 12, borderTopWidth: StyleSheet.hairlineWidth },
   perk: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   perkTitle: { fontSize: 16, letterSpacing: -0.2 },
   perkBody: { fontSize: 14, lineHeight: 19, marginTop: 1 },
-  plans: { flexDirection: 'row', gap: 10, marginTop: 22 },
+  free: { fontSize: 13.5, lineHeight: 19, marginTop: 16 },
+  plans: { flexDirection: 'row', gap: 10, marginTop: 16 },
   plan: { flex: 1, padding: 14, borderRadius: radius.md },
   planTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   planLabel: { fontSize: 13.5 },

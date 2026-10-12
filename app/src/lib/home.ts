@@ -21,18 +21,24 @@ export function greeting(d: Date, hood: string | null): string {
   return `${DAYS[day.getDay()]} ${dayPart(d)}${hood ? ` in ${hood}` : ''}.`;
 }
 
-/** What the moment is for, as a request the AI search can answer. */
+/**
+ * What the moment is for, as a request Ask Pinky can plan: coffee in the morning, lunch on a
+ * weekday, a slow afternoon on the weekend, dinner on a weeknight, a whole night out on Friday
+ * and Saturday, and a bar that's still going late.
+ */
 export function tonightAsk(d: Date, hood: string | null): string {
   const where = hood ?? 'near me';
   const at = hood ? `in ${hood}` : 'near me';
   const day = DAYS[d.getDay()];
+  const weekendDay = d.getDay() === 0 || d.getDay() === 6;
+  const weekendNight = d.getDay() === 5 || d.getDay() === 6;
   switch (dayPart(d)) {
     case 'morning':
       return `Coffee I can sit with ${at}`;
     case 'afternoon':
-      return `${day} lunch ${at}, under $30 a person`;
+      return weekendDay ? `A slow ${day} afternoon ${at}: a walk and somewhere to eat` : `${day} lunch ${at}, under $30 a person`;
     case 'evening':
-      return `${day} dinner ${at}, under $60 a person`;
+      return weekendNight ? `${day} night ${at}: dinner, then a drink nearby, under $80 each` : `${day} dinner ${at}, under $60 a person`;
     default:
       return `A bar ${where === 'near me' ? 'near me' : `in ${where}`} that’s still going`;
   }

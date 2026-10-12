@@ -626,6 +626,7 @@ export default function MapScreen() {
               key={ask.key}
               s={s}
               near={ask.near}
+              here={loc.status === 'granted' ? loc.here : null}
               neighborhood={titleNeighborhood?.name ?? null}
               initialQuestion={ask.question}
               onPicks={(picks) => {

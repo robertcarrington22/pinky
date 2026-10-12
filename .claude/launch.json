@@ -4,9 +4,28 @@
     {
       "name": "places-web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["expo", "start", "--web", "--port", "8093"],
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8093"
+      ],
       "cwd": "app",
       "port": 8093
+    },
+    {
+      "name": "places-web-ai",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8096"
+      ],
+      "cwd": "app",
+      "port": 8096
     }
   ]
 }

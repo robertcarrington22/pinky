@@ -1,6 +1,8 @@
 // Where you are, for the camera and for "Drop a pin" (a pin lands where you're
-// standing). Held in memory only: never saved, never sent anywhere, and the watch
-// stops whenever the app isn't on screen. Auto check-in's background geofences are
+// standing). Held in memory only and never saved. The one place it leaves the phone is a
+// Pinky+ question you ask ("dinner near me"): rounded to ~100 m, for that answer only, never
+// stored or logged by the server (lib/snapshot.ts). The watch stops whenever the app isn't
+// on screen. Auto check-in's background geofences are
 // separate (features/autopin) and ask for their own permission.
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
