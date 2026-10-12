@@ -29,7 +29,7 @@ const CARDS: Card[] = [
   { icon: 'hold', title: 'Press and hold anywhere', body: 'to pin a place you’ve been. Pick it from what’s there, slide a score, say a word.' },
   { icon: 'map-marker-outline', title: 'Tap a pin', body: 'for your score, your notes and photos, and which friends went. Scores are never locked in.' },
   { icon: 'creation', title: 'Ask for exactly what you want', body: '“Italian in the West Village, $75 a person.” The search plans it, with real prices.' },
-  { icon: 'account-multiple-outline', title: 'Lay a friend’s map over yours', body: 'Open a friend and tap their map. The places you both love wear a ring.' },
+  { icon: 'account-multiple-outline', title: 'Compare places with a friend', body: 'Open a friend and tap their map. The places you both love wear a ring.' },
 ];
 
 const RING = 34;

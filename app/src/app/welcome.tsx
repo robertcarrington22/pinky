@@ -22,6 +22,7 @@ import { kindLabel } from '@/lib/kinds';
 import type { Poi } from '@/lib/poi';
 import type { LatLng } from '@/lib/types';
 import { count } from '@/lib/words';
+import { INVITE_TEXT } from '@/lib/share';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 type Step = 'hello' | 'location' | 'places' | 'friend';
@@ -125,7 +126,7 @@ export default function Welcome() {
             <Primary
               label="Invite a friend"
               onPress={() =>
-                Share.share({ message: 'I keep my New York on Pinky: every spot I’ve been and what I thought. Come lay your map over mine.' })
+                Share.share({ message: INVITE_TEXT })
                   .catch(() => undefined)
                   .finally(finish)
               }

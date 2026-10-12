@@ -7,6 +7,9 @@
 //   From my map on Pinky (@jesspark)
 import { formatScore } from './score.ts';
 
+/** "Invite a friend" (Friends and first run). Say "compare places", never "lay your map" (Robert, Oct 12, 2026). */
+export const INVITE_TEXT = 'I keep my New York on Pinky: every spot I’ve been and what I thought. Come compare places with me.';
+
 export function referText(p: { name: string; hood?: string | null; score: number | null; address?: string | null; handle?: string | null }): string {
   const where = p.hood ? ` in ${p.hood}` : '';
   const first = p.score !== null ? `You'd love ${p.name}${where}. I gave it a ${formatScore(p.score)}.` : `You'd love ${p.name}${where}.`;
