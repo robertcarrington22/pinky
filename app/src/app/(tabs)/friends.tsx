@@ -9,7 +9,9 @@ import { Text, TextInput } from '@/components/Text';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Glyph';
 import { Postmark, ScoreChip } from '@/components/Signature';
+import { LIVE } from '@/data/live/config';
 import { useStore } from '@/data/store';
+import { LivePeople } from '@/features/friends/LivePeople';
 import { openOnMap } from '@/features/map/openOnMap';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { Empty } from '@/features/sheet/ui';
@@ -85,6 +87,8 @@ export default function Friends() {
         />
       </View>
 
+      {LIVE && <LivePeople q={q} />}
+
       {shown.map(({ person, o, recent }) => (
         <Pressable
           key={person.id}
@@ -106,7 +110,8 @@ export default function Friends() {
           </View>
         </Pressable>
       ))}
-      {shown.length === 0 && <Empty>No friend called “{q.trim()}” yet.</Empty>}
+      {shown.length === 0 && !LIVE && <Empty>No friend called “{q.trim()}” yet.</Empty>}
+      {LIVE && friends.length === 0 && !q.trim() && <Empty>Find friends by name or @handle above, or invite them.</Empty>}
 
       <Pressable
         onPress={() => Share.share({ message: 'I keep my New York on Pinky: every spot I’ve been and what I thought. Come lay your map over mine.' }).catch(() => undefined)}

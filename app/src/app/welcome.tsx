@@ -148,7 +148,7 @@ function AddLoved({ near, added, onAdded, onNext }: { near: LatLng; added: { id:
   const shown = q.trim().length >= 3 ? results.filter((r) => !added.some((a) => a.name === r.name)) : [];
 
   const add = (poi: Poi, score: number) => {
-    const id = api.pinPlace({ name: poi.name, category: poi.category, kind: poi.kind, coord: poi.coord, address: poi.address, score, existingPlaceId: poi.placeId });
+    const id = api.pinPlace({ name: poi.name, category: poi.category, kind: poi.kind, coord: poi.coord, address: poi.address, score, existingPlaceId: poi.placeId, poiId: poi.id });
     onAdded({ id, name: poi.name, score });
     setOpen(null);
     setQ('');

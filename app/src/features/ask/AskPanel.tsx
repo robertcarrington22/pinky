@@ -239,7 +239,7 @@ function PickCard({ s, pick, budget, index, onShow }: { s: State; pick: Pick; bu
           : 'New for you';
 
   const save = () => {
-    api.pinPlace({ name: pick.name, category: pick.category, coord: { latitude: pick.lat, longitude: pick.lng }, score: null, existingPlaceId: place?.id });
+    api.pinPlace({ name: pick.name, category: pick.category, coord: { latitude: pick.lat, longitude: pick.lng }, score: null, existingPlaceId: place?.id, poiId: pick.poi_id ? `fsq:${pick.poi_id}` : undefined });
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 

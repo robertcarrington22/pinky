@@ -15,7 +15,6 @@ import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';
 import { Postmark, Quote, ScoreChip } from '@/components/Signature';
 import { Text } from '@/components/Text';
-import { MOVED_IN } from '@/data/seed';
 import { api, useStore } from '@/data/store';
 import { openOnMap } from '@/features/map/openOnMap';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
@@ -67,6 +66,8 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const bottom = useTabBarHeight();
   const meId = useStore((s) => s.meId);
+  // When you moved here: your profile in live mode, the demo's move-in day otherwise.
+  const movedIn = useStore((s) => s.movedIn);
   const people = useStore((s) => s.people);
   const places = useStore((s) => s.places);
   const visits = useStore((s) => s.visits);
@@ -136,7 +137,7 @@ export default function Home() {
     return { months, count: placesShown.size, best };
   }, [thoughts, places, meId, view.score, view.been, filter]);
 
-  const months = monthsSince(MOVED_IN);
+  const months = monthsSince(movedIn ?? new Date().toISOString().slice(0, 10));
   const empty = view.been.length === 0;
   const ask = tonightAsk(now, hood ?? null);
   const filtered = !!(filter.hood || filter.category);

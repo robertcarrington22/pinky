@@ -1,0 +1,112 @@
+// Reads the live backend into the store: you, the people you follow (and who've asked to
+// follow you), every visit and note you're allowed to see (RLS decides), and the places
+// they point at. Runs after sign-in, when the app comes back to the front, and every few
+// minutes while it's open. It never overwrites changes still waiting in the outbox.
+import { AppState } from 'react-native';
+
+import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
+import { neighborhoodAt } from '@/lib/neighborhoods';
+import type { Category, Person, Place, Thought, Visit } from '@/lib/types';
+
+import { EMPTY, getState, replaceState } from '../store';
+import { supabase } from './client';
+import { flush, pending } from './remote';
+
+export type SyncResult = 'ok' | 'offline' | 'signedOut' | 'noProfile';
+
+type ProfileRow = { id: string; handle: string; display_name: string; color: number; moved_in_on?: string | null };
+const toPerson = (r: ProfileRow): Person => ({ id: r.id, handle: r.handle, name: r.display_name, color: r.color });
+
+const PHOTO_LINK_SECONDS = 60 * 60 * 24 * 7;
+
+export async function refresh(): Promise<SyncResult> {
+  const { data } = await supabase.auth.getSession();
+  const me = data.session?.user.id;
+  if (!me) return 'signedOut';
+
+  await flush();
+  if (pending() > 0) return 'offline'; // unsent changes win; try again later
+
+  const prof = await supabase.from('profiles').select('id, handle, display_name, color, moved_in_on').eq('id', me).maybeSingle();
+  if (prof.error) return 'offline';
+  if (!prof.data) return 'noProfile';
+
+  const edges = await supabase.from('follows').select('follower_id, followee_id, status');
+  if (edges.error) return 'offline';
+  const rows = edges.data ?? [];
+  const following = rows.filter((r) => r.follower_id === me && r.status === 'accepted').map((r) => r.followee_id as string);
+  const requested = rows.filter((r) => r.follower_id === me && r.status === 'pending').map((r) => r.followee_id as string);
+  const askers = rows.filter((r) => r.followee_id === me && r.status === 'pending').map((r) => r.follower_id as string);
+  const ids = [me, ...following];
+  const others = [...new Set([...following, ...askers])];
+
+  const [profs, visitRows, thoughtRows] = await Promise.all([
+    others.length ? supabase.from('profiles').select('id, handle, display_name, color').in('id', others) : Promise.resolve({ data: [] as ProfileRow[], error: null }),
+    supabase
+      .from('visits')
+      .select('user_id, place_id, status, score, visit_count, first_visited_on, updated_at, listed_on, checked_off_on')
+      .in('user_id', ids),
+    supabase.from('thoughts').select('id, user_id, place_id, visited_on, body, shared, photo_path, created_at').in('user_id', ids).order('created_at'),
+  ]);
+  if (profs.error || visitRows.error || thoughtRows.error) return 'offline';
+
+  const placeIds = [...new Set([...(visitRows.data ?? []).map((v) => v.place_id as string), ...(thoughtRows.data ?? []).map((t) => t.place_id as string)])];
+  const info = placeIds.length ? await supabase.rpc('places_info', { p_ids: placeIds }) : { data: [], error: null };
+  if (info.error) return 'offline';
+
+  const places = new Map<string, Place>();
+  for (const r of (info.data ?? []) as { id: string; name: string; category: Category; kind: string | null; address: string | null; lat: number; lng: number }[]) {
+    const coord = { latitude: r.lat, longitude: r.lng };
+    const kind = r.kind && (KINDS as Record<string, { category: Category }>)[r.kind]?.category === r.category ? (r.kind as Kind) : kindFromName(r.name, r.category);
+    places.set(r.id, { id: r.id, name: r.name, category: r.category, kind, coord, address: r.address ?? undefined, neighborhoodId: neighborhoodAt(coord)?.id ?? 'unknown' });
+  }
+
+  const visits: Visit[] = (visitRows.data ?? [])
+    .filter((v) => places.has(v.place_id))
+    .map((v) => ({
+      userId: v.user_id,
+      placeId: v.place_id,
+      status: v.status,
+      score: v.score === null ? null : Number(v.score),
+      visitCount: v.visit_count,
+      firstVisitedOn: v.first_visited_on,
+      updatedAt: v.updated_at,
+      listedOn: v.listed_on,
+      checkedOffOn: v.checked_off_on,
+    }));
+
+  // Photos: keep the copy already on this phone; otherwise a private link that lasts a week.
+  const before = new Map(getState().thoughts.map((t) => [t.id, t.photo]));
+  const needLinks = (thoughtRows.data ?? []).filter((t) => t.photo_path && !before.get(t.id)).map((t) => t.photo_path as string);
+  const links = new Map<string, string>();
+  if (needLinks.length) {
+    const signed = await supabase.storage.from('photos').createSignedUrls(needLinks, PHOTO_LINK_SECONDS);
+    for (const s of signed.data ?? []) if (s.path && s.signedUrl) links.set(s.path, s.signedUrl);
+  }
+  const thoughts: Thought[] = (thoughtRows.data ?? [])
+    .filter((t) => places.has(t.place_id))
+    .map((t) => {
+      const photo = before.get(t.id) ?? (t.photo_path ? links.get(t.photo_path) : undefined);
+      return { id: t.id, userId: t.user_id, placeId: t.place_id, visitedOn: t.visited_on, body: t.body, shared: t.shared, ...(photo ? { photo } : {}) };
+    });
+
+  const byId = new Map(((profs.data ?? []) as ProfileRow[]).map((r) => [r.id, toPerson(r)]));
+  const people = [toPerson(prof.data as ProfileRow), ...following.map((id) => byId.get(id)).filter((p): p is Person => !!p)];
+  const requests = askers.map((id) => byId.get(id)).filter((p): p is Person => !!p);
+
+  replaceState({ ...EMPTY, meId: me, people, places, visits, thoughts, movedIn: prof.data.moved_in_on ?? null, requests, requested });
+  return 'ok';
+}
+
+let timer: ReturnType<typeof setInterval> | null = null;
+
+/** Keep the map fresh while the app is open. */
+export function startSync() {
+  if (timer) return;
+  timer = setInterval(() => {
+    if (AppState.currentState === 'active') void refresh();
+  }, 3 * 60_000);
+  AppState.addEventListener('change', (s) => {
+    if (s === 'active') void refresh();
+  });
+}

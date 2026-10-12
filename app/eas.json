@@ -25,6 +25,9 @@
     },
     "production": {
       "extends": "base",
+      "env": {
+        "EXPO_PUBLIC_MOCK": "0"
+      },
       "autoIncrement": true,
       "channel": "production"
     }

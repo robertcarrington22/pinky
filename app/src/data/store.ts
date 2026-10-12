@@ -1,9 +1,10 @@
-// App state + the mock backend. Every write is optimistic and persisted locally.
-//
-// The live backend (Supabase RPCs, M2) will implement the same `Api` actions;
-// screens only ever call `api.*` and read via `useStore`, so swapping is local
-// to this folder.
+// App state, the demo backend and the hook into the live one. Every write is applied
+// here first (optimistic) and persisted on the phone. In live mode (data/live/config)
+// each write is also queued for Supabase (data/live/remote) and the state is refreshed
+// from the server (data/live/sync); in the demo it's Jess's seeded first months.
+// Screens only ever call `api.*` and read via `useStore`.
 
+import { randomUUID } from 'expo-crypto';
 import { useSyncExternalStore } from 'react';
 
 import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
@@ -12,7 +13,9 @@ import { rankScore, type Rater } from '@/lib/rank';
 import { clampScore } from '@/lib/score';
 import type { Category, LatLng, Person, Place, Thought, Visit } from '@/lib/types';
 
-import { ME, PEOPLE, PLACES, SEED_THOUGHTS, SEED_VISITS } from './seed';
+import { LIVE } from './live/config';
+import { remote } from './live/remote';
+import { ME, MOVED_IN, PEOPLE, PLACES, SEED_THOUGHTS, SEED_VISITS } from './seed';
 import { storage } from './storage';
 
 export type State = {
@@ -21,18 +24,41 @@ export type State = {
   places: Map<string, Place>;
   visits: Visit[];
   thoughts: Thought[];
+  /** When you moved to New York ("Four months here"). */
+  movedIn?: string | null;
+  /** Live only: people asking to follow you, and people you've asked. */
+  requests?: Person[];
+  requested?: string[];
 };
 
-const KEY = 'places.mock.v1';
+const KEY = LIVE ? 'pinky.live.v1' : 'places.mock.v1';
 const today = () => new Date().toISOString().slice(0, 10);
 
+export const EMPTY: State = { meId: '', people: [], places: new Map(), visits: [], thoughts: [], movedIn: null, requests: [], requested: [] };
+
+function initialLive(): State {
+  const saved = storage.get(KEY);
+  if (!saved) return EMPTY;
+  try {
+    const s = JSON.parse(saved) as Omit<State, 'places'> & { places: Place[] };
+    const places = s.places.map((p) => withKind({ ...p, neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
+    return { ...EMPTY, ...s, places: new Map(places.map((p) => [p.id, p])) };
+  } catch {
+    return EMPTY;
+  }
+}
+
 function initial(): State {
+  if (LIVE) return initialLive();
   const base: State = {
     meId: ME,
     people: PEOPLE,
     places: new Map(PLACES.map((p) => [p.id, withKind(p)])),
     visits: SEED_VISITS,
     thoughts: SEED_THOUGHTS,
+    movedIn: MOVED_IN,
+    requests: [],
+    requested: [],
   };
   const saved = storage.get(KEY);
   if (!saved) return base;
@@ -61,10 +87,16 @@ const listeners = new Set<() => void>();
 function commit(next: State) {
   state = next;
   listeners.forEach((l) => l());
+  const { places, ...rest } = next;
   storage.set(
     KEY,
-    JSON.stringify({ places: [...next.places.values()], visits: next.visits, thoughts: next.thoughts }),
+    JSON.stringify(LIVE ? { ...rest, places: [...places.values()] } : { places: [...places.values()], visits: next.visits, thoughts: next.thoughts }),
   );
+}
+
+/** Live: swap in what the server says (data/live/sync), or clear on sign-out. */
+export function replaceState(next: State) {
+  commit(next);
 }
 
 export function useStore<T>(select: (s: State) => T): T {
@@ -80,7 +112,8 @@ export function useStore<T>(select: (s: State) => T): T {
 
 export const getState = () => state;
 
-const uid = (prefix: string) => `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+// Live ids are real UUIDs made on the phone, so the server keeps them.
+const uid = (prefix: string) => (LIVE ? randomUUID() : `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
 
 function upsertVisit(visits: Visit[], next: Visit): Visit[] {
   const i = visits.findIndex((v) => v.userId === next.userId && v.placeId === next.placeId);
@@ -114,6 +147,8 @@ export type PinInput = {
   /** A photo from the visit, saved with the thought. */
   photo?: string;
   existingPlaceId?: string;
+  /** The directory id ("fsq:...") when picked from "What's here?" or search; lets the server dedupe. */
+  poiId?: string;
 };
 
 export const api = {
@@ -149,11 +184,25 @@ export const api = {
       checkedOffOn: been && prev?.status === 'want' ? today() : (prev?.checkedOffOn ?? null),
     });
     const body = input.thought?.trim() ?? '';
-    const thoughts =
-      body || input.photo
-        ? [...s.thoughts, { id: uid('t'), userId: s.meId, placeId, visitedOn: today(), body, shared: false, ...(input.photo ? { photo: input.photo } : {}) }]
-        : s.thoughts;
+    const thought: Thought | null =
+      body || input.photo ? { id: uid('t'), userId: s.meId, placeId, visitedOn: today(), body, shared: false, ...(input.photo ? { photo: input.photo } : {}) } : null;
+    const thoughts = thought ? [...s.thoughts, thought] : s.thoughts;
     commit({ ...s, places, visits, thoughts });
+    if (LIVE) {
+      const place = places.get(placeId)!;
+      remote.pinPlace({
+        placeId,
+        isNew: !input.existingPlaceId,
+        name: input.name.trim() || place.name,
+        category: place.category,
+        kindName: place.kind,
+        coord: place.coord,
+        address: place.address,
+        score: been ? clampScore(input.score!) : null,
+        poiId: input.poiId,
+      });
+      if (thought) remote.addThought({ id: thought.id, placeId, body: thought.body, visitedOn: thought.visitedOn, photo: thought.photo });
+    }
     return placeId;
   },
 
@@ -175,6 +224,7 @@ export const api = {
         checkedOffOn: prev?.status === 'want' ? today() : (prev?.checkedOffOn ?? null),
       }),
     });
+    if (LIVE) remote.updateVisit(placeId, { status: 'been', score: clampScore(score), visit_count: Math.max(1, prev?.visitCount ?? 0) });
   },
 
   /**
@@ -197,6 +247,7 @@ export const api = {
         updatedAt: new Date().toISOString(),
       }),
     });
+    if (LIVE) remote.updateVisit(placeId, { status: 'been', score: null, visit_count: 1 });
     return true;
   },
 
@@ -205,6 +256,7 @@ export const api = {
     const prev = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
     if (!prev || prev.status !== 'been') return;
     commit({ ...s, visits: upsertVisit(s.visits, { ...prev, visitCount: prev.visitCount + 1, updatedAt: new Date().toISOString() }) });
+    if (LIVE) remote.updateVisit(placeId, { visit_count: prev.visitCount + 1 });
   },
 
   wantToGo(placeId: string) {
@@ -217,6 +269,10 @@ export const api = {
         { userId: s.meId, placeId, status: 'want', score: null, visitCount: 0, firstVisitedOn: null, updatedAt: new Date().toISOString(), listedOn: today() },
       ],
     });
+    const place = s.places.get(placeId);
+    if (LIVE && place) {
+      remote.pinPlace({ placeId, isNew: false, name: place.name, category: place.category, kindName: place.kind, coord: place.coord, address: place.address, score: null });
+    }
   },
 
   addThought(placeId: string, body: string, photo?: string) {
@@ -224,11 +280,14 @@ export const api = {
     if (!body.trim() && !photo) return;
     const t: Thought = { id: uid('t'), userId: s.meId, placeId, visitedOn: today(), body: body.trim(), shared: false, ...(photo ? { photo } : {}) };
     commit({ ...s, thoughts: [...s.thoughts, t] });
+    if (LIVE) remote.addThought({ id: t.id, placeId, body: t.body, visitedOn: t.visitedOn, photo });
   },
 
   toggleThoughtShared(id: string) {
     const s = state;
-    commit({ ...s, thoughts: s.thoughts.map((t) => (t.id === id ? { ...t, shared: !t.shared } : t)) });
+    const t = s.thoughts.find((x) => x.id === id);
+    commit({ ...s, thoughts: s.thoughts.map((x) => (x.id === id ? { ...x, shared: !x.shared } : x)) });
+    if (LIVE && t) remote.setThoughtShared(id, !t.shared);
   },
 
   removePlace(placeId: string) {
@@ -238,9 +297,11 @@ export const api = {
       visits: s.visits.filter((v) => !(v.userId === s.meId && v.placeId === placeId)),
       thoughts: s.thoughts.filter((t) => !(t.userId === s.meId && t.placeId === placeId)),
     });
+    if (LIVE) remote.removePlace(placeId);
   },
 
   resetDemo() {
+    if (LIVE) return;
     storage.set(KEY, '');
     commit({ ...initial(), visits: SEED_VISITS, thoughts: SEED_THOUGHTS, places: new Map(PLACES.map((p) => [p.id, p])) });
   },

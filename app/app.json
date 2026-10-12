@@ -10,6 +10,7 @@
     "backgroundColor": "#FFFFFF",
     "ios": {
       "supportsTablet": false,
+      "usesAppleSignIn": true,
       "bundleIdentifier": "com.robertcarrington.places",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Pinky centers the map on you. Your location is never saved; only the places you choose to add.",
@@ -39,6 +40,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-apple-authentication",
       "expo-sqlite",
       "expo-font",
       [

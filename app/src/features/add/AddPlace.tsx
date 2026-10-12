@@ -106,6 +106,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
       thought,
       photo: photo ?? undefined,
       existingPlaceId: picked?.placeId,
+      poiId: picked?.id,
     });
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onSaved(id);
