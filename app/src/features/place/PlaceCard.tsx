@@ -19,6 +19,7 @@ import { shortDate } from '@/lib/dates';
 import { heatText } from '@/lib/heat';
 import { neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore, scoreWord } from '@/lib/score';
+import { referText } from '@/lib/share';
 import { kindLabel } from '@/lib/kinds';
 import { categoryLabel, fonts, radius, usePalette } from '@/theme';
 
@@ -83,7 +84,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
   };
   const share = () =>
     Share.share({
-      message: score !== null ? `${place.name}: ${formatScore(score)}/10, ${scoreWord(score)}. ${hood?.name ?? ''}` : `${place.name}, ${hood?.name ?? 'NYC'}`,
+      message: referText({ name: place.name, hood: hood?.name, score, address: place.address, handle: s.people.find((x) => x.id === s.meId)?.handle }),
     }).catch(() => undefined);
 
   return (

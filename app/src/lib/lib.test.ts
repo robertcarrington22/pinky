@@ -19,6 +19,7 @@ import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
+import { referText } from './share.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
 import type { Neighborhood, Place, Thought, Visit } from './types.ts';
@@ -656,5 +657,21 @@ describe('photos', () => {
   it('stores photos by relative path', () => {
     assert.ok(isStoredPhoto('photos/abc.jpg'));
     assert.ok(!isStoredPhoto('data:image/jpeg;base64,xyz'));
+  });
+});
+
+describe('refer a friend', () => {
+  it('reads like a text from you, with score, address and handle', () => {
+    assert.equal(
+      referText({ name: 'Lilia', hood: 'Williamsburg', score: 9.4, address: '567 Union Ave', handle: 'jesspark' }),
+      ["You'd love Lilia in Williamsburg. I gave it a 9.4.", '567 Union Ave', '', 'From my map on Pinky (@jesspark)'].join('\n'),
+    );
+  });
+  it('leaves out what it does not know', () => {
+    assert.equal(referText({ name: 'Dante', score: null }), ["You'd love Dante.", '', 'From my map on Pinky'].join('\n'));
+    assert.equal(
+      referText({ name: 'Joe’s', hood: 'Williamsburg', score: 10, address: '  ' }),
+      ["You'd love Joe’s in Williamsburg. I gave it a 10.", '', 'From my map on Pinky'].join('\n'),
+    );
   });
 });
