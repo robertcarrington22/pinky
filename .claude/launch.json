@@ -26,6 +26,35 @@
       ],
       "cwd": "app",
       "port": 8096
+    },
+    {
+      "name": "appstore-live",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8131"
+      ],
+      "cwd": "app",
+      "port": 8131,
+      "env": {
+        "EXPO_PUBLIC_MOCK": "0"
+      }
+    },
+    {
+      "name": "appstore-demo",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8132"
+      ],
+      "cwd": "app",
+      "port": 8132
     }
   ]
 }
