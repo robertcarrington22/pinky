@@ -17,7 +17,6 @@ import { Text, TextInput } from '@/components/Text';
 import { useCitySearch } from '@/data/citySearch';
 import { onboarding } from '@/data/onboarding';
 import { api } from '@/data/store';
-import { openOnMap } from '@/features/map/openOnMap';
 import { heat } from '@/lib/heat';
 import { kindLabel } from '@/lib/kinds';
 import type { Poi } from '@/lib/poi';
@@ -43,8 +42,8 @@ export default function Welcome() {
   const finish = () => {
     onboarding.finish();
     // Replace first-run with the tabs (so swiping back can't return here), then open the place.
-    router.replace('/');
-    if (added.length) openOnMap({ place: added[added.length - 1].id });
+    // First run ends on Home, never on a place card (Robert, Oct 12, 2026).
+    router.replace('/home');
   };
 
   const askLocation = async () => {

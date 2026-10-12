@@ -61,7 +61,7 @@ export default function SignIn() {
 
   // Ready -> into the app. Signed in without a profile -> the profile step.
   useEffect(() => {
-    if (session.status === 'ready') router.replace('/');
+    if (session.status === 'ready') router.replace('/home');
   }, [session.status]);
   const shownStep: Step = session.status === 'needsProfile' ? 'profile' : step;
   // Apple shares your name the first time; the handle follows the name until you edit it.
