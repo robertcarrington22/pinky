@@ -45,6 +45,14 @@ Database (needs Docker + Supabase CLI): `supabase start`, `supabase db reset`, `
 - Type is Hedvig Letters (one weight): the serif (`fonts.display`) for place and neighborhood names, big scores and your own words; the sans for everything else. Import `Text`/`TextInput` from `@/components/Text`, never from react-native; hierarchy is size and ink, never bold.
 - Scores are 0.0–10.0 in tenths (you slide to 8.7). Show them with `formatScore`, color them with `heat`/`heatText`; never pink anywhere (the accent is the ink).
 
+## Dev board (keep it live)
+
+Robert's dev board is the Artifact https://claude.ai/artifact/QHDXsT7fDheJkcTU6vwXDD: status, what needs him, the live demo, every app flow as phone screens, backend, branches, fixes. Keep it current (Robert, Oct 12, 2026): whenever a change lands that he would see in the app (a screen, copy, a flow) or that moves the status (backend, branches, TestFlight, his to-do list), update the board in the same piece of work, without being asked.
+
+- Read it first (Artifact `action: "read"` with that URL), edit the saved copy, and republish to the same `url`. Never publish a new artifact for it.
+- Screens are phone-size captures (375x812) from the web preview; retake the ones a change touched. Live flows use the test accounts (@anatest, @bentest, @camtest), never real people.
+- Keep its facts true: commit counts, test counts, what's tested and what isn't.
+
 ## Never
 
 - Never put the Supabase service key in the app.
