@@ -31,6 +31,7 @@ import { MapControls, NeighborhoodTitle, TopFade } from '@/features/map/Overlay'
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
 import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, SearchResults } from '@/features/sheet/panels';
+import { SwipeBack } from '@/features/sheet/SwipeBack';
 import { nextTierZoom, type MergedBubble } from '@/lib/bubbles';
 import { BUBBLE_ZOOM, boundsCenter, distanceM, longitudeDeltaForZoom, zoomToFit } from '@/lib/geo';
 import { itemsForLens } from '@/lib/lens';
@@ -381,6 +382,32 @@ export default function MapScreen() {
     setAsk({ question, key: Date.now(), near: cameraCenter.current });
     sheet.current?.snapToIndex(1);
   };
+  const closePaywall = () => {
+    setPaywall(null);
+    sheet.current?.snapToIndex(0);
+  };
+  const closeAsk = () => {
+    setAsk(null);
+    setAskPicks([]);
+    sheet.current?.snapToIndex(0);
+  };
+  const closeList = () => {
+    setListFrom(null);
+    sheet.current?.snapToIndex(1);
+  };
+  const closeBubble = () => {
+    setOpenBubble(null);
+    sheet.current?.snapToIndex(0);
+  };
+  // What the open sheet's X does; the left-edge swipe does the same (SwipeBack).
+  const canGoBack = mode === 'add' || mode === 'place' || mode === 'plus' || mode === 'ask' || mode === 'list' || mode === 'bubble';
+  const goBack = () => {
+    if (mode === 'add' || mode === 'place') closeCard();
+    else if (mode === 'plus') closePaywall();
+    else if (mode === 'ask') closeAsk();
+    else if (mode === 'list') closeList();
+    else if (mode === 'bubble') closeBubble();
+  };
   const person = lens.kind === 'person' ? people.find((x) => x.id === lens.id) : undefined;
   const renderAddFooter = useCallback(
     (props: BottomSheetFooterProps) => (
@@ -509,6 +536,9 @@ export default function MapScreen() {
         snapPoints={snapPoints}
         bottomInset={tabBar}
         onChange={setSheetIndex}
+        // Follow where the sheet is heading, not only where it lands, so the Save bar leaves as
+        // soon as you let go of a swipe down.
+        onAnimate={(_, to) => setSheetIndex(to)}
         enableDynamicSizing={false}
         animateOnMount={false}
         keyboardBehavior="extend"
@@ -518,7 +548,9 @@ export default function MapScreen() {
         handleIndicatorStyle={{ backgroundColor: p.ink3, width: 40 }}
         handleStyle={styles.handle}
         style={styles.sheetShadow}
-        footerComponent={mode === 'add' && addBar ? renderAddFooter : undefined}
+        // Adding: the Save bar rides only on the raised sheet. Swiped down, it gets out of the
+        // way so the X is right there (Robert, Oct 12, 2026).
+        footerComponent={mode === 'add' && addBar && sheetIndex > 0 ? renderAddFooter : undefined}
       >
         {(mode === 'lens' || mode === 'search') && (
           <View>
@@ -610,10 +642,7 @@ export default function MapScreen() {
           {mode === 'plus' && paywall && (
             <Paywall
               query={paywall.query}
-              onClose={() => {
-                setPaywall(null);
-                sheet.current?.snapToIndex(0);
-              }}
+              onClose={closePaywall}
               onContinue={() => {
                 const q = paywall.query;
                 setPaywall(null);
@@ -644,11 +673,7 @@ export default function MapScreen() {
                 setPaywall({ query: q });
                 sheet.current?.snapToIndex(2);
               }}
-              onClose={() => {
-                setAsk(null);
-                setAskPicks([]);
-                sheet.current?.snapToIndex(0);
-              }}
+              onClose={closeAsk}
             />
           )}
           {mode === 'search' && (
@@ -690,10 +715,7 @@ export default function MapScreen() {
               s={s}
               from={listFrom}
               onSelect={select}
-              onClose={() => {
-                setListFrom(null);
-                sheet.current?.snapToIndex(1);
-              }}
+              onClose={closeList}
             />
           )}
           {mode === 'bubble' && openBubble && (
@@ -704,10 +726,7 @@ export default function MapScreen() {
               items={items.filter((i) => openBubble.ids.includes(i.place.id))}
               noun={noun}
               onSelect={select}
-              onClose={() => {
-                setOpenBubble(null);
-                sheet.current?.snapToIndex(0);
-              }}
+              onClose={closeBubble}
             />
           )}
           {mode === 'lens' && lens.kind === 'friends' && <FriendsPanel s={s} items={items} onSelect={select} />}
@@ -715,6 +734,7 @@ export default function MapScreen() {
           {mode === 'lens' && person && <PersonPanel s={s} person={person} items={items} onSelect={select} onFitShared={fitShared} />}
         </BottomSheetScrollView>
       </BottomSheet>
+      {canGoBack && <SwipeBack onBack={goBack} bottom={tabBar} />}
     </View>
   );
 }

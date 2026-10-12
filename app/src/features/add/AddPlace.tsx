@@ -9,6 +9,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { Text } from '@/components/Text';
+import { CloseButton } from '@/components/CloseButton';
 import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';
@@ -140,9 +141,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
             {[hood?.name ?? 'New York', picked?.address ?? address].filter(Boolean).join(' · ')}
           </Text>
         </View>
-        <Pressable onPress={onCancel} hitSlop={12} style={[styles.close, { backgroundColor: p.fill }]} accessibilityLabel="Cancel">
-          <Icon name="close" size={17} color={p.ink2} />
-        </Pressable>
+        <CloseButton onPress={onCancel} label="Cancel" />
       </View>
 
       {picked ? (
@@ -309,7 +308,6 @@ export function AddFooter({ bar }: { bar: AddBar }) {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 2 },
   where: { fontSize: 14.5, marginTop: 3 },
-  close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   looking: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 },
   lookingText: { fontSize: 14.5 },
   none: { paddingHorizontal: 16, paddingVertical: 6 },

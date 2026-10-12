@@ -12,6 +12,7 @@ import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, View } from 
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/Avatar';
+import { CloseButton } from '@/components/CloseButton';
 import { CategoryGlyph, Icon, type IconName } from '@/components/Glyph';
 import { SheetInput } from '@/components/SheetInput';
 import { Postmark, ScoreChip } from '@/components/Signature';
@@ -173,9 +174,7 @@ export function AskPanel({ s, near, here, neighborhood, initialQuestion, onPicks
           <Postmark>{PAYWALL_ON ? 'Pinky+' : 'AI search'}</Postmark>
           <Text style={[styles.title, { color: p.ink }]}>Plan it</Text>
         </View>
-        <Pressable onPress={onClose} hitSlop={12} style={[styles.close, { backgroundColor: p.fill }]} accessibilityLabel="Close">
-          <Icon name="close" size={17} color={p.ink2} />
-        </Pressable>
+        <CloseButton onPress={onClose} />
       </View>
 
       <View style={[styles.inputRow, { backgroundColor: p.fill }]}>
@@ -466,7 +465,6 @@ function PickCard({ s, pick, budget, index, last, onShow }: { s: State; pick: Pi
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 2 },
   title: { ...fonts.display, fontSize: 32, lineHeight: 36, letterSpacing: -1, marginTop: 2 },
-  close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 14, paddingLeft: 14, paddingRight: 6, minHeight: 50, borderRadius: radius.lg },
   input: { flex: 1, fontSize: 16.5, minHeight: 48 },
   send: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },

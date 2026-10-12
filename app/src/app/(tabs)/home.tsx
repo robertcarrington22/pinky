@@ -1,8 +1,9 @@
 // Home: what your New York is up to right now. A greeting for the moment, then only what's
-// worth doing: places waiting for your score, something for tonight, the friends' visits
-// that matter to you, one thing you wrote brought back, your diary (filter it by
+// worth doing: places waiting for your score, the friends' visits that matter to you, one
+// thing you wrote brought back, a Pinky+ plan for right now (locked until you subscribe), your diary (filter it by
 // neighborhood or kind), and the neighborhoods at the edges of your map. Every section
 // hides when it has nothing to say. Empty map: one clear way to start. Logic: lib/home.ts.
+import { BlurView } from 'expo-blur';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -15,6 +16,7 @@ import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';
 import { Postmark, Quote, ScoreChip } from '@/components/Signature';
 import { Text } from '@/components/Text';
+import { PAYWALL_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
 import { openOnMap } from '@/features/map/openOnMap';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
@@ -55,6 +57,44 @@ function useLastKnownHere(): LatLng | null {
     };
   }, []);
   return here;
+}
+
+/**
+ * Pinky+ on Home: a plan for right now, built from your map and your friends'. It's paid, so it
+ * sits below your own things, and until you subscribe the idea is blurred behind a lock
+ * (Robert, Oct 12, 2026). Tapping still opens it: a free plan if you have one, else the paywall.
+ */
+function PlanCard({ ask }: { ask: string }) {
+  const p = usePalette();
+  const { active, freeLeft } = usePlus();
+  const locked = PAYWALL_ON && !active;
+  return (
+    <>
+      <Label>Plan with Pinky+</Label>
+      <Pressable
+        onPress={() => openOnMap({ ask })}
+        style={({ pressed }) => [styles.tonight, { borderColor: p.hairline, opacity: pressed ? 0.7 : 1 }]}
+        accessibilityRole="button"
+        accessibilityLabel={locked ? 'Pinky+: a plan from your map and your friends’' : `Plan: ${ask}`}
+      >
+        <Icon name={locked ? 'lock-outline' : 'creation'} size={18} color={p.ink} />
+        <View style={{ flex: 1 }}>
+          <View>
+            <Text style={[styles.tonightText, { color: p.ink }]} numberOfLines={2}>
+              “{ask}?”
+            </Text>
+            {locked && <BlurView intensity={22} tint={p.blurTint} style={StyleSheet.absoluteFill} />}
+          </View>
+          {locked && (
+            <Text style={[styles.planNote, { color: p.ink2 }]}>
+              A plan from your map and your friends’. {freeLeft > 0 ? `${NUMBERS[freeLeft] ?? freeLeft} free to try.` : 'Unlock with Pinky+.'}
+            </Text>
+          )}
+        </View>
+        <Icon name="chevron-right" size={20} color={p.ink3} />
+      </Pressable>
+    </>
+  );
 }
 
 function Label({ children }: { children: string }) {
@@ -196,16 +236,6 @@ export default function Home() {
             </>
           )}
 
-          <Label>Tonight</Label>
-          <Pressable
-            onPress={() => openOnMap({ ask })}
-            style={({ pressed }) => [styles.tonight, { borderColor: p.hairline, opacity: pressed ? 0.7 : 1 }]}
-            accessibilityRole="button"
-          >
-            <Icon name="creation" size={18} color={p.ink} />
-            <Text style={[styles.tonightText, { color: p.ink }]}>“{ask}?”</Text>
-            <Icon name="chevron-right" size={20} color={p.ink3} />
-          </Pressable>
           {nearestWant && (
             <Pressable
               onPress={() => openOnMap({ place: nearestWant.place.id })}
@@ -266,6 +296,8 @@ export default function Home() {
               </Pressable>
             </>
           )}
+
+          <PlanCard ask={ask} />
 
           <Label>Your New York</Label>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
@@ -399,7 +431,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  tonightText: { ...fonts.quote, flex: 1, fontSize: 18, lineHeight: 24 },
+  tonightText: { ...fonts.quote, fontSize: 18, lineHeight: 24 },
+  planNote: { fontSize: 13.5, marginTop: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
   rowName: { ...fonts.display, fontSize: 20, letterSpacing: -0.4, marginTop: 3 },
   rowMeta: { fontSize: 13.5, marginTop: 2 },

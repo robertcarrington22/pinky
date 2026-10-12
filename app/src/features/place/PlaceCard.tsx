@@ -9,6 +9,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';
 import { Avatar } from '@/components/Avatar';
+import { CloseButton } from '@/components/CloseButton';
 import { Icon, type IconName } from '@/components/Glyph';
 import { Photo } from '@/components/Photo';
 import { Postmark, Quote, ScoreChip } from '@/components/Signature';
@@ -97,9 +98,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             {kindLabel(place.kind, place.category, categoryLabel)}
             {hood ? ` · ${hood.name}` : ''}
           </Text>
-          <Pressable onPress={onClose} hitSlop={12} style={[styles.close, { backgroundColor: p.fill }]} accessibilityLabel="Close">
-            <Icon name="close" size={17} color={p.ink2} />
-          </Pressable>
+          <CloseButton onPress={onClose} />
         </View>
         <View style={styles.titleRow}>
           <View style={{ flex: 1 }}>
@@ -316,13 +315,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   kind: { flex: 1, fontSize: 14, fontWeight: '500' },
-  close: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',

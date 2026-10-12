@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { CloseButton } from '@/components/CloseButton';
 import { Icon, type IconName } from '@/components/Glyph';
 import { Postmark } from '@/components/Signature';
 import { Text } from '@/components/Text';
@@ -45,9 +46,7 @@ export function Paywall({ query, onClose, onContinue }: Props) {
     <View style={styles.wrap}>
       <View style={styles.top}>
         <Postmark>Pinky+</Postmark>
-        <Pressable onPress={onClose} hitSlop={12} style={[styles.close, { backgroundColor: p.fill }]} accessibilityLabel="Not now">
-          <Icon name="close" size={17} color={p.ink2} />
-        </Pressable>
+        <CloseButton onPress={onClose} label="Not now" />
       </View>
 
       <Animated.Text entering={FadeInDown.duration(320)} style={[styles.title, { color: p.ink }]}>
@@ -127,7 +126,6 @@ function Plan({ on, onPress, label, price, sub, note }: { on: boolean; onPress: 
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 12 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   title: { ...fonts.display, fontSize: 33, lineHeight: 37, letterSpacing: -1, marginTop: 10 },
   example: { ...fonts.quote, fontSize: 17, lineHeight: 24, marginTop: 10 },
   perks: { marginTop: 16, paddingTop: 14, gap: 12, borderTopWidth: StyleSheet.hairlineWidth },
