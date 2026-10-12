@@ -1,13 +1,13 @@
 // Home: what your New York is up to right now. A greeting for the moment, then only what's
 // worth doing: places waiting for your score, the friends' visits that matter to you, one
-// thing you wrote brought back, a Pinky+ plan for right now (locked until you subscribe), your diary (filter it by
-// neighborhood or kind), and the neighborhoods at the edges of your map. Every section
-// hides when it has nothing to say. Empty map: one clear way to start. Logic: lib/home.ts.
+// thing you wrote brought back, your diary (filter it by neighborhood or kind), the
+// neighborhoods at the edges of your map, and last, a Pinky+ plan for right now (locked
+// until you subscribe). Every section hides when it has nothing to say. Empty map: one clear way to start. Logic: lib/home.ts.
 import { BlurView } from 'expo-blur';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -19,6 +19,7 @@ import { Text } from '@/components/Text';
 import { PAYWALL_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
 import { openOnMap } from '@/features/map/openOnMap';
+import { Paywall } from '@/features/plus/Paywall';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { monthName, shortDate, weekLabel } from '@/lib/dates';
 import { distanceM } from '@/lib/geo';
@@ -61,38 +62,53 @@ function useLastKnownHere(): LatLng | null {
 
 /**
  * Pinky+ on Home: a plan for right now, built from your map and your friends'. It's paid, so it
- * sits below your own things, and until you subscribe the idea is blurred behind a lock
- * (Robert, Oct 12, 2026). Tapping still opens it: a free plan if you have one, else the paywall.
+ * comes after all of your own things. Until you subscribe it's blurred with a lock in the middle
+ * and nothing written under it; tapping opens what Pinky+ is (the paywall), right here on Home
+ * (Robert, Oct 12, 2026). Subscribed, it's the plain idea and opens the plan on the map.
  */
 function PlanCard({ ask }: { ask: string }) {
   const p = usePalette();
-  const { active, freeLeft } = usePlus();
+  const insets = useSafeAreaInsets();
+  const { active } = usePlus();
   const locked = PAYWALL_ON && !active;
+  const [about, setAbout] = useState(false);
   return (
     <>
       <Label>Plan with Pinky+</Label>
       <Pressable
-        onPress={() => openOnMap({ ask })}
+        onPress={() => (locked ? setAbout(true) : openOnMap({ ask }))}
         style={({ pressed }) => [styles.tonight, { borderColor: p.hairline, opacity: pressed ? 0.7 : 1 }]}
         accessibilityRole="button"
-        accessibilityLabel={locked ? 'Pinky+: a plan from your map and your friends’' : `Plan: ${ask}`}
+        accessibilityLabel={locked ? 'Pinky+, locked. See what it does' : `Plan: ${ask}`}
       >
-        <Icon name={locked ? 'lock-outline' : 'creation'} size={18} color={p.ink} />
-        <View style={{ flex: 1 }}>
-          <View>
-            <Text style={[styles.tonightText, { color: p.ink }]} numberOfLines={2}>
-              “{ask}?”
-            </Text>
-            {locked && <BlurView intensity={22} tint={p.blurTint} style={StyleSheet.absoluteFill} />}
-          </View>
-          {locked && (
-            <Text style={[styles.planNote, { color: p.ink2 }]}>
-              A plan from your map and your friends’. {freeLeft > 0 ? `${NUMBERS[freeLeft] ?? freeLeft} free to try.` : 'Unlock with Pinky+.'}
-            </Text>
-          )}
-        </View>
+        <Icon name="creation" size={18} color={p.ink} />
+        <Text style={[styles.tonightText, { color: p.ink }]} numberOfLines={2}>
+          “{ask}?”
+        </Text>
         <Icon name="chevron-right" size={20} color={p.ink3} />
+        {locked && (
+          <>
+            <BlurView intensity={26} tint={p.blurTint} style={[StyleSheet.absoluteFill, styles.planBlur]} />
+            <View style={styles.planLock} pointerEvents="none">
+              <View style={[styles.planLockDot, { backgroundColor: p.ink }]}>
+                <Icon name="lock" size={18} color={p.bg} />
+              </View>
+            </View>
+          </>
+        )}
       </Pressable>
+      <Modal visible={about} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAbout(false)}>
+        <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 14, paddingBottom: insets.bottom + 24 }}>
+          <Paywall
+            query={ask}
+            onClose={() => setAbout(false)}
+            onContinue={() => {
+              setAbout(false);
+              openOnMap({ ask });
+            }}
+          />
+        </ScrollView>
+      </Modal>
     </>
   );
 }
@@ -297,8 +313,6 @@ export default function Home() {
             </>
           )}
 
-          <PlanCard ask={ask} />
-
           <Label>Your New York</Label>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
             <Chip on={!filtered} label="All" onPress={() => setFilter({ hood: null, category: null })} />
@@ -386,6 +400,8 @@ export default function Home() {
               ))}
             </>
           )}
+          {/* Pinky+ goes last: Home is about your own map first (Robert, Oct 12, 2026). */}
+          <PlanCard ask={ask} />
         </>
       )}
     </ScrollView>
@@ -422,6 +438,7 @@ const styles = StyleSheet.create({
   cardTitle: { ...fonts.display, fontSize: 22, letterSpacing: -0.5 },
   cardBody: { fontSize: 14.5, marginTop: 2 },
   tonight: {
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -431,8 +448,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  tonightText: { ...fonts.quote, fontSize: 18, lineHeight: 24 },
-  planNote: { fontSize: 13.5, marginTop: 6 },
+  tonightText: { ...fonts.quote, flex: 1, fontSize: 18, lineHeight: 24 },
+  planBlur: { borderRadius: radius.lg, overflow: 'hidden' },
+  planLock: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  planLockDot: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
   rowName: { ...fonts.display, fontSize: 20, letterSpacing: -0.4, marginTop: 3 },
   rowMeta: { fontSize: 13.5, marginTop: 2 },
