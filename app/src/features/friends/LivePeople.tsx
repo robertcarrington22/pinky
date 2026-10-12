@@ -1,13 +1,16 @@
 // Live app only, inside the Friends tab: people asking to follow you (approve or decline),
-// people on Pinky who match your search (follow; they approve), and who you're signed in as.
+// people on Pinky who match your search (follow; they approve), and you: your picture and
+// color (tap Edit to change them) and sign out.
 // Following someone shows their map once they say yes; they see yours only if they follow you.
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { ColorSwatches } from '@/components/ColorSwatches';
 import { Text } from '@/components/Text';
 import { account } from '@/data/live/session';
 import { useStore } from '@/data/store';
+import { pickPhoto } from '@/features/photo/pickPhoto';
 import type { Person } from '@/lib/types';
 import { fonts, radius, usePalette } from '@/theme';
 
@@ -18,6 +21,9 @@ export function LivePeople({ q }: { q: string }) {
   const requests = useStore((s) => s.requests);
   const requested = useStore((s) => s.requested);
   const [found, setFound] = useState<{ term: string; people: Person[] } | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const term = q.trim();
   const active = term.length >= 2;
 
@@ -39,6 +45,16 @@ export function LivePeople({ q }: { q: string }) {
   const asked = new Set(requested ?? []);
   const me = people.find((x) => x.id === meId);
   const others = (results ?? []).filter((x) => !following.has(x.id));
+
+  const changePhoto = async () => {
+    const picked = await pickPhoto({ square: true }).catch(() => null);
+    if (!picked) return;
+    setUploading(true);
+    setError(null);
+    const msg = await account.setPhoto(picked);
+    setUploading(false);
+    if (msg) setError(msg);
+  };
 
   return (
     <View>
@@ -94,11 +110,33 @@ export function LivePeople({ q }: { q: string }) {
       )}
 
       {me && results === null && (
-        <View style={styles.footer}>
-          <Text style={[styles.fine, { color: p.ink3 }]}>Signed in as @{me.handle}</Text>
-          <Pressable onPress={() => account.signOut()} accessibilityRole="button" hitSlop={8}>
-            <Text style={[styles.fine, { color: p.ink2, textDecorationLine: 'underline' }]}>Sign out</Text>
-          </Pressable>
+        <View style={[styles.you, { borderBottomColor: p.hairline }]}>
+          <View style={styles.youRow}>
+            <Pressable onPress={changePhoto} disabled={uploading} accessibilityRole="button" accessibilityLabel="Change your photo">
+              <Avatar person={me} size={48} />
+              {uploading && <ActivityIndicator color={p.ink} style={StyleSheet.absoluteFill} />}
+            </Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.name, { color: p.ink }]}>{me.name}</Text>
+              <Text style={[styles.sub, { color: p.ink2 }]}>@{me.handle}</Text>
+            </View>
+            <Pressable onPress={() => setEditing((e) => !e)} style={[styles.btn, { backgroundColor: p.fill }]} accessibilityRole="button">
+              <Text style={[styles.btnText, { color: p.ink }]}>{editing ? 'Done' : 'Edit'}</Text>
+            </Pressable>
+          </View>
+          {editing && (
+            <View style={styles.edit}>
+              <Pressable onPress={changePhoto} disabled={uploading} accessibilityRole="button" hitSlop={6}>
+                <Text style={[styles.link, { color: p.ink }]}>{me.photo ? 'Change photo' : 'Add a photo'}</Text>
+              </Pressable>
+              <Text style={[styles.label, { color: p.ink2 }]}>Your color on friends’ maps</Text>
+              <ColorSwatches value={me.color} onChange={(c) => void account.setColor(c)} />
+              {error && <Text style={[styles.error, { color: p.ink }]}>{error}</Text>}
+              <Pressable onPress={() => account.signOut()} accessibilityRole="button" hitSlop={8} style={{ marginTop: 18 }}>
+                <Text style={[styles.fine, { color: p.ink2, textDecorationLine: 'underline' }]}>Sign out</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       )}
     </View>
@@ -113,6 +151,11 @@ const styles = StyleSheet.create({
   btn: { height: 34, paddingHorizontal: 14, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   btnText: { fontSize: 14 },
   none: { paddingHorizontal: 20, paddingVertical: 12, fontSize: 15 },
-  footer: { flexDirection: 'row', gap: 10, justifyContent: 'center', paddingVertical: 18 },
+  you: { marginHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  youRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  edit: { paddingTop: 14, paddingLeft: 2 },
+  link: { fontSize: 15, textDecorationLine: 'underline' },
+  label: { fontSize: 13.5, marginTop: 16, marginBottom: 8 },
+  error: { fontSize: 14, marginTop: 10 },
   fine: { fontSize: 13.5 },
 });

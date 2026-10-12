@@ -14,10 +14,27 @@ import { flush, pending } from './remote';
 
 export type SyncResult = 'ok' | 'offline' | 'signedOut' | 'noProfile';
 
-type ProfileRow = { id: string; handle: string; display_name: string; color: number; moved_in_on?: string | null };
-const toPerson = (r: ProfileRow): Person => ({ id: r.id, handle: r.handle, name: r.display_name, color: r.color });
+export type ProfileRow = { id: string; handle: string; display_name: string; color: number; avatar_url?: string | null; moved_in_on?: string | null };
+export const PROFILE_COLUMNS = 'id, handle, display_name, color, avatar_url';
 
 const PHOTO_LINK_SECONDS = 60 * 60 * 24 * 7;
+
+// Profile pictures: storage path -> a signed link (or, right after you pick one, the photo
+// on this phone). Kept for the session; links last a week.
+const avatarLinks = new Map<string, string>();
+export function rememberAvatar(path: string, uri: string) {
+  avatarLinks.set(path, uri);
+}
+export async function signAvatars(rows: ProfileRow[]) {
+  const need = [...new Set(rows.map((r) => r.avatar_url).filter((p): p is string => !!p && !avatarLinks.has(p)))];
+  if (!need.length) return;
+  const { data } = await supabase.storage.from('avatars').createSignedUrls(need, PHOTO_LINK_SECONDS);
+  for (const s of data ?? []) if (s.path && s.signedUrl) avatarLinks.set(s.path, s.signedUrl);
+}
+export const toPerson = (r: ProfileRow): Person => {
+  const photo = r.avatar_url ? avatarLinks.get(r.avatar_url) : undefined;
+  return { id: r.id, handle: r.handle, name: r.display_name, color: r.color, ...(photo ? { photo } : {}) };
+};
 
 export async function refresh(): Promise<SyncResult> {
   const { data } = await supabase.auth.getSession();
@@ -27,7 +44,7 @@ export async function refresh(): Promise<SyncResult> {
   await flush();
   if (pending() > 0) return 'offline'; // unsent changes win; try again later
 
-  const prof = await supabase.from('profiles').select('id, handle, display_name, color, moved_in_on').eq('id', me).maybeSingle();
+  const prof = await supabase.from('profiles').select(`${PROFILE_COLUMNS}, moved_in_on`).eq('id', me).maybeSingle();
   if (prof.error) return 'offline';
   if (!prof.data) return 'noProfile';
 
@@ -41,7 +58,7 @@ export async function refresh(): Promise<SyncResult> {
   const others = [...new Set([...following, ...askers])];
 
   const [profs, visitRows, thoughtRows] = await Promise.all([
-    others.length ? supabase.from('profiles').select('id, handle, display_name, color').in('id', others) : Promise.resolve({ data: [] as ProfileRow[], error: null }),
+    others.length ? supabase.from('profiles').select(PROFILE_COLUMNS).in('id', others) : Promise.resolve({ data: [] as ProfileRow[], error: null }),
     supabase
       .from('visits')
       .select('user_id, place_id, status, score, visit_count, first_visited_on, updated_at, listed_on, checked_off_on')
@@ -90,6 +107,7 @@ export async function refresh(): Promise<SyncResult> {
       return { id: t.id, userId: t.user_id, placeId: t.place_id, visitedOn: t.visited_on, body: t.body, shared: t.shared, ...(photo ? { photo } : {}) };
     });
 
+  await signAvatars([prof.data as ProfileRow, ...((profs.data ?? []) as ProfileRow[])]);
   const byId = new Map(((profs.data ?? []) as ProfileRow[]).map((r) => [r.id, toPerson(r)]));
   const people = [toPerson(prof.data as ProfileRow), ...following.map((id) => byId.get(id)).filter((p): p is Person => !!p)];
   const requests = askers.map((id) => byId.get(id)).filter((p): p is Person => !!p);

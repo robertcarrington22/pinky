@@ -140,7 +140,6 @@ export default function MapScreen() {
   // The sheet floats above the tab bar. `peek` is where map chrome sits: the sheet's
   // resting height (handle + search + faces) plus the tab bar under it.
   const tabBar = useTabBarHeight();
-  const SHEET_PEEK = 92; // handle + search
   const peek = SHEET_PEEK + tabBar;
   const snapPoints = useMemo(() => [SHEET_PEEK, '52%', '88%'], []);
   // Where a flown-to place should sit: the middle of the map left above the half-height sheet.
@@ -512,6 +511,7 @@ export default function MapScreen() {
         android_keyboardInputMode="adjustResize"
         backgroundComponent={SheetBackground}
         handleIndicatorStyle={{ backgroundColor: p.ink3, width: 40 }}
+        handleStyle={styles.handle}
         style={styles.sheetShadow}
         footerComponent={mode === 'add' && addBar ? renderAddFooter : undefined}
       >
@@ -717,6 +717,13 @@ function SheetBackground({ style }: { style?: StyleProp<ViewStyle> }) {
   return <Glass style={[style, { borderRadius: 28 }]} intensity={80} />;
 }
 
+// Resting, the sheet is just the handle and the search bar, sitting right on the tab bar
+// (Robert, Oct 12, 2026: as far down as possible, no wasted space).
+const HANDLE_H = 16;
+const SEARCH_H = 44;
+const SEARCH_GAP = 8;
+const SHEET_PEEK = HANDLE_H + SEARCH_H + SEARCH_GAP;
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
   sheetShadow: { shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
@@ -725,12 +732,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginHorizontal: 14,
-    marginBottom: 12,
+    marginBottom: SEARCH_GAP,
     paddingHorizontal: 12,
-    height: 44,
+    height: SEARCH_H,
     borderRadius: radius.md,
   },
-  searchInput: { flex: 1, fontSize: 16.5, height: 44 },
+  searchInput: { flex: 1, fontSize: 16.5, height: SEARCH_H },
+  // 6 + 4 px indicator + 6: a slimmer handle than the default 10 + 4 + 10.
+  handle: { paddingVertical: 6 },
   dropPin: {
     position: 'absolute',
     right: 14,

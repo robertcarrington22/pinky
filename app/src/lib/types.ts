@@ -41,6 +41,8 @@ export type Person = {
   name: string;
   /** Index into tokens.personColors. */
   color: number;
+  /** Profile picture: a signed link (live) or a local file. None: their initial on their color. */
+  photo?: string;
 };
 
 /** One row per person per place: "I've been" (with a score) or "I want to go". */

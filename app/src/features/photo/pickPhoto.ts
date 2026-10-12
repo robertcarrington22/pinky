@@ -2,7 +2,8 @@
 // 4:5 (lib/photo), resized to 1440 px and kept in the app's own documents folder so it
 // outlives the picker's temp file. Returns its path inside that folder ("photos/x.jpg"),
 // which survives app updates; features/photo/photoUri turns it back into a file URL. Photos
-// stay on the phone and are private like the words they sit with. Loaded lazily: an older build without the camera module says so instead of crashing.
+// stay on the phone and are private like the words they sit with. `square` is for a profile
+// picture: cropped square and smaller (640 px). Loaded lazily: an older build without the camera module says so instead of crashing.
 import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
 import { PHOTO_DIR, centerCrop } from '@/lib/photo';
@@ -25,7 +26,9 @@ function chooseSource(): Promise<Source | null> {
   });
 }
 
-export async function pickPhoto(): Promise<string | null> {
+export async function pickPhoto({ square = false }: { square?: boolean } = {}): Promise<string | null> {
+  const ratio = square ? 1 : 4 / 5;
+  const max = square ? 640 : 1440;
   let Picker: typeof import('expo-image-picker');
   let Manip: typeof import('expo-image-manipulator');
   let Fs: typeof import('expo-file-system');
@@ -45,16 +48,16 @@ export async function pickPhoto(): Promise<string | null> {
       return null;
     }
   }
-  // No system crop: on iOS it's always square. We crop 4:5 ourselves below.
+  // No system crop: on iOS it's always square. We crop ourselves below.
   const options = { mediaTypes: ['images'] as ('images')[], quality: 1 };
   const res = source === 'camera' ? await Picker.launchCameraAsync(options) : await Picker.launchImageLibraryAsync(options);
   if (res.canceled || !res.assets[0]) return null;
 
   const asset = res.assets[0];
   const ctx = Manip.ImageManipulator.manipulate(asset.uri);
-  const crop = asset.width && asset.height ? centerCrop(asset.width, asset.height) : null;
+  const crop = asset.width && asset.height ? centerCrop(asset.width, asset.height, ratio) : null;
   if (crop) ctx.crop(crop);
-  if ((crop?.width ?? asset.width ?? 0) > 1440) ctx.resize({ width: 1440 });
+  if ((crop?.width ?? asset.width ?? 0) > max) ctx.resize({ width: max });
   const image = await ctx.renderAsync();
   const out = await image.saveAsync({ compress: 0.75, format: Manip.SaveFormat.JPEG });
 

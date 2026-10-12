@@ -1,15 +1,18 @@
 // Sign in (live app only). One tap with Apple on iPhone, or a 6-digit code by email. A new
-// account then picks a name, a handle friends can find, a color, and roughly when they
-// moved here ("Four months here" on Home). Then first run (app/welcome.tsx) takes over.
+// account then picks a name, a handle friends can find, a picture and a color, and roughly
+// when they moved here ("Four months here" on Home). Then first run (app/welcome.tsx) takes over.
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Avatar } from '@/components/Avatar';
+import { ColorSwatches } from '@/components/ColorSwatches';
 import { Postmark } from '@/components/Signature';
 import { Text, TextInput } from '@/components/Text';
 import { account, useSession } from '@/data/live/session';
-import { fonts, personColors, radius, usePalette } from '@/theme';
+import { pickPhoto } from '@/features/photo/pickPhoto';
+import { fonts, radius, usePalette } from '@/theme';
 
 type Step = 'start' | 'code' | 'profile';
 
@@ -58,6 +61,7 @@ export default function SignIn() {
   const [handleEdited, setHandleEdited] = useState(false);
   const [color, setColor] = useState(0);
   const [moved, setMoved] = useState<number | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
 
   // Ready -> into the app. Signed in without a profile -> the profile step.
   useEffect(() => {
@@ -90,11 +94,9 @@ export default function SignIn() {
     if (!validHandle(handleShown)) return setError('Handles use 2 to 24 lowercase letters, numbers, dots or underscores.');
     await run(async () => {
       if (await account.handleTaken(handleShown)) return 'That handle is taken. Try another.';
-      return account.createProfile({ name: nameShown, handle: handleShown, color, movedIn: moved === null ? null : monthsAgo(moved) });
+      return account.createProfile({ name: nameShown, handle: handleShown, color, movedIn: moved === null ? null : monthsAgo(moved), photo });
     });
   };
-
-  const swatches = useMemo(() => personColors.map((c, i) => ({ c, i })), []);
 
   if (session.status === 'loading') {
     return (
@@ -113,7 +115,7 @@ export default function SignIn() {
           <>
             <Text style={[styles.hero, { color: p.ink }]}>Keep your New York.</Text>
             <Text style={[styles.body, { color: p.ink2 }]}>
-              Sign in so your places, scores and notes are saved, and friends can lay their maps over yours.
+              Sign in so your places, scores and notes are saved, and you can compare places with friends.
             </Text>
 
             <View style={styles.block}>
@@ -190,6 +192,21 @@ export default function SignIn() {
           <>
             <Text style={[styles.title, { color: p.ink }]}>What should friends call you?</Text>
             <View style={styles.block}>
+              <Pressable
+                onPress={async () => {
+                  const picked = await pickPhoto({ square: true }).catch(() => null);
+                  if (picked) setPhoto(picked);
+                }}
+                style={({ pressed }) => [styles.photoRow, { opacity: pressed ? 0.7 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel={photo ? 'Change your photo' : 'Add a photo'}
+              >
+                <Avatar person={{ id: 'me', handle: handleShown, name: nameShown.trim() || '?', color, ...(photo ? { photo } : {}) }} size={72} />
+                <View>
+                  <Text style={[styles.photoTitle, { color: p.ink }]}>{photo ? 'Change photo' : 'Add a photo'}</Text>
+                  <Text style={[styles.photoHint, { color: p.ink3 }]}>So friends know it’s you.</Text>
+                </View>
+              </Pressable>
               <Text style={[styles.label, { color: p.ink2 }]}>Name</Text>
               <TextInput
                 value={nameShown}
@@ -223,18 +240,7 @@ export default function SignIn() {
                 />
               </View>
               <Text style={[styles.label, { color: p.ink2 }]}>Your color on friends’ maps</Text>
-              <View style={styles.swatches}>
-                {swatches.map(({ c, i }) => (
-                  <Pressable
-                    key={c}
-                    onPress={() => setColor(i)}
-                    style={[styles.swatch, { backgroundColor: c, borderColor: i === color ? p.ink : 'transparent' }]}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: i === color }}
-                    accessibilityLabel={`Color ${i + 1}`}
-                  />
-                ))}
-              </View>
+              <ColorSwatches value={color} onChange={setColor} />
               <Text style={[styles.label, { color: p.ink2 }]}>When did you move to New York?</Text>
               <View style={styles.chips}>
                 {MOVED.map((m) => (
@@ -290,8 +296,9 @@ const styles = StyleSheet.create({
   handleRow: { flexDirection: 'row', alignItems: 'center', height: 54, borderRadius: radius.md, paddingHorizontal: 16 },
   at: { fontSize: 17, marginRight: 2 },
   handleInput: { flex: 1, fontSize: 17, height: 52 },
-  swatches: { flexDirection: 'row', gap: 12, marginTop: 2 },
-  swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 3 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 6 },
+  photoTitle: { fontSize: 16 },
+  photoHint: { fontSize: 13.5, marginTop: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   error: { fontSize: 15, lineHeight: 21, marginTop: 18 },

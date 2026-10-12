@@ -252,7 +252,21 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
       </View>
 
       <SectionLabel>Your visit</SectionLabel>
+      {/* The photo has its own spot beside your words: the meal, the room, the view. */}
       <View style={[styles.visit, { backgroundColor: p.fill }]}>
+        {photo ? (
+          <Photo uri={photo} size={76} onRemove={() => setPhoto(null)} />
+        ) : (
+          <Pressable
+            onPress={addPhoto}
+            style={({ pressed }) => [styles.photoSpot, { borderColor: p.ink3, backgroundColor: p.bg, opacity: pressed ? 0.6 : 1 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Add a photo"
+          >
+            <Icon name="camera-plus-outline" size={22} color={p.ink} />
+            <Text style={[styles.photoSpotText, { color: p.ink2 }]}>Photo</Text>
+          </Pressable>
+        )}
         <SheetInput
           value={thought}
           onChangeText={setThought}
@@ -262,16 +276,6 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
           multiline
           maxLength={500}
         />
-        <View style={styles.visitRow}>
-          {photo ? (
-            <Photo uri={photo} size={72} onRemove={() => setPhoto(null)} />
-          ) : (
-            <Pressable onPress={addPhoto} style={({ pressed }) => [styles.addPhoto, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button">
-              <Icon name="camera-outline" size={18} color={p.ink} />
-              <Text style={[styles.addPhotoText, { color: p.ink }]}>Add a photo</Text>
-            </Pressable>
-          )}
-        </View>
       </View>
     </View>
   );
@@ -317,11 +321,10 @@ const styles = StyleSheet.create({
   cat: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: radius.pill },
   catText: { fontSize: 14, fontWeight: '600' },
   block: { paddingHorizontal: 16, marginTop: 20 },
-  visit: { marginHorizontal: 16, borderRadius: radius.md, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12 },
-  thought: { fontSize: 16, minHeight: 44, maxHeight: 120 },
-  visitRow: { flexDirection: 'row', marginTop: 8 },
-  addPhoto: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
-  addPhotoText: { fontSize: 14, fontWeight: '600' },
+  visit: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginHorizontal: 16, borderRadius: radius.md, padding: 12 },
+  thought: { flex: 1, fontSize: 16, minHeight: 95, maxHeight: 140, textAlignVertical: 'top' },
+  photoSpot: { width: 76, height: 95, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  photoSpotText: { fontSize: 13 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth },
   hint: { flex: 1, fontSize: 12.5, lineHeight: 16 },
   save: { height: 46, paddingHorizontal: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

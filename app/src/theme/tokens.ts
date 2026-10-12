@@ -103,11 +103,18 @@ export const categoryLabel: Record<Category, string> = {
 export const CATEGORIES: Category[] = ['food', 'coffee', 'bar', 'music', 'museum', 'park', 'view', 'shop', 'other'];
 
 /**
- * Person colors: Okabe-Ito derived, colorblind-safe, and kept clear of
- * pink. Ownership is also encoded
- * by fill and size, never hue alone.
+ * Person colors, your color on friends' maps: six clear hues plus black and white
+ * (Robert, Oct 12, 2026). Kept clear of pink, and far enough apart to tell in color
+ * blindness; ownership is also encoded by fill and size, never hue alone. The index is
+ * what profiles.color stores, so only ever append.
  */
-export const personColors = ['#0072B2', '#E69F00', '#009E73', '#56B4E9', '#D55E00', '#6C5CE7'];
+export const personColors = ['#2F62D9', '#E9A319', '#1F946C', '#4FAEEA', '#E2602A', '#7A55E0', '#1B1A17', '#FFFFFF'];
+export const personColorNames = ['Blue', 'Saffron', 'Green', 'Sky', 'Orange', 'Violet', 'Black', 'White'];
+/** Ink on a person color: dark on pale ones (white, saffron, sky), white on the rest. */
+export const onColor = { dark: '#1B1A17', light: '#FFFFFF' };
+
+/** The full-screen photo viewer: black behind photos in either theme, like Photos. */
+export const viewer = { bg: '#000000', ink: '#FFFFFF', ink2: 'rgba(255,255,255,0.7)', button: 'rgba(255,255,255,0.15)' };
 
 // Type: Hedvig Letters, one weight, two voices. The serif for names of places and
 // neighborhoods, big scores, and your own words; the sans for everything else (the

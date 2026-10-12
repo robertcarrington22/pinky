@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { CategoryGlyph } from '@/components/Glyph';
 import type { MapItem } from '@/lib/lens';
-import { heat } from '@/lib/heat';
+import { heat, luminance } from '@/lib/heat';
 import { formatScore } from '@/lib/score';
 import { categoryColor, fonts, personColors, type Palette } from '@/theme';
 
@@ -33,8 +33,9 @@ export function markerSize(item: MapItem, selected = false, scale = 1): number {
   return Math.max(9, Math.round((selected ? base * 1.22 : base) * scale));
 }
 
-/** Below this a pin is a dot in its score color: no room for the icon. */
-const MIN_ICON = 17;
+/** Below this a pin is a dot in its score color: no room for the icon. At the smallest zoom
+ * (lib/score PIN_MIN_SCALE) every pin but context stays above it. */
+const MIN_ICON = 15;
 
 /** Where the coordinate sits inside the marker view (center of the circle). */
 /**
@@ -98,6 +99,11 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
       // A friend's map: color is their score. Places you both went wear an ink ring.
       if (item.theirScore === null) {
         fill = ownerColor ?? personColors[0];
+        // A friend who picked white (or another pale color) gets an ink glyph and edge.
+        if (luminance(fill) > 0.45) {
+          glyph = palette.ink;
+          border = palette.ink3;
+        }
       } else {
         const h = heat(item.theirScore);
         fill = h.fill;
@@ -144,7 +150,7 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
           },
         ]}
       >
-        {item.role !== 'context' && !dot && <CategoryGlyph category={item.place.category} kind={item.place.kind} size={size * 0.5} color={glyph} />}
+        {item.role !== 'context' && !dot && <CategoryGlyph category={item.place.category} kind={item.place.kind} size={size * (size < 22 ? 0.6 : 0.5)} color={glyph} />}
         {item.rank !== undefined && item.rank <= 10 && !dot && (
           <View style={[styles.rank, { backgroundColor: palette.ink, borderColor: palette.halo }]}>
             <Text style={[styles.rankText, { color: palette.bg }]}>{item.rank}</Text>

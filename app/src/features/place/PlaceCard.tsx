@@ -1,6 +1,7 @@
 // The place card: the name and your score as the headline (the score in its temperature,
 // following the slider as you slide), how many times you've been, three plain actions,
-// then your visits: a photo beside your words, dated. Then the friends who went.
+// photos of the place (yours and friends' shared ones), then your visits: a photo beside
+// your words, dated. Then the friends who went.
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
@@ -24,6 +25,7 @@ import { kindLabel } from '@/lib/kinds';
 import { categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 import { SectionLabel } from '../sheet/ui';
+import { PhotoStrip } from './PhotoStrip';
 
 const success = () => {
   if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -153,6 +155,8 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
           </View>
         )}
       </View>
+
+      <PhotoStrip s={s} placeId={placeId} canAdd={!!mine} />
 
       {mine?.status === 'been' && mine.score === null && (
         <View style={[styles.arrived, { backgroundColor: p.accent + '18', borderColor: p.accent }]}>

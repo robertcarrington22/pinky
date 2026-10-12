@@ -49,10 +49,12 @@ export function applePriority(priority: number): 'required' | 'high' | 'low' {
 }
 
 /**
- * How big a pin draws at this zoom (1 = full size). Pins never fold away: zoomed out
- * over all of Manhattan they shrink to small dots in their score color, close in they're
- * full icons with names.
+ * How big a pin draws at this zoom (1 = full size). Pins never fold away, and never lose
+ * their icon (Robert, Oct 12, 2026: you should tell a bar from a butcher at any zoom):
+ * zoomed out over all of Manhattan they shrink to about two thirds, close in they're full
+ * size with names.
  */
+export const PIN_MIN_SCALE = 0.68;
 export function pinScale(zoom: number): number {
-  return Math.max(0.4, Math.min(1, 0.4 + (zoom - 11.6) * 0.21));
+  return Math.max(PIN_MIN_SCALE, Math.min(1, PIN_MIN_SCALE + (zoom - 11.6) * 0.135));
 }

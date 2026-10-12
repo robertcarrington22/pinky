@@ -1,7 +1,7 @@
 // First run. No tutorial: the point lands when your own map appears. Four short steps:
-// what this is, location (it starts where you are), three places you already love (search,
-// slide a score), and one friend. Then the map, where a short guide shows what you can do
-// (features/map/MapGuide). `?step=places` jumps straight to adding (Home's empty state).
+// what this is, location (it starts where you are), your favorite places (search, slide a
+// score; as many as you like), and one friend. Then Home; the map's short guide shows what
+// you can do the first time you open it (features/map/MapGuide). `?step=places` jumps straight to adding (Home's empty state).
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -21,11 +21,11 @@ import { heat } from '@/lib/heat';
 import { kindLabel } from '@/lib/kinds';
 import type { Poi } from '@/lib/poi';
 import type { LatLng } from '@/lib/types';
+import { count } from '@/lib/words';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 type Step = 'hello' | 'location' | 'places' | 'friend';
 const NYC: LatLng = { latitude: 40.7306, longitude: -73.9866 };
-const GOAL = 3;
 
 const success = () => {
   if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -41,8 +41,8 @@ export default function Welcome() {
 
   const finish = () => {
     onboarding.finish();
-    // Replace first-run with the tabs (so swiping back can't return here), then open the place.
-    // First run ends on Home, never on a place card (Robert, Oct 12, 2026).
+    // Replace first run with the tabs (so swiping back can't return here). First run ends on
+    // Home, never on a place card (Robert, Oct 12, 2026).
     router.replace('/home');
   };
 
@@ -117,7 +117,7 @@ export default function Welcome() {
           <View style={styles.pad}>
             <Text style={[styles.title, { color: p.ink }]}>Pinky is better with one friend.</Text>
             <Text style={[styles.body, { color: p.ink2 }]}>
-              Who do you trust about food? When they join, you can lay their map over yours and see the places you both love.
+              Who do you trust about food? When they join, you can compare places and see the ones you both love.
             </Text>
           </View>
           <View style={styles.flex} />
@@ -138,7 +138,7 @@ export default function Welcome() {
   );
 }
 
-/** Step three: search, tap, slide a score. Three is the goal; one is enough to go on. */
+/** Step three: search, tap, slide a score. As many as you like; one is enough to go on. */
 function AddLoved({ near, added, onAdded, onNext }: { near: LatLng; added: { id: string; name: string; score: number }[]; onAdded: (a: { id: string; name: string; score: number }) => void; onNext: () => void }) {
   const p = usePalette();
   const [q, setQ] = useState('');
@@ -157,7 +157,7 @@ function AddLoved({ near, added, onAdded, onNext }: { near: LatLng; added: { id:
   return (
     <Animated.View entering={FadeInDown.duration(320)} style={styles.flex}>
       <View style={styles.pad}>
-        <Text style={[styles.title, { color: p.ink }]}>Add three places you already love.</Text>
+        <Text style={[styles.title, { color: p.ink }]}>Add your favorite places.</Text>
         <Text style={[styles.body, { color: p.ink2 }]}>Search, tap, slide a score. You can change a score any time.</Text>
         <View style={[styles.search, { backgroundColor: p.fill }]}>
           <Icon name="magnify" size={20} color={p.ink2} />
@@ -222,9 +222,9 @@ function AddLoved({ near, added, onAdded, onNext }: { near: LatLng; added: { id:
 
       <View style={[styles.pad, styles.footer]}>
         <Text style={[styles.progress, { color: p.ink3 }]}>
-          {added.length >= GOAL ? 'That’s your map started.' : `${added.length} of ${GOAL}`}
+          {added.length === 0 ? 'Add as many as you like.' : `${count(added.length, 'place')} on your map`}
         </Text>
-        {added.length > 0 ? <Primary label={added.length >= GOAL ? 'Next' : 'Next'} onPress={onNext} compact /> : <Secondary label="Skip" onPress={onNext} inline />}
+        {added.length > 0 ? <Primary label="Next" onPress={onNext} compact /> : <Secondary label="Skip" onPress={onNext} inline />}
       </View>
     </Animated.View>
   );

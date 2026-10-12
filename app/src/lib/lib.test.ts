@@ -507,10 +507,12 @@ describe('week labels', () => {
 });
 
 describe('pin size by zoom', () => {
-  it('full close in, small dots over all of Manhattan, never gone', () => {
+  it('full close in, two thirds over all of Manhattan, never gone', () => {
     assert.equal(pinScale(15), 1);
-    assert.equal(pinScale(9.6), 0.4);
-    assert.ok(pinScale(12.5) > 0.4 && pinScale(12.5) < 0.7);
+    assert.equal(pinScale(9.6), 0.68);
+    assert.ok(pinScale(12.5) > 0.68 && pinScale(12.5) < 1);
+    // Every pin that isn't context stays big enough for its icon (PlaceMarker MIN_ICON 15).
+    assert.ok(Math.round(23 * pinScale(9.6)) >= 15);
     assert.ok(pinScale(13.5) < pinScale(14));
   });
 });
