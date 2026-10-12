@@ -2,6 +2,14 @@
 
 NYC-first social map. Your map is your record of the city: every place you chose to add, with your 0–10 score and dated thoughts. Lay friends' maps over yours (shared places glow), dare friends to go places, and see what New York rates highest. Built for a young New Yorker who's new to the city and wants to remember where they've been and what they thought. It must feel like Apple Maps; never charts, Venn diagrams or infographic UI; not a restaurant ranker. Design rationale: [docs/DESIGN.md](docs/DESIGN.md).
 
+## Where this is going
+
+Pinky debuts in New York, then grows to any city and place in America, then globally (Robert, Oct 12, 2026). Build for that: New York is the first city, not the only one.
+
+- Don't add new New York assumptions. A city fact (center, bounds, neighborhoods, sales tax, time zone, the name in copy) belongs in one city config, not inline. Existing ones are listed in docs/DESIGN.md "Beyond New York" for the expansion work.
+- Keep data city-agnostic: places, visits, scores, friends and the AI's taste and friend data already work anywhere; directory data (POIs, neighborhoods) and the leaderboard are per city.
+- Copy can say New York where it's about the launch city ("Your New York"), but generic UI ("Search to add a place") stays city-free.
+
 ## Layout
 
 ```

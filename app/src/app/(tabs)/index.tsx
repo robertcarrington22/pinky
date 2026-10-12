@@ -530,7 +530,7 @@ export default function MapScreen() {
                   if (!query && t) setSearchFrom(cameraCenter.current);
                   setQuery(t);
                 }}
-                placeholder="Search your places and New York"
+                placeholder="Search to add a place"
                 placeholderTextColor={p.ink3}
                 style={[styles.searchInput, { color: p.ink }]}
                 onFocus={() => sheet.current?.snapToIndex(2)}

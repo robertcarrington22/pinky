@@ -390,3 +390,21 @@ No API key yet, so this pass is from the code plus one measurement; the function
 - **Claude Sonnet 5.5** for the assistant: half Opus 5.5's per-token price. Likely fine for "pick 3 places from a list", but unproven on taste-matching.
 - **Effort** is already `low`; nothing cheaper to try on that axis.
 - **Minimal eval to decide:** ~20 real questions (dinner tonight, something on my list nearby, plan a Saturday, where would a friend go, an off-topic one), judged by Robert on "would I go?" plus automatic checks (picks exist in the snapshot/tools, inside NYC, 2-5 picks). Run once on Opus 5.5 and once on Sonnet 5.5, compare cost per question and judgments.
+
+---
+
+## Beyond New York (Robert, Oct 12, 2026)
+
+**Decision:** Pinky debuts in New York, then any city and place in America, then globally. New York is the first city, not the only one. New code keeps city facts in one place; the list below is what's New York-specific today, for the expansion work.
+
+**Already city-agnostic:** places, visits, scores, notes and photos; follows, taste match and friends' maps; Pinky+ and the AI's taste and friend data; sign-in and profiles.
+
+**New York-specific today:**
+- Map defaults: the opening camera (`FALLBACK` in app/(tabs)/index.tsx), first run's starting point (`NYC` in welcome.tsx), the web map's bounds (`CITY_BOUNDS` in lib/geo.ts).
+- Directory data: the POI table is a Foursquare Open Source Places NYC extract; `scripts/fsq` builds it. Other cities need their own extract (or a national/global one with a city key).
+- Neighborhoods: lib/neighborhoods.data.ts and the `neighborhoods` table are NYC's 2020 NTAs plus OSM names. Titles, bubbles and "the edges of your map" depend on them.
+- The "NYC" lens and the leaderboard: one city. Becomes "your city" with a city key on the leaderboard.
+- The AI (supabase/functions/assistant): "pocket guide to New York", NYC sales tax (8.875%) in the price math, the five-borough box that filters picks, web search located in New York.
+- Copy: "Your New York", "every place in New York", "Keep your New York." Fine for launch; make it follow the user's city later.
+
+**Shape of the change:** a `cities` table (id, name, center, bounds, time zone, sales tax, directory source), a `city_id` on pois, neighborhoods and leaderboard rows, the user's home city on their profile (and the city they're in from where the map is looking), and a client `city` config replacing the constants above.
