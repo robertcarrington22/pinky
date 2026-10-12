@@ -20,7 +20,7 @@ export function markerSize(item: MapItem, selected = false, scale = 1): number {
       case 'both':
         return 34;
       case 'context':
-        return 14;
+        return 18;
       case 'rank':
         return 30;
       default: {
@@ -33,9 +33,12 @@ export function markerSize(item: MapItem, selected = false, scale = 1): number {
   return Math.max(9, Math.round((selected ? base * 1.22 : base) * scale));
 }
 
-/** Below this a pin is a dot in its score color: no room for the icon. At the smallest zoom
- * (lib/score PIN_MIN_SCALE) every pin but context stays above it. */
-const MIN_ICON = 15;
+/**
+ * Every pin carries its category icon, never a bare circle (Robert, Oct 12, 2026: "icons on
+ * the map, not just circles"). Only a pin squeezed below this would drop it, and at the
+ * smallest zoom (lib/score PIN_MIN_SCALE) none gets that small.
+ */
+const MIN_ICON = 11;
 
 /** Where the coordinate sits inside the marker view (center of the circle). */
 /**
@@ -150,7 +153,7 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
           },
         ]}
       >
-        {item.role !== 'context' && !dot && <CategoryGlyph category={item.place.category} kind={item.place.kind} size={size * (size < 22 ? 0.6 : 0.5)} color={glyph} />}
+        {!dot && <CategoryGlyph category={item.place.category} kind={item.place.kind} size={Math.max(8, size * (size < 22 ? 0.62 : 0.5))} color={item.role === 'context' ? palette.ink3 : glyph} />}
         {item.rank !== undefined && item.rank <= 10 && !dot && (
           <View style={[styles.rank, { backgroundColor: palette.ink, borderColor: palette.halo }]}>
             <Text style={[styles.rankText, { color: palette.bg }]}>{item.rank}</Text>
