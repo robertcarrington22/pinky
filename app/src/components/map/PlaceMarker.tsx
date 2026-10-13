@@ -141,7 +141,10 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
           : item.myScore !== null ? formatScore(item.myScore) : '';
 
   return (
-    <View style={[styles.root, { height: centered ? CENTERED_H : size + LABEL_H }]} pointerEvents="box-none">
+    // collapsable={false}: React Native would otherwise flatten this invisible box away, and Apple
+    // Maps would size the marker from the circle inside it, drawing the pin off its spot
+    // (react-native-maps #5965). The box must stay a real, constant-size view.
+    <View style={[styles.root, { height: centered ? CENTERED_H : size + LABEL_H }]} pointerEvents="box-none" collapsable={false}>
       <View
         style={[
           styles.circle,

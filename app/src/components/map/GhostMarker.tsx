@@ -29,7 +29,8 @@ export const GhostMarker = memo(function GhostMarker({
 }) {
   const c = categoryColor[poi.category];
   return (
-    <View style={[styles.root, centered && { height: GHOST_DOT + GHOST_LABEL_H * 2, paddingTop: GHOST_LABEL_H }]} pointerEvents="box-none">
+    // A real, constant-size box (never flattened) so Apple Maps centers the dot on its spot (react-native-maps #5965).
+    <View style={[styles.root, centered && { height: GHOST_DOT + GHOST_LABEL_H * 2, paddingTop: GHOST_LABEL_H }]} pointerEvents="box-none" collapsable={false}>
       <View
         style={[
           styles.dot,

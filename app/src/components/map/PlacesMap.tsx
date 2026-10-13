@@ -20,6 +20,8 @@ const RAD = Math.PI / 180;
 // Ghost dots: the dot over an 18 pt label; Apple Maps centers the view, so shift down half the label.
 /** Every marker view is built with its point at the exact center (`centered`), so one anchor fits all. */
 const CENTER = { x: 0.5, y: 0.5 };
+/** Room above the point for the biggest bubble (count ~400); bigger ones just overflow upward. */
+const BUBBLE_CANVAS = bubbleBox(400).height;
 
 function regionFor(center: { latitude: number; longitude: number }, zoom: number): Region {
   const lngDelta = longitudeDeltaForZoom(zoom, SCREEN_W);
@@ -196,9 +198,10 @@ const LayerMarker = memo(function LayerMarker({
         displayPriority="required"
         style={{ width: BUBBLE_BOX }}
       >
-        {/* The bubble floats over its point (the neighborhood name Apple draws): an empty band of
-            the same height below it makes that point the box's center, so it stays put. */}
-        <View style={{ width: BUBBLE_BOX, height: bubbleBox(entry.bubble.count).height * 2 }}>
+        {/* The bubble floats over its point (the neighborhood name Apple draws). One constant-size,
+            never-flattened canvas for every bubble, with the point at its center, so Apple Maps
+            keeps it on its spot at every zoom (react-native-maps #5965). */}
+        <View style={{ width: BUBBLE_BOX, height: BUBBLE_CANVAS * 2, paddingTop: BUBBLE_CANVAS - bubbleBox(entry.bubble.count).height }} collapsable={false}>
           <NeighborhoodBubble bubble={entry.bubble} palette={palette} />
         </View>
       </Marker>
@@ -228,7 +231,7 @@ const LayerMarker = memo(function LayerMarker({
 
 function DraftPin({ palette }: { palette: Palette }) {
   return (
-    <View style={[styles.draftHalo, { backgroundColor: palette.accent + '33' }]}>
+    <View style={[styles.draftHalo, { backgroundColor: palette.accent + '33' }]} collapsable={false}>
       <View style={[styles.draftDot, { backgroundColor: palette.accent, borderColor: palette.halo }]} />
     </View>
   );
