@@ -3,7 +3,9 @@
 // thing you wrote brought back, your diary (filter it by neighborhood or kind), the
 // neighborhoods at the edges of your map, and last, a Pinky+ plan for right now (locked
 // until you subscribe). Every section hides when it has nothing to say. Empty map: one clear way to start. Logic: lib/home.ts.
+import * as Application from 'expo-application';
 import { BlurView } from 'expo-blur';
+import Constants from 'expo-constants';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -408,8 +410,17 @@ export default function Home() {
           {PLUS_ON && <PlanCard ask={ask} />}
         </>
       )}
+      {/* Which build this is, so a TestFlight install can be told from the last one. */}
+      <Text style={[styles.version, { color: p.ink3 }]}>{appVersion()}</Text>
     </ScrollView>
   );
+}
+
+/** "Pinky 1.0.0 (7)" on a phone; the web preview has no build number. */
+function appVersion(): string {
+  const v = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '';
+  const b = Application.nativeBuildVersion;
+  return `Pinky ${v}${b ? ` (${b})` : ''}`;
 }
 
 function Chip({ on, label, count, onPress }: { on: boolean; label: string; count?: number; onPress: () => void }) {
@@ -432,6 +443,7 @@ const styles = StyleSheet.create({
   title: { ...fonts.display, fontSize: 36, lineHeight: 40, letterSpacing: -1.2 },
   lede: { fontSize: 16, lineHeight: 22, marginTop: 6 },
   label: { paddingHorizontal: 20, marginTop: 30, marginBottom: 8, fontSize: 13.5 },
+  version: { textAlign: 'center', fontSize: 12, marginTop: 36 },
   empty: { paddingHorizontal: 20 },
   emptyTitle: { ...fonts.display, fontSize: 36, lineHeight: 40, letterSpacing: -1.2, marginTop: -2 },
   emptyBody: { fontSize: 16.5, lineHeight: 23, marginTop: 12 },
