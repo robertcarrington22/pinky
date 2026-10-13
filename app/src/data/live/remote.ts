@@ -29,7 +29,7 @@ export type PinOp = {
 export type VisitOp = {
   kind: 'visit';
   placeId: string;
-  patch: { status?: 'been' | 'want'; score?: number | null; visit_count?: number };
+  patch: { status?: 'been' | 'want'; score?: number | null; visit_count?: number; only_me?: boolean };
 };
 export type ThoughtOp = {
   kind: 'thought';

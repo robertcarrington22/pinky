@@ -14,6 +14,7 @@ import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';
 import { SheetInput } from '@/components/SheetInput';
+import { JustMe } from '@/features/place/JustMe';
 import { Postmark } from '@/components/Signature';
 import { api, type State } from '@/data/store';
 import { pickPhoto } from '@/features/photo/pickPhoto';
@@ -69,6 +70,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
   const [scored, setScored] = useState(false);
   const [thought, setThought] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
+  const [onlyMe, setOnlyMe] = useState(false);
   const [address, setAddress] = useState<string | undefined>();
   const [prompt] = useState(() => PROMPTS[Math.floor(Math.random() * PROMPTS.length)]);
   const at = picked?.coord ?? coord;
@@ -110,6 +112,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
       photo: photo ?? undefined,
       existingPlaceId: picked?.placeId,
       poiId: picked?.id,
+      onlyMe,
     });
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onSaved(id);
@@ -121,7 +124,11 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
     saveRef.current = save;
   });
   const label = wantToGo ? 'Save for later' : `Save · ${formatScore(score!)}`;
-  const hint = wantToGo ? 'No score yet, so it goes on your list.' : 'Your notes and photos stay private unless you share them.';
+  const hint = onlyMe
+    ? 'Just you: friends won’t see this place.'
+    : wantToGo
+      ? 'No score yet, so it goes on your list.'
+      : 'Your notes and photos stay private unless you share them.';
   useEffect(() => {
     onBar({ label, hint, enabled: canSave, save: () => saveRef.current() });
   }, [label, hint, canSave, onBar]);
@@ -280,6 +287,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
           onFocus={onWrite}
         />
       </View>
+      <JustMe value={onlyMe} onChange={setOnlyMe} />
     </View>
   );
 }

@@ -60,6 +60,12 @@ export type Visit = {
   listedOn?: string | null;
   /** ISO date you checked it off your list (want -> been). */
   checkedOffOn?: string | null;
+  /**
+   * Just me: friends never see this place on your map, in their feed or in compare places, and
+   * it never counts toward taste match or the city's rankings (visits.only_me, enforced by the
+   * server's row rules). Your notes on it stay private too.
+   */
+  onlyMe?: boolean;
 };
 
 /** A dated line in someone's journal for a place. Private unless shared. */

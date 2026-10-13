@@ -71,6 +71,7 @@ Robert's dev board is the Artifact https://claude.ai/artifact/QHDXsT7fDheJkcTU6v
 - Never put the Supabase service key in the app.
 - Never compute leaderboard ranks in the client for real data.
 - Never store or show a location trail, a live location, or times finer than a week to other people.
+- Never show other people a "Just me" place (visits.only_me) or anything attached to it: its notes, photos or score. The server enforces it (visit and note row rules, `private.place_hidden`, `private.photo_visible`); any new function that reads friends' data must check it too.
 - Never add charts, Venn diagrams or infographic UI.
 - Never edit `ios/` or `android/` (generated) or an applied migration.
 - On Windows, always pass `encoding="utf-8"` in Python file I/O, and don't round-trip source files through PowerShell `Get-Content`/`Set-Content` (it corrupts UTF-8 and adds BOMs).

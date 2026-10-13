@@ -61,7 +61,7 @@ export async function refresh(): Promise<SyncResult> {
     others.length ? supabase.from('profiles').select(PROFILE_COLUMNS).in('id', others) : Promise.resolve({ data: [] as ProfileRow[], error: null }),
     supabase
       .from('visits')
-      .select('user_id, place_id, status, score, visit_count, first_visited_on, updated_at, listed_on, checked_off_on')
+      .select('user_id, place_id, status, score, visit_count, first_visited_on, updated_at, listed_on, checked_off_on, only_me')
       .in('user_id', ids),
     supabase.from('thoughts').select('id, user_id, place_id, visited_on, body, shared, photo_path, created_at').in('user_id', ids).order('created_at'),
   ]);
@@ -90,6 +90,7 @@ export async function refresh(): Promise<SyncResult> {
       updatedAt: v.updated_at,
       listedOn: v.listed_on,
       checkedOffOn: v.checked_off_on,
+      onlyMe: !!v.only_me,
     }));
 
   // Photos: keep the copy already on this phone; otherwise a private link that lasts a week.

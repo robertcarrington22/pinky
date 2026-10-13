@@ -17,6 +17,7 @@ import { SheetInput } from '@/components/SheetInput';
 import { ScoreRow } from '@/components/ScoreRow';
 import { api, type State } from '@/data/store';
 import { pickPhoto } from '@/features/photo/pickPhoto';
+import { JustMe } from '@/features/place/JustMe';
 import { shortDate } from '@/lib/dates';
 import { heatText } from '@/lib/heat';
 import { neighborhoodById } from '@/lib/neighborhoods';
@@ -222,6 +223,8 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         <Action icon="export-variant" label="Share" onPress={share} iconOnly />
       </View>
 
+      {mine && <JustMe value={!!mine.onlyMe} onChange={(v) => api.setOnlyMe(placeId, v)} />}
+
       <SectionLabel>Your visits</SectionLabel>
       <View style={[styles.compose, { backgroundColor: p.fill }]}>
         {photo ? (
@@ -270,13 +273,19 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             <View style={{ flex: 1 }}>
               <View style={styles.thoughtHead}>
                 <Postmark>{shortDate(t.visitedOn)}</Postmark>
-                <Pressable
-                  onPress={() => api.toggleThoughtShared(t.id)}
-                  hitSlop={10}
-                  accessibilityLabel={t.shared ? 'Shared with friends. Tap to make private.' : 'Private. Tap to share with friends.'}
-                >
-                  <Icon name={t.shared ? 'account-multiple' : 'lock'} size={14} color={t.shared ? p.accent : p.ink3} />
-                </Pressable>
+                {mine?.onlyMe ? (
+                  <View accessible accessibilityLabel="Just me: friends can't see this">
+                    <Icon name="lock" size={14} color={p.ink3} />
+                  </View>
+                ) : (
+                  <Pressable
+                    onPress={() => api.toggleThoughtShared(t.id)}
+                    hitSlop={10}
+                    accessibilityLabel={t.shared ? 'Shared with friends. Tap to make private.' : 'Private. Tap to share with friends.'}
+                  >
+                    <Icon name={t.shared ? 'account-multiple' : 'lock'} size={14} color={t.shared ? p.accent : p.ink3} />
+                  </Pressable>
+                )}
               </View>
               {t.body ? <Quote style={styles.body}>{t.body}</Quote> : null}
             </View>

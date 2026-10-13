@@ -149,6 +149,8 @@ export type PinInput = {
   existingPlaceId?: string;
   /** The directory id ("fsq:...") when picked from "What's here?" or search; lets the server dedupe. */
   poiId?: string;
+  /** Just me: hidden from friends (see Visit.onlyMe). */
+  onlyMe?: boolean;
 };
 
 export const api = {
@@ -182,6 +184,7 @@ export const api = {
       updatedAt: new Date().toISOString(),
       listedOn: been ? (prev?.listedOn ?? null) : (prev?.listedOn ?? today()),
       checkedOffOn: been && prev?.status === 'want' ? today() : (prev?.checkedOffOn ?? null),
+      onlyMe: input.onlyMe ?? prev?.onlyMe ?? false,
     });
     const body = input.thought?.trim() ?? '';
     const thought: Thought | null =
@@ -201,6 +204,8 @@ export const api = {
         score: been ? clampScore(input.score!) : null,
         poiId: input.poiId,
       });
+      // pin_place leaves only_me alone on an existing visit, so set it whenever it was chosen.
+      if (input.onlyMe !== undefined && input.onlyMe !== (prev?.onlyMe ?? false)) remote.updateVisit(placeId, { only_me: input.onlyMe });
       if (thought) remote.addThought({ id: thought.id, placeId, body: thought.body, visitedOn: thought.visitedOn, photo: thought.photo });
     }
     return placeId;
@@ -222,6 +227,7 @@ export const api = {
         listedOn: prev?.listedOn ?? null,
         // Scoring something on your list is checking it off.
         checkedOffOn: prev?.status === 'want' ? today() : (prev?.checkedOffOn ?? null),
+        onlyMe: prev?.onlyMe ?? false,
       }),
     });
     if (LIVE) remote.updateVisit(placeId, { status: 'been', score: clampScore(score), visit_count: Math.max(1, prev?.visitCount ?? 0) });
@@ -257,6 +263,15 @@ export const api = {
     if (!prev || prev.status !== 'been') return;
     commit({ ...s, visits: upsertVisit(s.visits, { ...prev, visitCount: prev.visitCount + 1, updatedAt: new Date().toISOString() }) });
     if (LIVE) remote.updateVisit(placeId, { visit_count: prev.visitCount + 1 });
+  },
+
+  /** Just me, or back to friends: who can see this place on your map. */
+  setOnlyMe(placeId: string, onlyMe: boolean) {
+    const s = state;
+    const prev = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
+    if (!prev || !!prev.onlyMe === onlyMe) return;
+    commit({ ...s, visits: upsertVisit(s.visits, { ...prev, onlyMe, updatedAt: new Date().toISOString() }) });
+    if (LIVE) remote.updateVisit(placeId, { only_me: onlyMe });
   },
 
   wantToGo(placeId: string) {
