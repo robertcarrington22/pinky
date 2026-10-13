@@ -161,3 +161,40 @@ export function filterOptions(
 export function matchesFilter(place: Place, f: DiaryFilter): boolean {
   return (!f.hood || place.neighborhoodId === f.hood) && (!f.category || place.category === f.category);
 }
+
+/** One place on your list, for Home's "To try" row. */
+export type TryItem = {
+  place: Place;
+  /** ISO date it went on your list. */
+  listedOn: string | null;
+  /** Meters from you, when we know where you are. */
+  away: number | null;
+  /** The friend who rated it highest, if any friend has been. */
+  friend: { name: string; score: number } | null;
+};
+
+/**
+ * Your list for Home: nearest first when we know where you are, else newest first, each with
+ * the friend who loved it most (Robert, Oct 13, 2026: "your to try list needs to be more
+ * established"). Up to `max`; the rest is one tap away ("See all").
+ */
+export function toTry(meId: string, visits: Visit[], places: Map<string, Place>, people: Person[], here: { latitude: number; longitude: number } | null, max = 8): TryItem[] {
+  const names = new Map(people.map((x) => [x.id, x.name]));
+  const best = new Map<string, { name: string; score: number }>();
+  for (const v of visits) {
+    if (v.userId === meId || v.status !== 'been' || v.score === null) continue;
+    const name = names.get(v.userId);
+    if (!name) continue;
+    const cur = best.get(v.placeId);
+    if (!cur || v.score > cur.score) best.set(v.placeId, { name, score: v.score });
+  }
+  const items: TryItem[] = [];
+  for (const v of visits) {
+    if (v.userId !== meId || v.status !== 'want') continue;
+    const place = places.get(v.placeId);
+    if (!place) continue;
+    items.push({ place, listedOn: v.listedOn ?? null, away: here ? distanceM(here, place.coord) : null, friend: best.get(v.placeId) ?? null });
+  }
+  items.sort((a, b) => (a.away !== null && b.away !== null ? a.away - b.away : (b.listedOn ?? '').localeCompare(a.listedOn ?? '')));
+  return items.slice(0, max);
+}

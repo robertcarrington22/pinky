@@ -6,7 +6,7 @@ import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToW
 import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
 import { weekLabel } from './dates.ts';
 import { centerCrop, isStoredPhoto } from './photo.ts';
-import { edgesOfMap, filterOptions, friendsThisWeek, greeting, matchesFilter, rememberThis, tonightAsk, waitingForScore } from './home.ts';
+import { edgesOfMap, filterOptions, friendsThisWeek, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore } from './home.ts';
 import { labelWidth, placeLabels } from './declutter.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, toScreen, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, heatText, luminance } from './heat.ts';
@@ -621,6 +621,24 @@ describe('home', () => {
     assert.equal(tonightAsk(new Date(2026, 9, 7, 19), null), 'Wednesday dinner near me, under $60 a person');
     assert.equal(tonightAsk(new Date(2026, 9, 11, 14), 'Greenpoint'), 'A slow Sunday afternoon in Greenpoint: a walk and somewhere to eat');
     assert.equal(tonightAsk(new Date(2026, 9, 7, 13), 'Greenpoint'), 'Wednesday lunch in Greenpoint, under $30 a person');
+  });
+  it('to try: newest first, nearest first once we know where you are, with the friend who loved it', () => {
+    const near = new Map([...places].map(([id, pl]) => [id, id === 'dante' ? { ...pl, coord: { latitude: 40.7301, longitude: -74.0 } } : pl]));
+    const visits = [
+      { ...v('me', 'carota', null, null, 'want'), listedOn: '2026-10-01' },
+      { ...v('me', 'dante', null, null, 'want'), listedOn: '2026-09-01' },
+      v('me', 'lilia', 9, '2026-08-01'),
+      v('priya', 'carota', 10, '2026-10-05'),
+      v('me', 'veselka', null, null, 'want'),
+    ];
+    const list = toTry('me', visits, near, people, null);
+    assert.deepEqual(list.map((t) => t.place.id), ['carota', 'dante', 'veselka']);
+    assert.deepEqual(list[0].friend, { name: 'Priya', score: 10 });
+    assert.equal(list[1].friend, null);
+    const fromWestVillage = toTry('me', visits, near, people, { latitude: 40.7302, longitude: -74.0 });
+    assert.equal(fromWestVillage[0].place.id, 'dante');
+    assert.ok(fromWestVillage[0].away! < 50);
+    assert.equal(toTry('me', visits, near, people, null, 1).length, 1);
   });
   it('lists places waiting for a score', () => {
     const visits = [v('me', 'lilia', null, '2026-10-07'), v('me', 'veselka', 8, '2026-10-01'), v('me', 'dante', null, '2026-10-08')];

@@ -13,7 +13,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
-import { Icon } from '@/components/Glyph';
+import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';
 import { Postmark, Quote, ScoreChip } from '@/components/Signature';
@@ -24,15 +24,14 @@ import { openOnMap } from '@/features/map/openOnMap';
 import { Paywall } from '@/features/plus/Paywall';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { monthName, shortDate, weekLabel } from '@/lib/dates';
-import { distanceM } from '@/lib/geo';
-import { edgesOfMap, filterOptions, friendsThisWeek, greeting, matchesFilter, rememberThis, tonightAsk, waitingForScore, type DiaryFilter } from '@/lib/home';
+import { edgesOfMap, filterOptions, friendsThisWeek, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore, type DiaryFilter, type TryItem } from '@/lib/home';
 import { kindLabel } from '@/lib/kinds';
 import { formatMiles } from '@/lib/list';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore } from '@/lib/score';
 import type { LatLng, Place } from '@/lib/types';
 import { count } from '@/lib/words';
-import { categoryLabel, fonts, radius, usePalette } from '@/theme';
+import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 type Entry = { key: string; place: Place; score: number | null; on: string; said?: string; photo?: string };
 
@@ -115,6 +114,76 @@ function PlanCard({ ask }: { ask: string }) {
   );
 }
 
+/**
+ * Your list, given a real place on Home (Robert, Oct 13, 2026): a row of cards, nearest first
+ * when we know where you are, each with the friend who loved it most, then "See all".
+ * Empty, it says how to start one.
+ */
+function ToTryRow({ items, total }: { items: TryItem[]; total: number }) {
+  const p = usePalette();
+  return (
+    <>
+      <View style={styles.tryHead}>
+        <Text style={[styles.label, styles.tryLabel, { color: p.ink3 }]}>{total > 0 ? `To try · ${total}` : 'To try'}</Text>
+        {total > 0 && (
+          <Pressable onPress={() => openOnMap({ list: true })} hitSlop={10} accessibilityRole="button">
+            <Text style={[styles.rowLink, { color: p.ink2 }]}>See all</Text>
+          </Pressable>
+        )}
+      </View>
+      {total === 0 ? (
+        <Text style={[styles.tryEmpty, { color: p.ink2 }]}>Places you want to go land here. Tap Save for later on any place, or on one a friend loves.</Text>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tryRow}>
+          {items.map((t) => {
+            const c = categoryColor[t.place.category];
+            const hood = neighborhoodById(t.place.neighborhoodId)?.name;
+            return (
+              <Pressable
+                key={t.place.id}
+                onPress={() => openOnMap({ place: t.place.id })}
+                style={({ pressed }) => [styles.tryCard, { backgroundColor: p.fill, opacity: pressed ? 0.75 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.place.name}${hood ? `, ${hood}` : ''}`}
+              >
+                <View style={[styles.tryGlyph, { backgroundColor: c + '1F' }]}>
+                  <CategoryGlyph category={t.place.category} kind={t.place.kind} size={17} color={c} />
+                </View>
+                <Text style={[styles.tryName, { color: p.ink }]} numberOfLines={2}>
+                  {t.place.name}
+                </Text>
+                <Text style={[styles.tryMeta, { color: p.ink2 }]} numberOfLines={1}>
+                  {[kindLabel(t.place.kind, t.place.category, categoryLabel), hood].filter(Boolean).join(' · ')}
+                </Text>
+                <View style={styles.tryFoot}>
+                  {t.friend ? (
+                    <>
+                      <ScoreChip score={t.friend.score} size="sm" />
+                      <Text style={[styles.tryFootText, { color: p.ink2 }]} numberOfLines={1}>
+                        {t.friend.name}
+                      </Text>
+                    </>
+                  ) : (
+                    <Text style={[styles.tryFootText, { color: p.ink3 }]} numberOfLines={1}>
+                      {t.away !== null ? `${formatMiles(t.away)} away` : t.listedOn ? `Saved ${shortDate(t.listedOn)}` : 'On your list'}
+                    </Text>
+                  )}
+                </View>
+              </Pressable>
+            );
+          })}
+          {total > items.length && (
+            <Pressable onPress={() => openOnMap({ list: true })} style={({ pressed }) => [styles.tryCard, styles.tryMore, { borderColor: p.hairline, opacity: pressed ? 0.75 : 1 }]} accessibilityRole="button">
+              <Text style={[styles.tryName, { color: p.ink }]}>See all {total}</Text>
+              <Icon name="chevron-right" size={20} color={p.ink3} />
+            </Pressable>
+          )}
+        </ScrollView>
+      )}
+    </>
+  );
+}
+
 function Label({ children }: { children: string }) {
   const p = usePalette();
   return <Text style={[styles.label, { color: p.ink3 }]}>{children}</Text>;
@@ -166,12 +235,7 @@ export default function Home() {
   }, [visits, places, thoughts, people, meId, now]);
 
   const hood = (here && neighborhoodAt(here)?.name) || view.latestHood;
-  const nearestWant = useMemo(() => {
-    if (!view.want.length) return null;
-    if (!here) return { place: view.want[view.want.length - 1], away: null as string | null };
-    const best = [...view.want].sort((a, b) => distanceM(here, a.coord) - distanceM(here, b.coord))[0];
-    return { place: best, away: formatMiles(distanceM(here, best.coord)) };
-  }, [view.want, here]);
+  const tryList = useMemo(() => toTry(meId, visits, places, people, here ?? null), [meId, visits, places, people, here]);
 
   // The diary: one entry per thing you wrote, plus places scored without a word; filtered.
   const diary = useMemo(() => {
@@ -255,23 +319,7 @@ export default function Home() {
             </>
           )}
 
-          {nearestWant && (
-            <Pressable
-              onPress={() => openOnMap({ place: nearestWant.place.id })}
-              style={({ pressed }) => [styles.row, { borderBottomColor: p.hairline }, pressed && { backgroundColor: p.fill }]}
-            >
-              <View style={{ flex: 1 }}>
-                <Postmark>{nearestWant.away ? 'Closest from your list' : 'Newest on your list'}</Postmark>
-                <Text style={[styles.rowName, { color: p.ink }]}>{nearestWant.place.name}</Text>
-                <Text style={[styles.rowMeta, { color: p.ink2 }]}>
-                  {[neighborhoodById(nearestWant.place.neighborhoodId)?.name, nearestWant.away ? `${nearestWant.away} away` : null].filter(Boolean).join(' · ')}
-                </Text>
-              </View>
-              <Pressable onPress={() => openOnMap({ list: true })} hitSlop={8}>
-                <Text style={[styles.rowLink, { color: p.ink2 }]}>All {view.want.length}</Text>
-              </Pressable>
-            </Pressable>
-          )}
+          <ToTryRow items={tryList} total={view.want.length} />
 
           {view.news.length > 0 && (
             <>
@@ -443,6 +491,17 @@ const styles = StyleSheet.create({
   title: { ...fonts.display, fontSize: 36, lineHeight: 40, letterSpacing: -1.2 },
   lede: { fontSize: 16, lineHeight: 22, marginTop: 6 },
   label: { paddingHorizontal: 20, marginTop: 30, marginBottom: 8, fontSize: 13.5 },
+  tryHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingRight: 20 },
+  tryLabel: { flex: 1 },
+  tryRow: { paddingHorizontal: 16, gap: 10 },
+  tryCard: { width: 158, minHeight: 150, padding: 14, borderRadius: radius.lg },
+  tryMore: { alignItems: 'flex-start', justifyContent: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, backgroundColor: 'transparent' },
+  tryGlyph: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  tryName: { ...fonts.display, fontSize: 18, lineHeight: 22, letterSpacing: -0.3 },
+  tryMeta: { fontSize: 13, marginTop: 4 },
+  tryFoot: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 'auto', paddingTop: 10 },
+  tryFootText: { fontSize: 13, flexShrink: 1 },
+  tryEmpty: { paddingHorizontal: 20, fontSize: 14.5, lineHeight: 20 },
   version: { textAlign: 'center', fontSize: 12, marginTop: 36 },
   empty: { paddingHorizontal: 20 },
   emptyTitle: { ...fonts.display, fontSize: 36, lineHeight: 40, letterSpacing: -1.2, marginTop: -2 },
