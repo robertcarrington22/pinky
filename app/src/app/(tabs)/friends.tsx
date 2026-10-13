@@ -21,7 +21,7 @@ import { scoresFor } from '@/lib/lens';
 import { searchPeople } from '@/lib/search';
 import { overlap } from '@/lib/taste';
 import { count } from '@/lib/words';
-import { INVITE_TEXT } from '@/lib/share';
+import { inviteText } from '@/lib/share';
 import { fonts, radius, usePalette } from '@/theme';
 
 export default function Friends() {
@@ -116,7 +116,7 @@ export default function Friends() {
       {LIVE && friends.length === 0 && !q.trim() && <Empty>Find friends by name or @handle above, or invite them.</Empty>}
 
       <Pressable
-        onPress={() => Share.share({ message: INVITE_TEXT }).catch(() => undefined)}
+        onPress={() => Share.share({ message: inviteText(people.find((x) => x.id === meId)?.handle) }).catch(() => undefined)}
         style={({ pressed }) => [styles.invite, { opacity: pressed ? 0.6 : 1 }]}
         accessibilityRole="button"
       >

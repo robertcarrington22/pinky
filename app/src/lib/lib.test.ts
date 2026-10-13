@@ -19,7 +19,7 @@ import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
-import { planText, referText } from './share.ts';
+import { inviteText, planText, referText } from './share.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
 import { count } from './words.ts';
@@ -688,6 +688,10 @@ describe('refer a friend', () => {
       referText({ name: 'Joe’s', hood: 'Williamsburg', score: 10, address: '  ' }),
       ["You'd love Joe’s in Williamsburg. I gave it a 10.", '', 'From my map on Pinky'].join('\n'),
     );
+  });
+  it('invite is one plain line, with your handle when you have one', () => {
+    assert.equal(inviteText('jesspark'), "Join me on Pinky so we can compare places. I'm @jesspark.");
+    assert.equal(inviteText(null), 'Join me on Pinky so we can compare places.');
   });
 });
 

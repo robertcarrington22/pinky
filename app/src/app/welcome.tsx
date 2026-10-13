@@ -18,13 +18,13 @@ import { ScoreChip } from '@/components/Signature';
 import { Text, TextInput } from '@/components/Text';
 import { useCitySearch } from '@/data/citySearch';
 import { onboarding } from '@/data/onboarding';
-import { api } from '@/data/store';
+import { api, useStore } from '@/data/store';
 import { heat } from '@/lib/heat';
 import { kindLabel } from '@/lib/kinds';
 import type { Poi } from '@/lib/poi';
 import type { LatLng } from '@/lib/types';
 import { count } from '@/lib/words';
-import { INVITE_TEXT } from '@/lib/share';
+import { inviteText } from '@/lib/share';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 type Step = 'hello' | 'location' | 'places' | 'friend';
@@ -38,6 +38,9 @@ export default function Welcome() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ step?: string }>();
+  const meId = useStore((s) => s.meId);
+  const people = useStore((s) => s.people);
+  const me = people.find((x) => x.id === meId);
   const [step, setStep] = useState<Step>(params.step === 'places' ? 'places' : 'hello');
   const [near, setNear] = useState<LatLng>(NYC);
   const [added, setAdded] = useState<{ id: string; name: string; score: number }[]>([]);
@@ -138,7 +141,7 @@ export default function Welcome() {
             <Primary
               label="Invite a friend"
               onPress={() =>
-                Share.share({ message: INVITE_TEXT })
+                Share.share({ message: inviteText(me?.handle) })
                   .catch(() => undefined)
                   .finally(finish)
               }
