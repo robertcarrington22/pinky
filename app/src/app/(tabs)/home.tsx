@@ -24,7 +24,7 @@ import { openOnMap } from '@/features/map/openOnMap';
 import { Paywall } from '@/features/plus/Paywall';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { monthName, shortDate, weekLabel } from '@/lib/dates';
-import { edgesOfMap, filterOptions, friendsThisWeek, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore, type DiaryFilter, type TryItem } from '@/lib/home';
+import { edgesOfMap, filterOptions, friendsAt, friendsThisWeek, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore, type DiaryFilter, type FriendTake, type TryItem } from '@/lib/home';
 import { kindLabel } from '@/lib/kinds';
 import { formatMiles } from '@/lib/list';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
@@ -111,6 +111,41 @@ function PlanCard({ ask }: { ask: string }) {
         </ScrollView>
       </Modal>
     </>
+  );
+}
+
+/**
+ * A feed entry, tapped open: each friend who went, their score, and the notes and photos they
+ * shared (dated by the week, never the day), then the way to the place on the map.
+ */
+function FriendsHere({ takes, placeId, now }: { takes: FriendTake[]; placeId: string; now: Date }) {
+  const p = usePalette();
+  return (
+    <View style={styles.here}>
+      {takes.length === 0 && <Text style={[styles.hereNone, { color: p.ink2 }]}>No friends have been yet.</Text>}
+      {takes.map((t) => (
+        <View key={t.person.id} style={styles.take}>
+          <View style={styles.takeHead}>
+            <Avatar person={t.person} size={28} />
+            <Text style={[styles.takeName, { color: p.ink }]}>{t.person.name}</Text>
+            <ScoreChip score={t.score} size="sm" />
+          </View>
+          {t.notes.map((n) => (
+            <View key={n.id} style={styles.takeNote}>
+              {n.photo && <Photo uri={n.photo} size={64} />}
+              <View style={{ flex: 1 }}>
+                {n.body ? <Quote style={styles.takeQuote}>{n.body}</Quote> : null}
+                <Postmark>{weekLabel(n.on, now)}</Postmark>
+              </View>
+            </View>
+          ))}
+        </View>
+      ))}
+      <Pressable onPress={() => openOnMap({ place: placeId })} hitSlop={8} style={styles.hereOpen} accessibilityRole="button">
+        <Text style={[styles.rowLink, { color: p.ink }]}>Open on map</Text>
+        <Icon name="chevron-right" size={18} color={p.ink3} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -236,6 +271,8 @@ export default function Home() {
 
   const hood = (here && neighborhoodAt(here)?.name) || view.latestHood;
   const tryList = useMemo(() => toTry(meId, visits, places, people, here ?? null), [meId, visits, places, people, here]);
+  // Tap a feed entry open: the friends who went, with what they shared (FriendsHere).
+  const [openEntry, setOpenEntry] = useState<string | null>(null);
 
   // The diary: one entry per thing you wrote, plus places scored without a word; filtered.
   const diary = useMemo(() => {
@@ -391,11 +428,17 @@ export default function Home() {
           {diary.months.map((m) => (
             <View key={m.name}>
               <Text style={[styles.month, { color: p.ink3 }]}>{m.name}</Text>
-              {m.entries.map((e) => (
+              {m.entries.map((e) => {
+                const takes = friendsAt(e.place.id, meId, visits, thoughts, people);
+                const open = openEntry === e.key;
+                return (
+                <View key={e.key} style={[styles.entry, { borderBottomColor: p.hairline }]}>
                 <Pressable
-                  key={e.key}
-                  onPress={() => openOnMap({ place: e.place.id })}
-                  style={({ pressed }) => [styles.entry, { borderBottomColor: p.hairline }, pressed && { backgroundColor: p.fill }]}
+                  onPress={() => setOpenEntry(open ? null : e.key)}
+                  style={({ pressed }) => [pressed && !open && { opacity: 0.7 }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: open }}
+                  accessibilityHint={takes.length ? `${takes.length} ${takes.length === 1 ? 'friend' : 'friends'} went. Shows what they shared.` : 'Shows friends who went.'}
                 >
                   <View style={styles.entryRow}>
                     <View style={{ flex: 1 }}>
@@ -416,8 +459,23 @@ export default function Home() {
                     </View>
                     {e.photo && <Photo uri={e.photo} size={56} />}
                   </View>
+                  {!open && takes.length > 0 && (
+                    <View style={styles.faces}>
+                      {takes.slice(0, 3).map((t, i) => (
+                        <View key={t.person.id} style={[styles.face, { marginLeft: i ? -6 : 0, borderColor: p.bg }]}>
+                          <Avatar person={t.person} size={20} glow={false} />
+                        </View>
+                      ))}
+                      <Text style={[styles.facesText, { color: p.ink3 }]}>
+                        {takes.length === 1 ? `${takes[0].person.name} went` : `${takes.length} friends went`}
+                      </Text>
+                    </View>
+                  )}
                 </Pressable>
-              ))}
+                {open && <FriendsHere takes={takes} placeId={e.place.id} now={now} />}
+                </View>
+                );
+              })}
             </View>
           ))}
 
@@ -502,6 +560,17 @@ const styles = StyleSheet.create({
   tryFoot: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 'auto', paddingTop: 10 },
   tryFootText: { fontSize: 13, flexShrink: 1 },
   tryEmpty: { paddingHorizontal: 20, fontSize: 14.5, lineHeight: 20 },
+  faces: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  face: { borderWidth: 1.5, borderRadius: 12 },
+  facesText: { fontSize: 12.5, marginLeft: 8 },
+  here: { marginTop: 12, gap: 14 },
+  hereNone: { fontSize: 14 },
+  take: { gap: 8 },
+  takeHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  takeName: { flex: 1, fontSize: 15, fontWeight: '500' },
+  takeNote: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingLeft: 38 },
+  takeQuote: { fontSize: 16, lineHeight: 22, marginBottom: 2 },
+  hereOpen: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   version: { textAlign: 'center', fontSize: 12, marginTop: 36 },
   empty: { paddingHorizontal: 20 },
   emptyTitle: { ...fonts.display, fontSize: 36, lineHeight: 40, letterSpacing: -1.2, marginTop: -2 },

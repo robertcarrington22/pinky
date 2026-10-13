@@ -198,3 +198,27 @@ export function toTry(meId: string, visits: Visit[], places: Map<string, Place>,
   items.sort((a, b) => (a.away !== null && b.away !== null ? a.away - b.away : (b.listedOn ?? '').localeCompare(a.listedOn ?? '')));
   return items.slice(0, max);
 }
+
+/** What one friend brings to a place on your feed: their score and what they shared. */
+export type FriendTake = { person: Person; score: number | null; notes: { id: string; body: string; photo?: string; on: string }[] };
+
+/**
+ * Friends who've been to a place, for a feed entry you tap open on Home (Robert, Oct 13, 2026):
+ * best score first, each with up to two notes or photos they chose to share, newest first.
+ * Never anything they kept private.
+ */
+export function friendsAt(placeId: string, meId: string, visits: Visit[], thoughts: Thought[], people: Person[], maxNotes = 2): FriendTake[] {
+  const takes: FriendTake[] = [];
+  for (const v of visits) {
+    if (v.placeId !== placeId || v.userId === meId || v.status !== 'been') continue;
+    const person = people.find((x) => x.id === v.userId);
+    if (!person) continue;
+    const notes = thoughts
+      .filter((t) => t.placeId === placeId && t.userId === v.userId && t.shared && (t.body.trim() || t.photo))
+      .sort((a, b) => b.visitedOn.localeCompare(a.visitedOn))
+      .slice(0, maxNotes)
+      .map((t) => ({ id: t.id, body: t.body.trim(), photo: t.photo, on: t.visitedOn }));
+    takes.push({ person, score: v.score, notes });
+  }
+  return takes.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+}

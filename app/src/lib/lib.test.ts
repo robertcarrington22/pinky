@@ -6,7 +6,7 @@ import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToW
 import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
 import { weekLabel } from './dates.ts';
 import { centerCrop, isStoredPhoto } from './photo.ts';
-import { edgesOfMap, filterOptions, friendsThisWeek, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore } from './home.ts';
+import { edgesOfMap, filterOptions, friendsAt, friendsThisWeek, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore } from './home.ts';
 import { labelWidth, placeLabels } from './declutter.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, toScreen, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, heatText, luminance } from './heat.ts';
@@ -639,6 +639,22 @@ describe('home', () => {
     assert.equal(fromWestVillage[0].place.id, 'dante');
     assert.ok(fromWestVillage[0].away! < 50);
     assert.equal(toTry('me', visits, near, people, null, 1).length, 1);
+  });
+  it('friends at a place: best score first, only what they shared', () => {
+    const mo = { id: 'mo', handle: 'mo', name: 'Mo', color: 2 };
+    const visits = [v('me', 'lilia', 9, '2026-08-01'), v('priya', 'lilia', 8, '2026-10-06'), v('mo', 'lilia', 10, '2026-09-01'), v('mo', 'dante', 7, '2026-09-01')];
+    const t = (id: string, userId: string, body: string, shared: boolean, on: string, photo?: string) => ({ id, userId, placeId: 'lilia', visitedOn: on, body, shared, photo });
+    const thoughts = [
+      t('a', 'mo', 'The agnolotti.', true, '2026-09-01'),
+      t('b', 'mo', 'secret', false, '2026-09-02'),
+      t('c', 'priya', '', true, '2026-10-06', 'p.jpg'),
+      t('d', 'me', 'mine', true, '2026-08-01'),
+    ];
+    const takes = friendsAt('lilia', 'me', visits, thoughts, [...people, mo]);
+    assert.deepEqual(takes.map((x) => [x.person.id, x.score]), [['mo', 10], ['priya', 8]]);
+    assert.deepEqual(takes[0].notes.map((n) => n.body), ['The agnolotti.']);
+    assert.equal(takes[1].notes[0].photo, 'p.jpg');
+    assert.equal(friendsAt('carota', 'me', visits, thoughts, people).length, 0);
   });
   it('lists places waiting for a score', () => {
     const visits = [v('me', 'lilia', null, '2026-10-07'), v('me', 'veselka', 8, '2026-10-01'), v('me', 'dante', null, '2026-10-08')];
