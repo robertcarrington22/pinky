@@ -9,7 +9,7 @@ import Constants from 'expo-constants';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -24,11 +24,12 @@ import { openOnMap } from '@/features/map/openOnMap';
 import { Paywall } from '@/features/plus/Paywall';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { monthName, shortDate, weekLabel } from '@/lib/dates';
-import { edgesOfMap, filterOptions, friendsAt, friendsThisWeek, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore, type DiaryFilter, type FriendTake, type TryItem } from '@/lib/home';
+import { edgesOfMap, filterOptions, friendsAt, friendsFeed, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore, type DiaryFilter, type FeedItem, type FriendTake, type TryItem } from '@/lib/home';
 import { kindLabel } from '@/lib/kinds';
 import { formatMiles } from '@/lib/list';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore } from '@/lib/score';
+import { inviteText } from '@/lib/share';
 import type { LatLng, Place } from '@/lib/types';
 import { count } from '@/lib/words';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
@@ -111,6 +112,48 @@ function PlanCard({ ask }: { ask: string }) {
         </ScrollView>
       </Modal>
     </>
+  );
+}
+
+/**
+ * One moment in the feed: who, when (by the week), the place, what they said or showed, and
+ * what it is to you. Tap to open the place; places new to you save to your list in one tap.
+ */
+function FeedRow({ item, now }: { item: FeedItem; now: Date }) {
+  const p = usePalette();
+  const { person, place, visit, note, you } = item;
+  const hood = neighborhoodById(place.neighborhoodId)?.name;
+  return (
+    <View style={[styles.feedRow, { borderBottomColor: p.hairline }]}>
+      <Avatar person={person} size={34} />
+      <Pressable onPress={() => openOnMap({ place: place.id })} style={({ pressed }) => [styles.feedBody, pressed && { opacity: 0.7 }]} accessibilityRole="button">
+        <Text style={[styles.feedWho, { color: p.ink2 }]}>
+          <Text style={{ color: p.ink }}>{person.name}</Text> · {weekLabel(visit.firstVisitedOn!, now)}
+        </Text>
+        <Text style={[styles.feedPlace, { color: p.ink }]} numberOfLines={2}>
+          {place.name}
+        </Text>
+        <Text style={[styles.feedMeta, { color: p.ink2 }]} numberOfLines={1}>
+          {[kindLabel(place.kind, place.category, categoryLabel), hood].filter(Boolean).join(' · ')}
+        </Text>
+        {note?.body ? (
+          <Quote style={styles.feedQuote} lines={3}>
+            {note.body}
+          </Quote>
+        ) : null}
+        {note?.photo ? <Photo uri={note.photo} size={112} style={{ marginTop: 10 }} /> : null}
+        {you.kind === 'list' && <Postmark tone="accent">On your list</Postmark>}
+        {you.kind === 'been' && you.score !== null && <Postmark>{`You gave it ${formatScore(you.score)}`}</Postmark>}
+      </Pressable>
+      <View style={styles.feedSide}>
+        <ScoreChip score={visit.score} />
+        {you.kind === 'new' && (
+          <Pressable onPress={() => api.wantToGo(place.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Save ${place.name} to try`}>
+            <Icon name="bookmark-outline" size={20} color={p.ink2} />
+          </Pressable>
+        )}
+      </View>
+    </View>
   );
 }
 
@@ -262,7 +305,7 @@ export default function Home() {
       latestHood: latest ? neighborhoodById(places.get(latest.placeId)!.neighborhoodId)?.name ?? null : null,
       known,
       waiting: waitingForScore(meId, visits, places),
-      news: friendsThisWeek(meId, visits, people, places, now),
+      feed: friendsFeed(meId, visits, thoughts, people, places, now),
       memory: rememberThis(meId, thoughts, now),
       edges: edgesOfMap(known, NEIGHBORHOODS, faves),
       options: filterOptions(meId, visits, places, (id) => neighborhoodById(id)?.name),
@@ -273,6 +316,8 @@ export default function Home() {
   const tryList = useMemo(() => toTry(meId, visits, places, people, here ?? null), [meId, visits, places, people, here]);
   // Tap a feed entry open: the friends who went, with what they shared (FriendsHere).
   const [openEntry, setOpenEntry] = useState<string | null>(null);
+  const [allFeed, setAllFeed] = useState(false);
+  const meHandle = people.find((x) => x.id === meId)?.handle;
 
   // The diary: one entry per thing you wrote, plus places scored without a word; filtered.
   const diary = useMemo(() => {
@@ -356,30 +401,32 @@ export default function Home() {
             </>
           )}
 
+          {/* The feed: what friends have been up to, newest first; your list sits between the first few and the rest. */}
+          <Label>Lately</Label>
+          {view.feed.length === 0 ? (
+            <View style={styles.feedEmpty}>
+              <Text style={[styles.feedEmptyText, { color: p.ink2 }]}>When friends add places, they show up here: where they went, what they gave it, what they said.</Text>
+              <Pressable onPress={() => Share.share({ message: inviteText(meHandle) }).catch(() => undefined)} hitSlop={8} accessibilityRole="button">
+                <Text style={[styles.rowLink, { color: p.ink }]}>Invite a friend</Text>
+              </Pressable>
+            </View>
+          ) : (
+            view.feed.slice(0, 3).map((f) => <FeedRow key={f.key} item={f} now={now} />)
+          )}
+
           <ToTryRow items={tryList} total={view.want.length} />
 
-          {view.news.length > 0 && (
+          {view.feed.length > 3 && (
             <>
-              <Label>Your friends this week</Label>
-              {view.news.map((n) => (
-                <Pressable
-                  key={n.place.id}
-                  onPress={() => openOnMap({ place: n.place.id })}
-                  style={({ pressed }) => [styles.row, { borderBottomColor: p.hairline }, pressed && { backgroundColor: p.fill }]}
-                >
-                  <Avatar person={n.person} size={32} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.newsText, { color: p.ink }]}>
-                      {n.person.name} gave <Text style={{ ...fonts.display }}>{n.place.name}</Text> a {formatScore(n.visit.score ?? 0)}.
-                    </Text>
-                    <View style={styles.newsMeta}>
-                      <Postmark>{weekLabel(n.visit.firstVisitedOn!, now)}</Postmark>
-                      <Postmark tone="accent">{n.reason === 'list' ? 'On your list' : n.reason === 'both' ? 'You love it too' : 'A friend’s top pick'}</Postmark>
-                    </View>
-                  </View>
-                  <ScoreChip score={n.visit.score} />
-                </Pressable>
+              <View style={styles.feedGap} />
+              {view.feed.slice(3, allFeed ? undefined : 10).map((f) => (
+                <FeedRow key={f.key} item={f} now={now} />
               ))}
+              {!allFeed && view.feed.length > 10 && (
+                <Pressable onPress={() => setAllFeed(true)} style={styles.feedMore} hitSlop={8} accessibilityRole="button">
+                  <Text style={[styles.rowLink, { color: p.ink2 }]}>More from friends</Text>
+                </Pressable>
+              )}
             </>
           )}
 
@@ -600,8 +647,17 @@ const styles = StyleSheet.create({
   rowName: { ...fonts.display, fontSize: 20, letterSpacing: -0.4, marginTop: 3 },
   rowMeta: { fontSize: 13.5, marginTop: 2 },
   rowLink: { fontSize: 14, textDecorationLine: 'underline' },
-  newsText: { fontSize: 15.5, lineHeight: 21 },
-  newsMeta: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  feedRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginHorizontal: 20, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth },
+  feedBody: { flex: 1, gap: 2 },
+  feedWho: { fontSize: 13.5 },
+  feedPlace: { ...fonts.display, fontSize: 20, lineHeight: 25, letterSpacing: -0.4, marginTop: 2 },
+  feedMeta: { fontSize: 13.5, marginBottom: 2 },
+  feedQuote: { fontSize: 16.5, lineHeight: 23, marginTop: 6, marginBottom: 4 },
+  feedSide: { alignItems: 'center', gap: 14, paddingTop: 2 },
+  feedGap: { height: 8 },
+  feedMore: { paddingHorizontal: 20, paddingVertical: 14 },
+  feedEmpty: { paddingHorizontal: 20, gap: 10 },
+  feedEmptyText: { fontSize: 14.5, lineHeight: 20 },
   memory: { flexDirection: 'row', gap: 14, marginHorizontal: 20 },
   memoryQuote: { fontSize: 19, lineHeight: 26, marginTop: 6 },
   filters: { paddingHorizontal: 16, gap: 8, alignItems: 'center' },

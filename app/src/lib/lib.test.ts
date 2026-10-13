@@ -6,7 +6,7 @@ import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToW
 import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
 import { weekLabel } from './dates.ts';
 import { centerCrop, isStoredPhoto } from './photo.ts';
-import { edgesOfMap, filterOptions, friendsAt, friendsThisWeek, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore } from './home.ts';
+import { edgesOfMap, filterOptions, friendsAt, friendsFeed, friendsThisWeek, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore } from './home.ts';
 import { labelWidth, placeLabels } from './declutter.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, toScreen, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, heatText, luminance } from './heat.ts';
@@ -655,6 +655,27 @@ describe('home', () => {
     assert.deepEqual(takes[0].notes.map((n) => n.body), ['The agnolotti.']);
     assert.equal(takes[1].notes[0].photo, 'p.jpg');
     assert.equal(friendsAt('carota', 'me', visits, thoughts, people).length, 0);
+  });
+  it('feed: friends recent scored visits, newest first, with what they shared and what it is to you', () => {
+    const mo = { id: 'mo', handle: 'mo', name: 'Mo', color: 2 };
+    const visits = [
+      v('me', 'carota', null, null, 'want'),
+      v('me', 'lilia', 9, '2026-08-01'),
+      v('priya', 'carota', 10, '2026-10-05'),
+      v('mo', 'lilia', 8, '2026-10-08'),
+      v('mo', 'dante', 9, '2026-09-28'),
+      v('priya', 'veselka', 9, '2026-06-01'),
+      v('mo', 'veselka', null, '2026-10-07'),
+    ];
+    const thoughts = [{ id: 'n', userId: 'mo', placeId: 'lilia', visitedOn: '2026-10-08', body: ' Sat at the bar. ', shared: true }, { id: 'p', userId: 'mo', placeId: 'dante', visitedOn: '2026-09-28', body: 'private', shared: false }];
+    const feed = friendsFeed('me', visits, thoughts, [...people, mo], places, today);
+    assert.deepEqual(feed.map((f) => f.key), ['mo:lilia', 'priya:carota', 'mo:dante']);
+    assert.deepEqual(feed[0].you, { kind: 'been', score: 9 });
+    assert.equal(feed[0].note?.body, 'Sat at the bar.');
+    assert.deepEqual(feed[1].you, { kind: 'list' });
+    assert.deepEqual(feed[2].you, { kind: 'new' });
+    assert.equal(feed[2].note, null);
+    assert.equal(friendsFeed('me', visits, thoughts, [...people, mo], places, today, 8, 1).length, 1);
   });
   it('lists places waiting for a score', () => {
     const visits = [v('me', 'lilia', null, '2026-10-07'), v('me', 'veselka', 8, '2026-10-01'), v('me', 'dante', null, '2026-10-08')];

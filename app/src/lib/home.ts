@@ -222,3 +222,46 @@ export function friendsAt(placeId: string, meId: string, visits: Visit[], though
   }
   return takes.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
 }
+
+/** One moment in Home's feed: a friend's visit, what they shared, and what it means to you. */
+export type FeedItem = {
+  key: string;
+  person: Person;
+  place: Place;
+  visit: Visit;
+  /** Their newest shared note or photo there, if any. */
+  note: { body: string; photo?: string } | null;
+  /** Why it matters to you: on your list, a place you've been (with your score), or new to you. */
+  you: { kind: 'list' } | { kind: 'been'; score: number | null } | { kind: 'new' };
+};
+
+/**
+ * Home as a quiet news feed (Robert, Oct 13, 2026): friends' scored visits from the last
+ * `weeks` weeks, newest first, one per friend and place, each with what they chose to share.
+ * Dated by the week in the UI, never the day.
+ */
+export function friendsFeed(meId: string, visits: Visit[], thoughts: Thought[], people: Person[], places: Map<string, Place>, today: Date, weeks = 8, max = 24): FeedItem[] {
+  const mine = new Map(visits.filter((v) => v.userId === meId).map((v) => [v.placeId, v]));
+  const since = new Date(today.getTime() - weeks * 7 * DAY_MS).toISOString().slice(0, 10);
+  const items: FeedItem[] = [];
+  const seen = new Set<string>();
+  const recent = visits
+    .filter((v) => v.userId !== meId && v.status === 'been' && v.score !== null && !!v.firstVisitedOn && v.firstVisitedOn >= since)
+    .sort((a, b) => (b.firstVisitedOn ?? '').localeCompare(a.firstVisitedOn ?? ''));
+  for (const v of recent) {
+    const key = `${v.userId}:${v.placeId}`;
+    if (seen.has(key)) continue;
+    const person = people.find((x) => x.id === v.userId);
+    const place = places.get(v.placeId);
+    if (!person || !place) continue;
+    seen.add(key);
+    const t = thoughts
+      .filter((x) => x.userId === v.userId && x.placeId === v.placeId && x.shared && (x.body.trim() || x.photo))
+      .sort((a, b) => b.visitedOn.localeCompare(a.visitedOn))[0];
+    const m = mine.get(v.placeId);
+    const you: FeedItem['you'] = m?.status === 'want' ? { kind: 'list' } : m?.status === 'been' ? { kind: 'been', score: m.score } : { kind: 'new' };
+    items.push({ key, person, place, visit: v, note: t ? { body: t.body.trim(), photo: t.photo } : null, you });
+    if (items.length >= max) break;
+  }
+  return items;
+}
