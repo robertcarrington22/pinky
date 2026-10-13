@@ -28,6 +28,7 @@ import { useMyLocation } from '@/features/location/useMyLocation';
 import { lensKey } from '@/features/lens/FaceRow';
 import { MapGuide, useMapGuide } from '@/features/map/MapGuide';
 import { HoldHint, useHoldHint } from '@/features/map/HoldHint';
+import { useGlide } from '@/features/map/useGlide';
 import { MapControls, NeighborhoodTitle, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
@@ -383,6 +384,10 @@ export default function MapScreen() {
     setPicked(poi);
     if (poi) map.current?.flyTo(poi.coord, { offsetY: halfOffset });
   };
+  // The dropped pin glides onto the place you pick, then a tick says it's locked on.
+  const draftShown = useGlide(picked?.coord ?? draft, draft, () => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+  });
   const closePaywall = () => {
     setPaywall(null);
     sheet.current?.snapToIndex(0);
@@ -467,7 +472,7 @@ export default function MapScreen() {
         ref={map}
         palette={p}
         layer={layer}
-        draftPin={picked?.coord ?? draft}
+        draftPin={draftShown}
         // Places already on your map have their own marker; don't name them twice.
         ghosts={
           draft

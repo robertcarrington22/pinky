@@ -12,6 +12,12 @@ import { categoryColor, fonts, personColors, type Palette } from '@/theme';
 
 export const MARKER_WIDTH = 132;
 const LABEL_H = 30;
+/**
+ * iPhone (`centered`): every marker is this exact box, whatever its size at this zoom. Apple
+ * Maps sizes a marker's frame once, so a pin that shrinks as you zoom out slid off its spot;
+ * a fixed box with the circle drawn at its exact middle can't. Fits the largest circle (42).
+ */
+const CENTERED_H = 44 + LABEL_H * 2;
 
 /** Diameter in px; `scale` shrinks pins as you zoom out (lib/score pinScale). */
 export function markerSize(item: MapItem, selected = false, scale = 1): number {
@@ -42,9 +48,8 @@ const MIN_ICON = 11;
 
 /**
  * Where the coordinate sits inside the marker view (center of the circle), for the web map.
- * iPhone uses `centered` instead: an empty band the label's height above the circle makes the
- * circle the exact middle of the view, so the pin sits on its spot at every zoom whether
- * Apple Maps centers the view or honors an anchor (an offset nudge drifted as you zoomed).
+ * iPhone uses `centered` instead (see CENTERED_H): a fixed box with the circle at its exact
+ * middle, anchored at the center.
  */
 export function markerAnchor(item: MapItem, selected = false, scale = 1) {
   const s = markerSize(item, selected, scale);
@@ -59,7 +64,7 @@ type Props = {
   ownerColor?: string;
   /** 1 close in; smaller as you zoom out. */
   scale?: number;
-  /** iPhone: balance the label with an empty band above, so the circle is the view's center. */
+  /** iPhone: a fixed box with the circle at its exact center, so the pin stays on its spot. */
   centered?: boolean;
 };
 
@@ -136,10 +141,11 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
           : item.myScore !== null ? formatScore(item.myScore) : '';
 
   return (
-    <View style={[styles.root, { height: size + LABEL_H * (centered ? 2 : 1), paddingTop: centered ? LABEL_H : 0 }]} pointerEvents="box-none">
+    <View style={[styles.root, { height: centered ? CENTERED_H : size + LABEL_H }]} pointerEvents="box-none">
       <View
         style={[
           styles.circle,
+          centered && { position: 'absolute', top: (CENTERED_H - size) / 2, left: (MARKER_WIDTH - size) / 2 },
           {
             width: size,
             height: size,
@@ -166,6 +172,7 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
           numberOfLines={1}
           style={[
             styles.label,
+            centered && { position: 'absolute', top: CENTERED_H / 2 + size / 2 + 3, left: 0, width: MARKER_WIDTH, marginTop: 0, textAlign: 'center' },
             {
               color: palette.ink,
               textShadowColor: palette.halo,

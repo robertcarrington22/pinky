@@ -10,7 +10,7 @@ import { longitudeDeltaForZoom, zoomFromLongitudeDelta } from '@/lib/geo';
 import type { Palette } from '@/theme';
 
 import { GhostMarker } from './GhostMarker';
-import { BUBBLE_BOX, NeighborhoodBubble } from './NeighborhoodBubble';
+import { BUBBLE_BOX, NeighborhoodBubble, bubbleBox } from './NeighborhoodBubble';
 import { PlaceMarker } from './PlaceMarker';
 import { androidMutedStyle } from './androidStyle';
 import type { LayerEntry, PlacesMapHandle, PlacesMapProps } from './types';
@@ -166,6 +166,7 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
             onDragEnd={(e) => props.onDraftMoved(e.nativeEvent.coordinate)}
             anchor={CENTER}
             displayPriority="required"
+            zIndex={2000}
           >
             <DraftPin palette={palette} />
           </Marker>
@@ -195,7 +196,11 @@ const LayerMarker = memo(function LayerMarker({
         displayPriority="required"
         style={{ width: BUBBLE_BOX }}
       >
-        <NeighborhoodBubble bubble={entry.bubble} palette={palette} />
+        {/* The bubble floats over its point (the neighborhood name Apple draws): an empty band of
+            the same height below it makes that point the box's center, so it stays put. */}
+        <View style={{ width: BUBBLE_BOX, height: bubbleBox(entry.bubble.count).height * 2 }}>
+          <NeighborhoodBubble bubble={entry.bubble} palette={palette} />
+        </View>
       </Marker>
     );
   }
