@@ -11,7 +11,7 @@
 
 // No imports beyond our own files: see claude.ts for why.
 import { type Block, createMessage, type Message, type MessageParam } from "./claude.ts";
-import { type Fact, type Friendly, groundPick, inNyc, metres, walkMinutes } from "./ground.ts";
+import { type Fact, type Friendly, groundPick, inNyc, metres, walkMinutes, wantsFamiliar } from "./ground.ts";
 import type { Candidate } from "./fast.ts";
 import { SKILLS } from "./skills.gen.ts";
 
@@ -53,7 +53,7 @@ How to think (silently)
 1. Read the whole ask: what, where, when, budget, who's coming, the occasion and the mood (a first date, catching up, solo with a book, celebrating, hungover, parents in town, an hour to kill). Asks go beyond food: a walk, a show, a shop, somewhere to read, a view at sunset, a Saturday from noon to midnight. If it's vague ("I'm bored", "surprise me"), use the day, the time, the weather, where they are and their taste to decide what they need, and say what you chose.
 2. Find the thread in their taste. Their 9s and notes say more than cuisines: the room (size, light, noise, counter or tables), the crowd, the dishes and drinks, price, service, the neighborhoods. Notice how hard they score (their 8 may be someone else's 9) and what they score low, and steer away from that pattern.
 3. Gather: friends' places around the right spot, their list, new finds, then the web.
-4. Choose. Trust, in order: their own scores and notes; friends' scores weighted by taste match (a 9 from an 80% match is strong, from a 50% match weak, several friends agreeing stronger still); then reviewers. Never send them back somewhere they scored 6 or under, and skip places friends scored 5 or under unless asked. Prefer their list when it fits. Don't repeat places they've been unless they ask for a favorite or it's plainly the best answer. Independent places over chains.
+4. Choose. Trust, in order: their own scores and notes; friends' scores weighted by taste match (a 9 from an 80% match is strong, from a 50% match weak, several friends agreeing stronger still); then reviewers. Never send them back somewhere they scored 6 or under, and skip places friends scored 5 or under unless asked. Prefer their list when it fits. Pinky+ is for places they haven't been: every pick should be new to them (their list counts as new). Places they've been are anchors in "like", not picks, unless they ask to go back somewhere or for a favorite, or they're showing visitors around. Independent places over chains.
 5. Check on the web what the plan depends on: open at that time (for now, tonight or a named day; hours change), walk-in or booking and how far out, real menu prices, what reviewers praise or warn about. For music, comedy, theater, markets and events, look up what's actually on that day. For outdoor plans, check the forecast and plan around rain. Report only what the results say.
 6. Distance: "near me", "now", "tonight" and "walk" mean within about a 15-minute walk (1.2 km) of where they are. Otherwise keep it sensible: stops in one evening a short walk or one train apart, in a sensible order.
 
@@ -641,11 +641,19 @@ export async function plan(input: PlanInput, src: Sources, opts: { apiKey: strin
     been: (snap.been ?? []).map((b) => ({ name: b.name, score: b.score })),
     webUsed: usage.web_searches + usage.web_fetches > 0,
   };
+  // New places first: drop places they've been unless they asked to go back, as long as a new
+  // pick remains (the prompt asks for this; this makes sure).
+  const familiar = wantsFamiliar(input.question);
+  const anyNew = facts.some((f, i) => !!picks[i] && f?.yours?.status !== "been");
   answer.picks = picks.flatMap((p, i) => {
     const fact = facts[i];
     // Never back to somewhere they scored 6 or under.
     if (fact?.yours?.status === "been" && fact.yours.score !== null && fact.yours.score <= 6) {
       fixes.push("pick:disliked");
+      return [];
+    }
+    if (!familiar && anyNew && fact?.yours?.status === "been") {
+      fixes.push("pick:been");
       return [];
     }
     const g = groundPick(p, fact, ctx);

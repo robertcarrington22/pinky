@@ -56,6 +56,15 @@ Deno.test("ranking: vouched, open then, in budget, and never somewhere a friend 
   for (const gone of ["place:closedMon", "place:disliked", "place:shut", "place:pricey", "place:moHates"]) assert(!keys.includes(gone), gone);
 });
 
+Deno.test("ranking: places they have been only when they ask to go back", () => {
+  const clock = { ...monday730, timed: true };
+  const cands = [cand("place:fave", { your_status: "been", your_score: 9.5 }), cand("place:new", { friends: [{ id: "mo", name: "Mo", score: 9, note: null }] })];
+  const fresh = rankCandidates(cands, { friends: FRIENDS, intent: intent(), clock, walking: true, today }).map((r) => r.key);
+  assertEquals(fresh, ["place:new"]);
+  const back = rankCandidates(cands, { friends: FRIENDS, intent: intent(), clock, walking: true, today, familiar: true }).map((r) => r.key);
+  assert(back.includes("place:fave"));
+});
+
 Deno.test("sufficiency: hand off rather than settle", () => {
   const clock = { ...monday730, timed: true };
   const few = rankCandidates([cand("place:a", { your_status: "want" }), cand("place:b", { your_status: "want" })], { friends: FRIENDS, intent: intent(), clock, walking: true, today });

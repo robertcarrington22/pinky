@@ -1,7 +1,7 @@
 // npx deno@2 test --allow-read supabase/functions/assistant/ground_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
 
-import { anchorClaims, type Fact, friendClaims, groundPick, inNyc, walkMinutes, yourClaims } from "./ground.ts";
+import { anchorClaims, type Fact, friendClaims, groundPick, inNyc, walkMinutes, wantsFamiliar, yourClaims } from "./ground.ts";
 
 const FRIENDS = ["Mo Khan", "Priya Shah", "Sam"];
 const BEEN = [{ name: "Lilia", score: 9.4 }, { name: "Devoción", score: 8 }];
@@ -98,4 +98,13 @@ Deno.test("distance helpers", () => {
   assertEquals(inNyc(41.0, -73.9), false);
   assertEquals(walkMinutes(30), 1);
   assertEquals(walkMinutes(960), 12);
+});
+
+Deno.test("Pinky+ goes after new places unless they ask to go back or have visitors", () => {
+  assertEquals(wantsFamiliar("Dinner in the West Village tonight"), false);
+  assertEquals(wantsFamiliar("Somewhere like Attaboy but quieter"), false);
+  assertEquals(wantsFamiliar("Take me back to one of my favorites"), true);
+  assertEquals(wantsFamiliar("My usual coffee near me"), true);
+  assertEquals(wantsFamiliar("Lilia again?"), true);
+  assertEquals(wantsFamiliar("Dinner Saturday", "parents in town"), true);
 });

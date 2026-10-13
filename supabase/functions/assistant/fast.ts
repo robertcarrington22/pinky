@@ -17,7 +17,7 @@
 //   6. Hours, booking, price, the room and the community score come from our facts, never from
 //      the writer; friend scores and "your 9.4" claims are checked like everywhere (ground.ts).
 
-import { groundPick, inNyc, metres, walkMinutes } from "./ground.ts";
+import { groundPick, inNyc, metres, walkMinutes, wantsFamiliar } from "./ground.ts";
 import type { Friendly } from "./ground.ts";
 import { type Clock, hoursLine, nycClock, openAt, type Week } from "./hours.ts";
 import { type CallUsage, jsonCall, type ModelRef } from "./llm.ts";
@@ -192,7 +192,7 @@ const fresh = (f: Facts | null, today: Date) => !!f && (today.getTime() - new Da
  */
 export function rankCandidates(
   cands: Candidate[],
-  ctx: { friends: FriendRow[]; intent: Intent; clock: Clock & { timed: boolean }; walking: boolean; today: Date },
+  ctx: { friends: FriendRow[]; intent: Intent; clock: Clock & { timed: boolean }; walking: boolean; today: Date; familiar?: boolean },
 ): Ranked[] {
   const match = new Map(ctx.friends.map((f) => [f.id, f.taste_match === null ? 0.6 : f.taste_match / 100]));
   const going = ctx.intent.with.map((w) => w.toLowerCase().trim()).filter(Boolean);
@@ -202,6 +202,8 @@ export function rankCandidates(
   for (const c of cands) {
     if (!inNyc(c.lat, c.lng) || c.facts?.closed) continue;
     if (c.your_status === "been" && (c.your_score ?? 0) <= 6) continue;
+    // New to them is the point; their own places only when they ask to go back (wantsFamiliar).
+    if (c.your_status === "been" && !ctx.familiar) continue;
     // Someone coming along disliked it: not tonight.
     if (c.friends.some((f) => isGoing(f.name) && f.score <= 5)) continue;
     const isFresh = fresh(c.facts, ctx.today);
@@ -278,12 +280,12 @@ export const WRITER_SCHEMA = {
 
 type Written = { escalate: boolean; escalate_reason: string; taste_read: string; reply: string; picks: { key: string; slot: string; why: string; like: string }[]; follow_ups: string[]; remember: string[] };
 
-export const WRITER_SYSTEM = `You are Pinky, the planner inside one person's map of New York: a friend who has lived here for years and knows their taste. Every pick you make has to be worth their evening. You choose from CANDIDATES, places someone they trust vouched for: their list, their own favorites, friends' scores (weighted by how closely that friend rates like them), Pinky's community, and facts we checked.
+export const WRITER_SYSTEM = `You are Pinky, the planner inside one person's map of New York: a friend who has lived here for years and knows their taste. Every pick you make has to be worth their evening. You choose from CANDIDATES, places someone they trust vouched for and that are new to them: their list, friends' scores (weighted by how closely that friend rates like them), Pinky's community, and facts we checked.
 
 How to choose (silently):
 1. The ask: what, where, when, budget, who's coming, the occasion and the mood.
 2. Their taste: read their 9s and notes in THEIR MAP for the room, the noise, the light, the dishes, the price, the neighborhoods. Notice how hard they score and steer away from what they score low.
-3. Fit: pick 2-4 candidates (for a plan, 2-4 stops in a sensible order a short walk apart, each with a slot like "7:30 · dinner"; otherwise slot ""). Their list comes first when it fits. A friend's 9 from a high taste match is strong; several friends agreeing is stronger. Don't send them back to places they've been unless the ask wants a favorite.
+3. Fit: pick 2-4 candidates (for a plan, 2-4 stops in a sensible order a short walk apart, each with a slot like "7:30 · dinner"; otherwise slot ""). Their list comes first when it fits. A friend's 9 from a high taste match is strong; several friends agreeing is stronger. Every pick is somewhere they haven't been: their own places are anchors in "like", not picks, unless the ask is to go back somewhere or they're showing visitors around (then their favorites are in the candidates).
 4. Quality bar: if fewer than 2 candidates truly fit the ask and their taste, set escalate true and say why in escalate_reason. Never settle for a weak pick to fill the list. A deeper search will run instead.
 
 Write:
@@ -438,7 +440,7 @@ export async function fastPlan(
     category: intent.type === "places" ? intent.category ?? undefined : undefined,
     kind: intent.type === "places" ? intent.kind ?? undefined : undefined,
   });
-  const ranked = rankCandidates(cands, { friends: input.friends, intent, clock, walking, today });
+  const ranked = rankCandidates(cands, { friends: input.friends, intent, clock, walking, today, familiar: wantsFamiliar(input.question, intent.occasion) });
   const enough = sufficient(ranked, intent, clock, today);
   stages.push({ stage: "candidates", ms: Date.now() - t0, note: `${cands.length} vouched, ${ranked.length} kept` });
   if (!enough.ok) return { kind: "escalate", reason: enough.reason, stages, intent };

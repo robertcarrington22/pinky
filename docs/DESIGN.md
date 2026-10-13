@@ -427,6 +427,8 @@ Robert: "build the ai out as well as possible. use friends data… distance from
 
 Only the names and when-lines sit in the (cached) system prompt. The model loads the 1-3 that fit the ask with a `load_skill` tool, so expertise can grow without making every ask longer. `skills/build.ts` bundles them into `skills.gen.ts`, because the function must stay import-free (see the deploy note). The logs and the eval record which skills each ask loaded. Anthropic's hosted Agent Skills (`/v1/skills` + a code-execution container) would need the key to upload, a container on every ask (seconds and cost) and a second sandbox next to web search's; the same SKILL.md folders can be uploaded there later if that changes.
 
+**New places first (Robert, Oct 13, 2026: "that's why a user would use Pinky+"):** every pick is somewhere they haven't been (their list counts as new). Their own places are anchors ("Like Lilia, your 10"), not picks, unless the ask is to go back somewhere or for a favorite ("again", "my usual") or they're showing visitors around (`wantsFamiliar` in ground.ts). The fast path leaves their places out of the candidates; the full planner's prompt says so and the server drops a repeat when a new pick remains.
+
 **What it answers:**
 - A one-line read of your taste.
 - How it read the ask: what, where, when, the occasion, who's coming, the budget, how many.

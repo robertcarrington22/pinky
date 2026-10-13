@@ -153,3 +153,16 @@ export function groundPick<P extends Claimable>(pick: P, fact: Fact | undefined,
   }
   return { pick: out, fixes };
 }
+
+/**
+ * Pinky+ is for places they haven't been (Robert, Oct 13, 2026: "that's why a user would use
+ * pinky+"). Their own places are anchors ("Like Lilia, your 10"), not picks, unless the ask is
+ * to go back somewhere, for a favorite, or for showing visitors around.
+ */
+const FAMILIAR =
+  /\b(again|go back|back to|return to|revisit|my (usual|regular|go-?to|spot|spots|places?|favou?rites?|faves?)|(a|one of my) favou?rites?|favou?rite (spot|place)|somewhere i(['’]ve| have) been|i(['’]ve| have) been|a place i (know|love)|old faithful|comfort spot)\b/i;
+const VISITORS = /\b(parents|mom|dad|family|visiting|visitors?|in town|show (them|him|her|my)|showing)\b/i;
+
+export function wantsFamiliar(question: string, occasion?: string | null): boolean {
+  return FAMILIAR.test(question) || VISITORS.test(question) || (!!occasion && VISITORS.test(occasion));
+}
