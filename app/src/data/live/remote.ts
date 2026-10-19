@@ -3,9 +3,12 @@
 // whenever there's a signed-in session and a connection; anything that fails for a
 // network reason waits for the next try, so adding a place on the subway still works.
 // Ids for new places and notes are made on the phone (pin_place takes them), so nothing
-// ever has to be renamed after the server answers.
+// ever has to be renamed after the server answers. A change the server turns down for good,
+// or that keeps failing for a day, is dropped (you're told once), so it can't hold up the rest.
 import { AppState } from 'react-native';
 
+import { choose } from '@/components/choose';
+import { classify, countTry, shouldGiveUp, type Failure, type Tries } from '@/lib/outbox';
 import type { Category, LatLng } from '@/lib/types';
 
 import { storage } from '../storage';
@@ -44,29 +47,40 @@ export type ShareOp = { kind: 'share'; id: string; shared: boolean };
 export type RemoveOp = { kind: 'remove'; placeId: string };
 export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp;
 
+/** A queued change, with its counted tries (lib/outbox). */
+type Queued = Op & Tries;
+
 const KEY = 'pinky.outbox.v1';
 
-function load(): Op[] {
+function load(): Queued[] {
   try {
-    return JSON.parse(storage.get(KEY) || '[]') as Op[];
+    return JSON.parse(storage.get(KEY) || '[]') as Queued[];
   } catch {
     return [];
   }
 }
-let queue: Op[] = load();
+let queue: Queued[] = load();
 const save = () => storage.set(KEY, JSON.stringify(queue));
 
 /** Photo paths uploaded this session: local path -> storage path. */
 export const uploadedPhotos = new Map<string, string>();
 
-class Retry extends Error {}
+/** Try again later. `counts`: the server answered (lib/outbox 'retry'), so it's a try toward giving up. */
+class Retry extends Error {
+  constructor(
+    message: string,
+    readonly counts = false,
+  ) {
+    super(message);
+  }
+}
 
-/** Network trouble or a missing session: try again later. Anything else is a real rejection. */
-function check(error: { message?: string; code?: string; status?: number } | null) {
+/** Network trouble or a missing session waits; server trouble waits and counts; anything else is a real rejection. */
+function check(error: Failure | null, status?: number) {
   if (!error) return;
-  const msg = error.message ?? '';
-  if (!error.code || /fetch|network|timeout|jwt|token/i.test(msg) || (error.status ?? 0) >= 500) throw new Retry(msg);
-  throw new Error(msg);
+  const verdict = classify({ ...error, status: error.status ?? status });
+  if (verdict === 'reject') throw new Error(error.message ?? 'rejected');
+  throw new Retry(error.message ?? '', verdict === 'retry');
 }
 
 async function me(): Promise<string> {
@@ -81,7 +95,7 @@ async function run(op: Op) {
   switch (op.kind) {
     case 'pin': {
       const poi = op.poiId?.startsWith('fsq:') ? op.poiId.slice(4) : null;
-      const { data, error } = await supabase.rpc('pin_place', {
+      const { data, error, status } = await supabase.rpc('pin_place', {
         p_name: op.name,
         p_category: op.category,
         p_lat: op.coord.latitude,
@@ -93,7 +107,7 @@ async function run(op: Op) {
         p_kind: op.kindName ?? null,
         p_new_id: op.isNew ? op.placeId : null,
       });
-      check(error);
+      check(error, status);
       // Someone already added this directory place: the server kept theirs. Point anything
       // still queued for our id at the real one (the next refresh swaps it on screen too).
       const real = typeof data === 'string' ? data : null;
@@ -104,12 +118,12 @@ async function run(op: Op) {
       return;
     }
     case 'visit': {
-      const { error } = await supabase
+      const { error, status } = await supabase
         .from('visits')
         .update({ ...op.patch, updated_at: new Date().toISOString() })
         .eq('user_id', uid)
         .eq('place_id', op.placeId);
-      check(error);
+      check(error, status);
       return;
     }
     case 'thought': {
@@ -120,8 +134,16 @@ async function run(op: Op) {
           const bytes = await photoBytes(op.photo);
           if (bytes) {
             const { error } = await supabase.storage.from('photos').upload(photoPath, bytes, { contentType: 'image/jpeg', upsert: true });
-            if (error) throw new Retry(error.message);
-            uploadedPhotos.set(op.photo, photoPath);
+            if (error && classify(error as Failure) === 'reject') {
+              // Refused for good (too big, not a picture, not allowed): keep the words, drop the photo.
+              photoPath = null;
+              droppedPhoto = true;
+              queue = queue.map((o) => (o === op ? { ...o, photo: undefined } : o)); // not again on a retry
+              save();
+            } else {
+              check(error as Failure | null);
+              uploadedPhotos.set(op.photo, photoPath);
+            }
           } else {
             photoPath = null; // the file is gone; keep the words
           }
@@ -129,32 +151,45 @@ async function run(op: Op) {
       }
       if (!op.body && !photoPath) return;
       // New or edited, by the phone-made id; the server checks it's yours and so is the photo.
-      const { error } = await supabase.rpc('save_thought', {
+      const { error, status } = await supabase.rpc('save_thought', {
         p_id: op.id,
         p_place: op.placeId,
         p_body: op.body,
         p_visited_on: op.visitedOn,
         p_photo_path: photoPath,
       });
-      check(error);
+      check(error, status);
       return;
     }
     case 'share': {
-      const { error } = await supabase.from('thoughts').update({ shared: op.shared }).eq('id', op.id).eq('user_id', uid);
-      check(error);
+      const { error, status } = await supabase.from('thoughts').update({ shared: op.shared }).eq('id', op.id).eq('user_id', uid);
+      check(error, status);
       return;
     }
     case 'remove': {
       const t = await supabase.from('thoughts').delete().eq('user_id', uid).eq('place_id', op.placeId);
-      check(t.error);
+      check(t.error, t.status);
       const v = await supabase.from('visits').delete().eq('user_id', uid).eq('place_id', op.placeId);
-      check(v.error);
+      check(v.error, v.status);
       return;
     }
   }
 }
 
 let flushing: Promise<void> | null = null;
+let dropped = 0;
+let droppedPhoto = false;
+
+/** Once per flush that lost something (S-16): the change is already on screen, so say it didn't stick. */
+function tellDropped() {
+  if (dropped) {
+    choose('A change didn’t save', 'Pinky couldn’t save something you just changed, so it won’t be there after the next refresh. Try it again.', [{ label: 'OK' }]);
+  } else if (droppedPhoto) {
+    choose('A photo didn’t save', 'Your words did. Try adding the photo again.', [{ label: 'OK' }]);
+  }
+  dropped = 0;
+  droppedPhoto = false;
+}
 const listeners = new Set<() => void>();
 
 /** Send everything waiting, in order. Resolves when the outbox is empty or stuck on the network. */
@@ -166,8 +201,21 @@ export function flush(): Promise<void> {
       try {
         await run(op);
       } catch (e) {
-        if (e instanceof Retry) break;
-        // The server said no for good (a bad value, a place that no longer exists): drop it.
+        if (e instanceof Retry) {
+          const now = Date.now();
+          const head = queue[0]; // run() may have updated it (a dropped photo, a renamed place)
+          const tried = e.counts ? { ...head, ...countTry(head, now) } : head;
+          if (!shouldGiveUp(tried, now)) {
+            if (tried !== head) {
+              queue = [tried, ...queue.slice(1)];
+              save();
+            }
+            break;
+          }
+        }
+        // The server said no for good (a bad value, a place that no longer exists), or kept
+        // failing for a day: drop it so the rest can go.
+        dropped++;
         if (__DEV__) console.warn('[pinky] dropped a change the server rejected', op.kind, (e as Error).message);
       }
       queue = queue.slice(1);
@@ -175,6 +223,7 @@ export function flush(): Promise<void> {
     }
   })().finally(() => {
     flushing = null;
+    tellDropped();
     listeners.forEach((l) => l());
   });
   return flushing;
