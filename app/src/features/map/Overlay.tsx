@@ -6,10 +6,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Avatar } from '@/components/Avatar';
 import { Text } from '@/components/Text';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Glyph';
-import { fonts, usePalette } from '@/theme';
+import type { Person } from '@/lib/types';
+import { fonts, radius, usePalette } from '@/theme';
 
 /** The paper color fading out under the status bar and title. */
 export function TopFade() {
@@ -59,6 +61,37 @@ export function NeighborhoodTitle({ name, sub, onClose, closeLabel }: { name: st
   );
 }
 
+/**
+ * "Friends' picks", floating under the title on your map: the faces of the friends behind
+ * them and how many there are. Tap to see what friends loved that you haven't been to.
+ */
+export function PicksChip({ count, faces, onPress }: { count: number; faces: Person[]; onPress: () => void }) {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <Animated.View entering={FadeInDown.duration(260)} exiting={FadeOutUp.duration(180)} style={[styles.chipWrap, { top: insets.top + 70 }]}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Friends' picks: ${count} places friends loved that you haven't been to`}
+        style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
+      >
+        <Glass style={styles.chip} intensity={70}>
+          <View style={styles.chipFaces}>
+            {faces.slice(0, 3).map((f, i) => (
+              <View key={f.id} style={[styles.chipFace, { marginLeft: i ? -6 : 0, borderColor: p.bg }]}>
+                <Avatar person={f} size={20} glow={false} />
+              </View>
+            ))}
+          </View>
+          <Text style={[styles.chipText, { color: p.ink }]}>Friends’ picks</Text>
+          <Text style={[styles.chipCount, { color: p.ink3 }]}>{count}</Text>
+        </Glass>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 function Control({ icon, onPress, active, label }: { icon: IconName; onPress: () => void; active?: boolean; label: string }) {
   const p = usePalette();
   return (
@@ -105,4 +138,10 @@ const styles = StyleSheet.create({
     gap: 11,
   },
   sep: { width: 24, height: StyleSheet.hairlineWidth },
+  chipWrap: { position: 'absolute', left: 16 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, paddingLeft: 8, paddingRight: 14, borderRadius: radius.pill },
+  chipFaces: { flexDirection: 'row' },
+  chipFace: { borderWidth: 1.5, borderRadius: 12 },
+  chipText: { fontSize: 14.5 },
+  chipCount: { fontSize: 13.5 },
 });

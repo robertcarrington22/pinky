@@ -16,11 +16,15 @@ import { heat } from '@/lib/heat';
 import { formatScore } from '@/lib/score';
 import { formatMiles } from '@/lib/list';
 import type { Poi } from '@/lib/poi';
+import type { FriendPick } from '@/lib/picks';
 import { overlap } from '@/lib/taste';
 import { count } from '@/lib/words';
 import { scoresFor } from '@/lib/lens';
 import type { LatLng, Person, Place } from '@/lib/types';
 import { categoryColor, fonts, radius, usePalette } from '@/theme';
+
+import { api } from '@/data/store';
+import { removeWithUndo } from '@/features/undo/UndoBar';
 
 import { Empty, SectionLabel, SheetTitle } from './ui';
 
@@ -194,6 +198,51 @@ export function FriendsPanel({ s, items, onSelect }: { s: State; items: MapItem[
           trailingAccent={i.role === 'both'}
           subtitle={`${name(i.friendIds[0])}${i.friendIds.length > 1 ? ` +${i.friendIds.length - 1}` : ''} · ${neighborhoodById(i.place.neighborhoodId)?.name ?? ''}`}
           onPress={() => onSelect(i.place.id)}
+        />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Friends' picks, nearest first: what friends gave 8 or more that you haven't been to, with
+ * who loved it and how far it is. One tap adds one to your list; tap the row for the card.
+ */
+export function PicksPanel({ s, picks, onSelect }: { s: State; picks: FriendPick[]; onSelect: Select }) {
+  const p = usePalette();
+  const name = (id: string) => s.people.find((x) => x.id === id)?.name ?? '';
+  return (
+    <View>
+      <SheetTitle title="Nearest first" subtitle="Places friends gave 8 or more that you haven’t been to" />
+      {picks.length === 0 && <Empty>No picks yet. When friends score a place 8 or more, it shows up here.</Empty>}
+      {picks.slice(0, 30).map((pk) => (
+        <PlaceRow
+          key={pk.place.id}
+          place={pk.place}
+          trailing={pk.best}
+          subtitle={[
+            pk.lovers
+              .slice(0, 2)
+              .map((l) => `${name(l.userId)} ${formatScore(l.score)}`)
+              .join(' · ') + (pk.lovers.length > 2 ? ` +${pk.lovers.length - 2}` : ''),
+            formatMiles(pk.distanceM),
+            pk.listed ? 'on your list' : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          onPress={() => onSelect(pk.place.id)}
+          accessory={
+            <Pressable
+              onPress={() => (pk.listed ? removeWithUndo(pk.place.id, pk.place.name) : api.wantToGo(pk.place.id))}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityState={{ selected: pk.listed }}
+              accessibilityLabel={pk.listed ? 'On your list. Tap to remove.' : `Add ${pk.place.name} to your list`}
+              style={[styles.pickSave, pk.listed ? { backgroundColor: p.ink } : { borderColor: p.hairline, borderWidth: StyleSheet.hairlineWidth }]}
+            >
+              <Icon name={pk.listed ? 'bookmark' : 'bookmark-outline'} size={16} color={pk.listed ? p.bg : p.ink} />
+            </Pressable>
+          }
         />
       ))}
     </View>
@@ -487,6 +536,7 @@ export function SearchResults({
 }
 
 const styles = StyleSheet.create({
+  pickSave: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   listButton: {
     flexDirection: 'row',

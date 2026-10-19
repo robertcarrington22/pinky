@@ -1,6 +1,7 @@
 // What goes on the map under each lens. Pure, so it is unit-tested and shared by
 // the native and web map renderers.
 
+import { friendsPicks } from './picks.ts';
 import { labelPriority } from './score.ts';
 import type { Lens, MarkerRole, Place, Visit } from './types.ts';
 
@@ -79,6 +80,28 @@ export function itemsForLens(lens: Lens, input: LensInput): MapItem[] {
     }
     for (const v of mine.values()) {
       if (seen.has(v.placeId) || v.status !== 'been') continue;
+      push(v.placeId, { role: 'context', myScore: v.score, theirScore: null, friendIds: [], priority: 10 });
+    }
+    return out;
+  }
+
+  // Friends' picks: what friends loved that you haven't been to, in their best score's heat;
+  // your own places stay as quiet context.
+  if (lens.kind === 'picks') {
+    const picked = new Set<string>();
+    for (const pk of friendsPicks(meId, visits, places)) {
+      picked.add(pk.place.id);
+      out.push({
+        place: pk.place,
+        role: 'theirs',
+        myScore: null,
+        theirScore: pk.best,
+        friendIds: pk.lovers.map((l) => l.userId),
+        priority: labelPriority({ score: pk.best }),
+      });
+    }
+    for (const v of mine.values()) {
+      if (picked.has(v.placeId) || v.status !== 'been') continue;
       push(v.placeId, { role: 'context', myScore: v.score, theirScore: null, friendIds: [], priority: 10 });
     }
     return out;

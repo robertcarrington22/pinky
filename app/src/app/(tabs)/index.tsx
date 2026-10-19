@@ -29,15 +29,16 @@ import { lensKey } from '@/features/lens/FaceRow';
 import { MapGuide, useMapGuide } from '@/features/map/MapGuide';
 import { HoldHint, useHoldHint } from '@/features/map/HoldHint';
 import { useGlide } from '@/features/map/useGlide';
-import { MapControls, NeighborhoodTitle, TopFade } from '@/features/map/Overlay';
+import { MapControls, NeighborhoodTitle, PicksChip, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
-import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, SearchResults } from '@/features/sheet/panels';
+import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, PicksPanel, SearchResults } from '@/features/sheet/panels';
 import { SwipeBack } from '@/features/sheet/SwipeBack';
 import { nextTierZoom, type MergedBubble } from '@/lib/bubbles';
 import { BUBBLE_ZOOM, boundsCenter, distanceM, longitudeDeltaForZoom, zoomToFit } from '@/lib/geo';
 import { itemsForLens } from '@/lib/lens';
 import { neighborhoodAt, neighborhoodById, scopeFor, scopeOfNeighborhood } from '@/lib/neighborhoods';
+import { friendsPicks } from '@/lib/picks';
 import { mergeNearby, type Poi } from '@/lib/poi';
 import type { LatLng, Lens } from '@/lib/types';
 import { count } from '@/lib/words';
@@ -112,6 +113,12 @@ export default function MapScreen() {
   const [searchFrom, setSearchFrom] = useState<LatLng>(FALLBACK.center);
 
   const ranking = useMemo(() => mockRanking(s), [s]);
+  // Friends' picks: what friends gave 8+ that you haven't been to, nearest to where the map looks.
+  const picks = useMemo(() => friendsPicks(meId, visits, places, viewCenter), [meId, visits, places, viewCenter]);
+  const pickFaces = useMemo(() => {
+    const ids = [...new Set(picks.flatMap((pk) => pk.lovers.map((l) => l.userId)))];
+    return ids.map((id) => people.find((x) => x.id === id)).filter((x): x is (typeof people)[number] => !!x);
+  }, [picks, people]);
   const lensItems = useMemo(() => itemsForLens(lens, { meId, places, visits, ranking }), [lens, meId, places, visits, ranking]);
   // While your list is open, the map shows only what's on it.
   const items = useMemo(() => (listFrom ? lensItems.filter((i) => i.role === 'want') : lensItems), [lensItems, listFrom]);
@@ -449,7 +456,22 @@ export default function MapScreen() {
   const bothCount = person ? items.filter((i) => i.role === 'both').length : 0;
   const title = person
     ? { name: `${person.name}’s map`, sub: `${count(theirCount, 'place')} · ${bothCount} you’ve both been`, onClose: () => changeLens({ kind: 'me' }), closeLabel: 'Back to your map' }
-    : { name: scope.name, sub: hoodCount > 0 ? `${hoodCount} ${noun}` : scope.borough };
+    : lens.kind === 'picks'
+      ? { name: 'Friends’ picks', sub: `${count(picks.length, 'place')} friends loved`, onClose: () => changeLens({ kind: 'me' }), closeLabel: 'Back to your map' }
+      : { name: scope.name, sub: hoodCount > 0 ? `${hoodCount} ${noun}` : scope.borough };
+
+  // Friends' picks: the map shows what friends loved that you haven't been to, the nearest few
+  // in view, and the sheet lists them nearest first.
+  const showPicks = () => {
+    Keyboard.dismiss();
+    setQuery('');
+    setListFrom(null);
+    setOpenBubble(null);
+    changeLens({ kind: 'picks' });
+    sheet.current?.snapToIndex(1);
+    const near = friendsPicks(meId, visits, places, cameraCenter.current).slice(0, 6).map((pk) => pk.place.coord);
+    if (near.length) map.current?.fitTo(near, { bottomInset: Math.round(screen.height * 0.52) });
+  };
 
   // Arriving from Home or Friends: open a place, lay a friend's map over yours, open your
   // list, ask, or fly to a neighborhood.
@@ -505,6 +527,9 @@ export default function MapScreen() {
 
       <TopFade />
       <NeighborhoodTitle {...title} />
+      {lens.kind === 'me' && mode === 'lens' && sheetIndex === 0 && picks.length > 0 && (
+        <PicksChip count={picks.length} faces={pickFaces} onPress={showPicks} />
+      )}
       {/* Drop a pin where you're standing; press-and-hold anywhere does the same at your finger. */}
       {showGuide && sheetIndex === 0 && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
       {showHold && !showGuide && sheetIndex === 0 && !draft && !selectedId && !locCard && <HoldHint bottom={peek + 12} onDone={holdDone} />}
@@ -722,6 +747,7 @@ export default function MapScreen() {
           )}
           {mode === 'lens' && lens.kind === 'friends' && <FriendsPanel s={s} items={items} onSelect={select} />}
           {mode === 'lens' && lens.kind === 'nyc' && <NycPanel items={items} neighborhoodId={hoodId} onSelect={select} />}
+          {mode === 'lens' && lens.kind === 'picks' && <PicksPanel s={s} picks={picks} onSelect={select} />}
           {mode === 'lens' && person && <PersonPanel s={s} person={person} items={items} onSelect={select} onFitShared={fitShared} />}
         </BottomSheetScrollView>
       </BottomSheet>

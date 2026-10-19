@@ -23,6 +23,7 @@ import { inviteText, planText, referText } from './share.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
 import { putBack, takePlace } from './undo.ts';
+import { PICK_SCORE, friendsPicks } from './picks.ts';
 import { count } from './words.ts';
 import type { Neighborhood, Place, Thought, Visit } from './types.ts';
 
@@ -804,5 +805,38 @@ describe('undo a removal', () => {
     const back = putBack('me', r.taken, again, [...r.thoughts, t('t1', 'me', 'a')]);
     assert.equal(back.visits.filter((x) => x.userId === 'me' && x.placeId === 'a')[0].status, 'been');
     assert.equal(back.thoughts.filter((x) => x.id === 't1').length, 1);
+  });
+});
+
+describe("friends' picks", () => {
+  const place = (id: string, lat: number): Place => ({ id, name: id, category: 'food', coord: { latitude: lat, longitude: -73.99 }, neighborhoodId: 'x' });
+  const places = new Map([place('near', 40.7301), place('far', 40.76), place('been', 40.73), place('meh', 40.73), place('listed', 40.75)].map((p) => [p.id, p]));
+  const v = (userId: string, placeId: string, score: number | null, status: Visit['status'] = 'been'): Visit => ({ userId, placeId, status, score, visitCount: 1, firstVisitedOn: null, updatedAt: '2026-10-01' });
+  const visits = [
+    v('mo', 'near', 8.5), v('priya', 'near', 9.4), v('mo', 'far', 10), v('mo', 'been', 9), v('me', 'been', 7),
+    v('sam', 'meh', 7.9), v('priya', 'listed', 8), v('me', 'listed', null, 'want'), v('dani', 'far', 6),
+  ];
+  const here = { latitude: 40.73, longitude: -73.99 };
+
+  it("is friends' 8s and up that you haven't been to, nearest first", () => {
+    const picks = friendsPicks('me', visits, places, here);
+    assert.deepEqual(picks.map((p) => p.place.id), ['near', 'listed', 'far']);
+    assert.equal(PICK_SCORE, 8);
+  });
+  it('keeps the friends who loved it, best first, and the best score', () => {
+    const near = friendsPicks('me', visits, places, here)[0];
+    assert.deepEqual(near.lovers.map((l) => l.userId), ['priya', 'mo']);
+    assert.equal(near.best, 9.4);
+    assert.ok(near.distanceM < 50);
+  });
+  it('a place on your list is still a pick, marked as listed; a 6 never counts', () => {
+    const picks = friendsPicks('me', visits, places, here);
+    assert.equal(picks.find((p) => p.place.id === 'listed')?.listed, true);
+    assert.deepEqual(picks.find((p) => p.place.id === 'far')?.lovers.map((l) => l.userId), ['mo']);
+  });
+  it('shows on the map as their places, with yours as quiet context', () => {
+    const items = itemsForLens({ kind: 'picks' }, { meId: 'me', places, visits });
+    assert.deepEqual(items.filter((i) => i.role === 'theirs').map((i) => i.place.id).sort(), ['far', 'listed', 'near']);
+    assert.deepEqual(items.filter((i) => i.role === 'context').map((i) => i.place.id), ['been']);
   });
 });

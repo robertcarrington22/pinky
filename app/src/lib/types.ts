@@ -85,6 +85,8 @@ export type Lens =
   | { kind: 'me' }
   | { kind: 'friends' }
   | { kind: 'nyc' }
+  /** Friends' picks: places friends gave 8+ that you haven't been to (lib/picks). */
+  | { kind: 'picks' }
   | { kind: 'person'; id: string };
 
 /** How a place should be drawn under the current lens. */
