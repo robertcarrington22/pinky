@@ -55,3 +55,19 @@ Next after these: a small moment when a list place turns to color, with "Tell Pr
 - **Opening.** With Pinky installed (and a build that has `associatedDomains`), the link opens the app at `app/i.tsx`. Otherwise `site/i/` says to get Pinky, then come back and open the invite in it (it hands the code over by the `places://i?c=` link). There's no deferred deep link: someone who installs first has to tap the link again.
 - **Saying yes.** The code waits on the phone through sign-in. A new user's first run opens with "Priya invited you." → See Priya's map → location → Priya's map. An existing user sees the same screen at `/i`. `accept_invite` makes them friends both ways, already accepted, and spends the code. Codes expire after 30 days, work for one person, and never across a block.
 - **Before it works on a phone:** a new build (it adds the Associated Domains capability), and redeploying the site so `/i/` and `/.well-known/apple-app-site-association` are live. Both need Robert's go.
+
+## Round 2 proposals (Oct 19, for review)
+
+On the dev board, top section, with sketches. Robert asked for gentle features: more about each place, better search, the best data (docs/PLACE_DATA.md).
+
+1. Every place says what it is: cuisine, about what it costs, walk-in or book, one line in our words, a link to Apple's card.
+2. A search that understands how you ask (kind, where, who, price, when, your words), with tags and reasons.
+3. The data behind it: keep Foursquare's cuisine (free), open our verified facts to everyone (a few cents a place), Apple's card for hours (free, needs a build). Google, Yelp and OSM ruled out.
+4. "You're at Lilia": score where you are from Home.
+5. Who to go with: friends who have it on their list too.
+6. Send a place to a friend (lands on their list; you see their score).
+7. The check-off moment.
+8. A Sunday note (weekly, never live).
+9. Save from anywhere (iOS share sheet).
+10. Four small fixes: list-place copy, "26 places" instead of "0 in common", first-run starting points, one Lately feed.
+
