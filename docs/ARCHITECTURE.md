@@ -53,7 +53,7 @@ Rules that hold across the boundaries:
 
 | Flow | Path | What crosses |
 |---|---|---|
-| Map sync | `sync.ts` → `follows`, `profiles`, `sync_visits` / `sync_thoughts` **(branch; live reads the tables)**, `places_info`, Storage signed links | Friends' visits, scores, shared notes, photo links; kept on the phone in SQLite |
+| Map sync | `sync.ts` → `follows` (paged), `profiles` and `places_info` (chunked), `sync_visits_page` / `sync_thoughts_page` (keyset pages of 500, S-13) **(branch; live reads the tables)**, Storage signed links | Friends' visits, scores, shared notes, photo links; kept on the phone in SQLite |
 | People search | `session.ts search()` → `profiles` ilike | Handle, name, color, avatar path of anyone signed in and not blocked |
 | Avatars | `signAvatars` → `avatars` bucket, 1-day signed links, re-signed at half life | Profile pictures |
 | Taste match | `overlap(other)` (invoker, RLS) | A number from both maps |

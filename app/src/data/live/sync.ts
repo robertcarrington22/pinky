@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 
 import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
 import { LINK_SECONDS, isLocal, toSign, type Link } from '@/lib/links';
+import { PAGE, readAll, readChunks } from '@/lib/paging';
 import { neighborhoodAt } from '@/lib/neighborhoods';
 import type { Category, Person, Place, Thought, Visit } from '@/lib/types';
 
@@ -18,7 +19,7 @@ export type SyncResult = 'ok' | 'offline' | 'signedOut' | 'noProfile';
 export type ProfileRow = { id: string; handle: string; display_name: string; color: number; avatar_url?: string | null; moved_in_on?: string | null };
 export const PROFILE_COLUMNS = 'id, handle, display_name, color, avatar_url';
 
-/** sync_visits and sync_thoughts rows (supabase/migrations/*_privacy_fixes.sql). */
+/** sync_visits_page and sync_thoughts_page rows (supabase/migrations/*_privacy_fixes.sql, *_sync_paging.sql). */
 type VisitRow = {
   user_id: string;
   place_id: string;
@@ -71,32 +72,41 @@ export async function refresh(): Promise<SyncResult> {
   if (prof.error) return 'offline';
   if (!prof.data) return 'noProfile';
 
-  const edges = await supabase.from('follows').select('follower_id, followee_id, status');
+  // Everything below is read in pages or chunks: one response stops at the API's row cap,
+  // and past it friends' places would go missing without a word (lib/paging, S-13).
+  let from = 0;
+  const edges = await readAll<{ follower_id: string; followee_id: string; status: string }>(async () => {
+    const r = await supabase.from('follows').select('follower_id, followee_id, status').order('follower_id').order('followee_id').range(from, from + PAGE - 1);
+    from += PAGE;
+    return r;
+  });
   if (edges.error) return 'offline';
-  const rows = edges.data ?? [];
+  const rows = edges.data;
   const following = rows.filter((r) => r.follower_id === me && r.status === 'accepted').map((r) => r.followee_id as string);
   const requested = rows.filter((r) => r.follower_id === me && r.status === 'pending').map((r) => r.followee_id as string);
   const askers = rows.filter((r) => r.followee_id === me && r.status === 'pending').map((r) => r.follower_id as string);
   const ids = [me, ...following];
   const others = [...new Set([...following, ...askers])];
 
-  // Visits and notes come through sync_visits / sync_thoughts: the same row rules, and other
-  // people's dates only to the week (their exact dates aren't readable; docs/SECURITY.md S-06).
+  // Visits and notes come through sync_visits_page / sync_thoughts_page: the same row rules,
+  // and other people's dates only to the week (their exact dates aren't readable; S-06).
   const [profs, visitRows, thoughtRows] = await Promise.all([
-    others.length ? supabase.from('profiles').select(PROFILE_COLUMNS).in('id', others) : Promise.resolve({ data: [] as ProfileRow[], error: null }),
-    supabase.rpc('sync_visits', { p_users: ids }),
-    supabase.rpc('sync_thoughts', { p_users: ids }),
+    readChunks(others, 100, (chunk) => supabase.from('profiles').select(PROFILE_COLUMNS).in('id', chunk)),
+    readAll<VisitRow>((after) =>
+      supabase.rpc('sync_visits_page', { p_users: ids, p_after_user: after?.user_id ?? null, p_after_place: after?.place_id ?? null, p_limit: PAGE }),
+    ),
+    readAll<ThoughtRow>((after) => supabase.rpc('sync_thoughts_page', { p_users: ids, p_after: after?.id ?? null, p_limit: PAGE })),
   ]);
   if (profs.error || visitRows.error || thoughtRows.error) return 'offline';
-  const vrows = (visitRows.data ?? []) as VisitRow[];
-  const trows = (thoughtRows.data ?? []) as ThoughtRow[];
+  const vrows = visitRows.data;
+  const trows = thoughtRows.data;
 
   const placeIds = [...new Set([...vrows.map((v) => v.place_id), ...trows.map((t) => t.place_id)])];
-  const info = placeIds.length ? await supabase.rpc('places_info', { p_ids: placeIds }) : { data: [], error: null };
+  const info = await readChunks(placeIds, PAGE, (chunk) => supabase.rpc('places_info', { p_ids: chunk }));
   if (info.error) return 'offline';
 
   const places = new Map<string, Place>();
-  for (const r of (info.data ?? []) as { id: string; name: string; category: Category; kind: string | null; address: string | null; lat: number; lng: number }[]) {
+  for (const r of info.data as { id: string; name: string; category: Category; kind: string | null; address: string | null; lat: number; lng: number }[]) {
     const coord = { latitude: r.lat, longitude: r.lng };
     const kind = r.kind && (KINDS as Record<string, { category: Category }>)[r.kind]?.category === r.category ? (r.kind as Kind) : kindFromName(r.name, r.category);
     places.set(r.id, { id: r.id, name: r.name, category: r.category, kind, coord, address: r.address ?? undefined, neighborhoodId: neighborhoodAt(coord)?.id ?? 'unknown' });

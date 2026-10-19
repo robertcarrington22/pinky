@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { LINK_SECONDS, fresh, isLocal, toSign, type Link } from './links.ts';
+import { MAX_PAGES, PAGE, chunks, readAll, readChunks } from './paging.ts';
 import { GIVE_UP_AFTER_MS, MAX_TRIES, classify, countTry, shouldGiveUp } from './outbox.ts';
 
 describe('outbox (S-14)', () => {
@@ -64,5 +65,54 @@ describe('photo links (S-09)', () => {
     assert.equal(isLocal('photos/x.jpg'), true);
     assert.equal(isLocal('data:image/jpeg;base64,AAA'), true);
     assert.equal(isLocal('https://trtx.supabase.co/storage/v1/object/sign/photos/a.jpg?token=t'), false);
+  });
+});
+
+describe('paged reads (S-13)', () => {
+  // A fake API: `rows` in key order, at most `cap` per response, like PostgREST's max rows.
+  const api = (rows: number[], cap = 1000) => {
+    let calls = 0;
+    const page = async (after: number | null, size = PAGE) => {
+      calls++;
+      return { data: rows.filter((r) => after === null || r > after).slice(0, Math.min(size, cap)), error: null };
+    };
+    return { page, calls: () => calls };
+  };
+  const many = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+
+  it('one response stops at the cap; pages get every row once', async () => {
+    const { page } = api(many(1203));
+    assert.equal((await page(null, 5000)).data.length, 1000, 'what sync did before: 203 of a friend’s places gone');
+    const all = await readAll<number>((after) => page(after));
+    assert.equal(all.error, null);
+    assert.deepEqual(all.data, many(1203));
+  });
+  it('stops on a short page, and on an exact multiple after one empty page', async () => {
+    const a = api(many(1000));
+    assert.equal((await readAll<number>((after) => a.page(after))).data.length, 1000);
+    assert.equal(a.calls(), 3);
+    const b = api(many(3));
+    assert.deepEqual((await readAll<number>((after) => b.page(after))).data, [1, 2, 3]);
+    assert.equal(b.calls(), 1);
+  });
+  it('the first error stops it', async () => {
+    let n = 0;
+    const r = await readAll<number>(async (after) => (++n === 2 ? { data: null, error: 'offline' } : { data: many(PAGE).map((x) => x + (after ?? 0)), error: null }));
+    assert.equal(r.error, 'offline');
+  });
+  it('never loops forever', async () => {
+    let n = 0;
+    await readAll<number>(async () => (n++, { data: many(PAGE), error: null }));
+    assert.equal(n, MAX_PAGES);
+  });
+  it('long id lists go out in chunks', async () => {
+    assert.deepEqual(chunks([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+    assert.deepEqual(chunks([], 2), []);
+    const got = await readChunks(many(1203), 500, async (ids) => ({ data: ids.map((i) => i * 10), error: null }));
+    assert.equal(got.data.length, 1203);
+    const none = await readChunks([], 500, async () => ({ data: [1], error: null }));
+    assert.deepEqual(none, { data: [], error: null });
+    const bad = await readChunks(many(4), 2, async (ids) => (ids[0] === 3 ? { data: null, error: 'x' } : { data: ids, error: null }));
+    assert.equal(bad.error, 'x');
   });
 });
