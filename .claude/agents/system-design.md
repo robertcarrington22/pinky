@@ -16,7 +16,7 @@ Read CLAUDE.md first (the "Never" list is binding), then docs/DESIGN.md §6 (dat
   - `client.ts` uses the publishable key only.
   - `session.ts` handles auth.
   - `remote.ts` is the outbox: writes queue and flush, and the queue survives offline.
-  - `sync.ts` does a full read of everything RLS lets you see, after sign-in, on foreground, and every few minutes. Photos and avatars are served as 7-day signed links.
+  - `sync.ts` does a full read of everything RLS lets you see, after sign-in, on foreground, and every few minutes. Photos and avatars are served as 1-day signed links, re-signed at half life (`lib/links.ts`).
 - **Supabase:**
   - Postgres with PostGIS, trigram and unaccent.
   - Tables: profiles, follows, places, pois, neighborhoods, visits, thoughts, score_history, activity, dares, push_tokens, blocks, place_facts. Private schema: plus, ai_memory, assistant_calls, reports, review_login, review_attempts.

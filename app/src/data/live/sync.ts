@@ -5,6 +5,7 @@
 import { AppState } from 'react-native';
 
 import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
+import { LINK_SECONDS, isLocal, toSign, type Link } from '@/lib/links';
 import { neighborhoodAt } from '@/lib/neighborhoods';
 import type { Category, Person, Place, Thought, Visit } from '@/lib/types';
 
@@ -32,22 +33,29 @@ type VisitRow = {
 };
 type ThoughtRow = { id: string; user_id: string; place_id: string; visited_on: string; body: string; shared: boolean; photo_path: string | null; created_at: string };
 
-const PHOTO_LINK_SECONDS = 60 * 60 * 24 * 7;
+// Signed links by storage path, one map per bucket. They last a day and are re-signed once
+// under half that (lib/links, docs/SECURITY.md S-09), so a link someone kept stops working
+// soon after a block or unshare, and a friend's photo never goes stale on screen.
+const photoLinks = new Map<string, Link>();
+const avatarLinks = new Map<string, Link>();
 
-// Profile pictures: storage path -> a signed link (or, right after you pick one, the photo
-// on this phone). Kept for the session; links last a week.
-const avatarLinks = new Map<string, string>();
+async function sign(bucket: 'photos' | 'avatars', links: Map<string, Link>, paths: (string | null | undefined)[]) {
+  const now = Date.now();
+  const need = toSign(paths, links, now);
+  if (!need.length) return;
+  const { data } = await supabase.storage.from(bucket).createSignedUrls(need, LINK_SECONDS);
+  for (const s of data ?? []) if (s.path && s.signedUrl) links.set(s.path, { url: s.signedUrl, expiresAt: now + LINK_SECONDS * 1000 });
+}
+
+/** Right after you pick a profile picture: show the one on this phone. */
 export function rememberAvatar(path: string, uri: string) {
-  avatarLinks.set(path, uri);
+  avatarLinks.set(path, { url: uri, expiresAt: Infinity });
 }
 export async function signAvatars(rows: ProfileRow[]) {
-  const need = [...new Set(rows.map((r) => r.avatar_url).filter((p): p is string => !!p && !avatarLinks.has(p)))];
-  if (!need.length) return;
-  const { data } = await supabase.storage.from('avatars').createSignedUrls(need, PHOTO_LINK_SECONDS);
-  for (const s of data ?? []) if (s.path && s.signedUrl) avatarLinks.set(s.path, s.signedUrl);
+  await sign('avatars', avatarLinks, rows.map((r) => r.avatar_url));
 }
 export const toPerson = (r: ProfileRow): Person => {
-  const photo = r.avatar_url ? avatarLinks.get(r.avatar_url) : undefined;
+  const photo = r.avatar_url ? avatarLinks.get(r.avatar_url)?.url : undefined;
   return { id: r.id, handle: r.handle, name: r.display_name, color: r.color, ...(photo ? { photo } : {}) };
 };
 
@@ -109,18 +117,13 @@ export async function refresh(): Promise<SyncResult> {
       onlyMe: !!v.only_me,
     }));
 
-  // Photos: keep the copy already on this phone; otherwise a private link that lasts a week.
-  const before = new Map(getState().thoughts.map((t) => [t.id, t.photo]));
-  const needLinks = trows.filter((t) => t.photo_path && !before.get(t.id)).map((t) => t.photo_path!);
-  const links = new Map<string, string>();
-  if (needLinks.length) {
-    const signed = await supabase.storage.from('photos').createSignedUrls(needLinks, PHOTO_LINK_SECONDS);
-    for (const s of signed.data ?? []) if (s.path && s.signedUrl) links.set(s.path, s.signedUrl);
-  }
+  // Photos: keep the copy already on this phone; otherwise a short private link (above).
+  const local = new Map(getState().thoughts.flatMap((t) => (t.photo && isLocal(t.photo) ? [[t.id, t.photo] as const] : [])));
+  await sign('photos', photoLinks, trows.filter((t) => !local.has(t.id)).map((t) => t.photo_path));
   const thoughts: Thought[] = trows
     .filter((t) => places.has(t.place_id))
     .map((t) => {
-      const photo = before.get(t.id) ?? (t.photo_path ? links.get(t.photo_path) : undefined);
+      const photo = local.get(t.id) ?? (t.photo_path ? photoLinks.get(t.photo_path)?.url : undefined);
       return { id: t.id, userId: t.user_id, placeId: t.place_id, visitedOn: t.visited_on, body: t.body, shared: t.shared, ...(photo ? { photo } : {}) };
     });
 

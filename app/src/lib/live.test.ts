@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { LINK_SECONDS, fresh, isLocal, toSign, type Link } from './links.ts';
 import { GIVE_UP_AFTER_MS, MAX_TRIES, classify, countTry, shouldGiveUp } from './outbox.ts';
 
 describe('outbox (S-14)', () => {
@@ -36,5 +37,32 @@ describe('outbox (S-14)', () => {
     assert.equal(shouldGiveUp(t, t0 + GIVE_UP_AFTER_MS), true);
     assert.equal(shouldGiveUp({ tries: 2, failedAt: t0 }, t0 + 10 * GIVE_UP_AFTER_MS), false, 'a few tries over many days: keep trying');
     assert.equal(shouldGiveUp({}, t0), false);
+  });
+});
+
+describe('photo links (S-09)', () => {
+  const now = 5_000_000_000;
+  const day = LINK_SECONDS * 1000;
+  it('last about a day', () => {
+    assert.ok(LINK_SECONDS <= 24 * 60 * 60, 'a link someone kept works for a day at most after a block');
+  });
+  it('are re-signed once under half their life, so a friend’s photo never goes stale', () => {
+    const links = new Map<string, Link>([
+      ['a/new.jpg', { url: 'https://x/a', expiresAt: now + day }],
+      ['a/half.jpg', { url: 'https://x/b', expiresAt: now + day / 2 - 1 }],
+      ['a/gone.jpg', { url: 'https://x/c', expiresAt: now - 1 }],
+      ['a/mine.jpg', { url: 'photos/mine.jpg', expiresAt: Infinity }],
+    ]);
+    assert.deepEqual(toSign(['a/new.jpg', 'a/half.jpg', 'a/gone.jpg', 'a/mine.jpg', 'a/never.jpg', 'a/never.jpg', null, undefined], links, now), [
+      'a/half.jpg',
+      'a/gone.jpg',
+      'a/never.jpg',
+    ]);
+    assert.equal(fresh(links.get('a/new.jpg'), now + day / 2 + 1), false, 'a link signed a week ago would have been kept forever');
+  });
+  it('tell a copy on this phone from a link', () => {
+    assert.equal(isLocal('photos/x.jpg'), true);
+    assert.equal(isLocal('data:image/jpeg;base64,AAA'), true);
+    assert.equal(isLocal('https://trtx.supabase.co/storage/v1/object/sign/photos/a.jpg?token=t'), false);
   });
 });

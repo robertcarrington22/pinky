@@ -55,7 +55,7 @@ Rules that hold across the boundaries:
 |---|---|---|
 | Map sync | `sync.ts` → `follows`, `profiles`, `sync_visits` / `sync_thoughts` **(branch; live reads the tables)**, `places_info`, Storage signed links | Friends' visits, scores, shared notes, photo links; kept on the phone in SQLite |
 | People search | `session.ts search()` → `profiles` ilike | Handle, name, color, avatar path of anyone signed in and not blocked |
-| Avatars | `signAvatars` → `avatars` bucket, 7-day signed links | Profile pictures |
+| Avatars | `signAvatars` → `avatars` bucket, 1-day signed links, re-signed at half life | Profile pictures |
 | Taste match | `overlap(other)` (invoker, RLS) | A number from both maps |
 | Leaderboard | `leaderboard()` over `leaderboard_city` (refreshed every 10 min) | Aggregates, no user ids, 3+ raters per neighborhood list, 5+ citywide |
 | Activity | `activity` table (no app reader yet) | Week, place, score of people you can see |
@@ -77,7 +77,7 @@ follows o (accepted) and neither has blocked the other". After branch fixes unle
 | **Place / visit** | All (`visits_read`) | Visits minus Just me (`visits_read`, `can_see`) | None (`can_see` needs accepted) | None (`can_see` block check) | None. The place row only if it's a directory place, someone they can see went, or 3+ people went (`place_visible`); never who created it or when (S-01, branch) | All own (the phone's snapshot) | Accepted follows, never Just me (`ai_*`; no explicit block check, S-07) | Place rank if 3+ eligible raters |
 | **Score** | Yes | Yes, unless Just me | No | No | No | Yes | Yes, same rules | In `rank_score`, no ids; includes Just me (S-15) |
 | **Note** | All | Shared notes on non-Just-me places (`thoughts_read`, `place_hidden`) | No | No | No | Own latest note per place (snapshot) | Latest shared note, 140 chars (`shared_note`) | None |
-| **Photo** | Own folder | Photo on a note they can read (`photo_visible`, author's folder only, branch S-04); 7-day signed link | No | No, except links already issued, up to 7 days (S-09) | No | Not sent | Not sent | None |
+| **Photo** | Own folder | Photo on a note they can read (`photo_visible`, author's folder only, branch S-04); 1-day signed link | No | No, except links already issued, up to a day (S-09) | No | Not sent | Not sent | None |
 | **Dates** | Exact | Week only (`sync_visits` / `sync_thoughts`; exact columns revoked by migration 034, branch S-06). Live today: exact | None | None | None | Own (snapshot) | None (no dates returned) | None |
 | **Just me places** | Yes | Nothing: visit, note, photo, feed row, dare completion all hidden (S-03, S-02 branch) | Nothing | Nothing | Nothing | Yes | Never (`not only_me`) | Counted in the leaderboard (S-15) |
 | **List (want) places** | Yes, with dates | Visible (status want, no score), unless Just me; week of saving only (branch) | No | No | No | Yes | Not used (friend functions read scored visits) | Not counted (no score) |
