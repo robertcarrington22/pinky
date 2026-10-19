@@ -531,8 +531,9 @@ export default function MapScreen() {
         <PicksChip count={picks.length} faces={pickFaces} onPress={showPicks} />
       )}
       {/* Drop a pin where you're standing; press-and-hold anywhere does the same at your finger. */}
-      {showGuide && sheetIndex === 0 && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
-      {showHold && !showGuide && sheetIndex === 0 && !draft && !selectedId && !locCard && <HoldHint bottom={peek + 12} onDone={holdDone} />}
+      {/* Only on your own map: arriving on a friend's map (an invite) or Friends' picks, let them look first. */}
+      {showGuide && lens.kind === 'me' && sheetIndex === 0 && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
+      {showHold && !showGuide && lens.kind === 'me' && sheetIndex === 0 && !draft && !selectedId && !locCard && <HoldHint bottom={peek + 12} onDone={holdDone} />}
       {sheetIndex === 0 && !draft && !selectedId && locCard && (
         <LocationCard
           variant={locCard}
