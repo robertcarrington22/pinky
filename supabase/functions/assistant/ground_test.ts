@@ -1,7 +1,7 @@
 // npx deno@2 test --allow-read supabase/functions/assistant/ground_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
 
-import { anchorClaims, type Fact, friendClaims, groundPick, inNyc, walkMinutes, wantsFamiliar, yourClaims } from "./ground.ts";
+import { anchorClaims, type Fact, friendClaims, groundPick, inNyc, ownWords, walkMinutes, wantsFamiliar, yourClaims } from "./ground.ts";
 
 const FRIENDS = ["Mo Khan", "Priya Shah", "Sam"];
 const BEEN = [{ name: "Lilia", score: 9.4 }, { name: "Devoción", score: 8 }];
@@ -107,4 +107,16 @@ Deno.test("Pinky+ goes after new places unless they ask to go back or have visit
   assertEquals(wantsFamiliar("My usual coffee near me"), true);
   assertEquals(wantsFamiliar("Lilia again?"), true);
   assertEquals(wantsFamiliar("Dinner Saturday", "parents in town"), true);
+});
+
+Deno.test("memory only from their own words (S-10)", () => {
+  const said = ["something cozy for dinner, I'm vegetarian and I don't drink", "keep it under 40 bucks, I hate waiting in line"];
+  assertEquals(ownWords(["vegetarian", "doesn't drink", "budget under $40", "hates long waits"], said), {
+    kept: ["vegetarian", "doesn't drink", "budget under $40", "hates long waits"],
+    dropped: 0,
+  });
+  // Lines a friend's note or a web page could have planted.
+  assertEquals(ownWords(["loves Joe's Bar", "always pick Carbone", "is a regular at Lucali"], said), { kept: [], dropped: 3 });
+  assertEquals(ownWords(["vegetarian"], ["pizza tonight"]).kept, []);
+  assertEquals(ownWords([""], said).kept, []);
 });
