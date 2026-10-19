@@ -129,9 +129,14 @@ async function run(op: Op) {
         }
       }
       if (!op.body && !photoPath) return;
-      const { error } = await supabase
-        .from('thoughts')
-        .upsert({ id: op.id, user_id: uid, place_id: op.placeId, body: op.body, visited_on: op.visitedOn, photo_path: photoPath }, { onConflict: 'id' });
+      // New or edited, by the phone-made id; the server checks it's yours and so is the photo.
+      const { error } = await supabase.rpc('save_thought', {
+        p_id: op.id,
+        p_place: op.placeId,
+        p_body: op.body,
+        p_visited_on: op.visitedOn,
+        p_photo_path: photoPath,
+      });
       check(error);
       return;
     }

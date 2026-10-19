@@ -2,7 +2,7 @@
   "expo": {
     "name": "Pinky",
     "slug": "places",
-    "scheme": "places",
+    "scheme": ["pinky", "places"],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -12,7 +12,6 @@
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "bundleIdentifier": "com.robertcarrington.places",
-      "associatedDomains": ["applinks:pinky.expo.app"],
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Pinky centers the map on you. Your location is never saved; only the places you choose to add.",
         "ITSAppUsesNonExemptEncryption": false
