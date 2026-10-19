@@ -10,6 +10,14 @@ Robert asked for "gentle features": more description of a place, better search, 
 - **Verified facts:** `place_facts` (migration `*_ai_fast_path.sql`), built for Pinky+: hours, price per person (all-in), walk-in or book, vibe, known_for (our words, ≤160 chars), good_for, closed, sources, checked_on. Service role only today.
 - **Pinky's own:** your and friends' scores and shared notes; the community score (`leaderboard_city`).
 
+## Built (Oct 19–20)
+
+- **Live data:** `pois.detail` (the type: "Ramen", "Speakeasy"), `website`, `tel`, `instagram`, `closed` for 191,200 of 213,541 directory places (`scripts/fsq/extract_details.py`, Foursquare release 2026-10-15; 1,208 closed places left search). `osm_places`: 19,830 NYC food and drink places, 9,786 with hours (`scripts/osm/extract_osm.py`, Overpass, Oct 19). Loaded with `scripts/fsq/upload_details.py` and `details_loader.sql` (temporary, torn down).
+- **Server:** `place_details(items)` (migrations 041, 042) matches any place to both sources by directory id, or by name and spot with the same category first. `search_directory(...)` (043) finds directory places by type or the word in the name, near a spot, with OpenStreetMap hours. Both are public facts, granted to anon like `search_pois`.
+- **App:** the place card's top line says the type ("Speakeasy · Chinatown"), then hours in the city's time ("Closed · opens 6 PM", `lib/hours`, `lib/city`), outdoor seating, takeaway and vegetarian, then Website · Call · Instagram, with "© OpenStreetMap contributors" when OSM is shown. The map's search reads a whole thought (`lib/query`): kind, neighborhood, friend, open now or late, as tags you tap off.
+- **To refresh:** rerun both extracts monthly and the loader. OSM hours age; the card says what OSM says.
+- **Not yet:** price (no free source), a one-line description (needs 3b, paid), Apple's card (3c, needs a build).
+
 ## Robert's call (Oct 19): no money on data for now; try OpenStreetMap
 
 So 3b (our paid researcher for every place) and 3e (Foursquare's paid details) are on hold. The free plan is 3a (Foursquare's cuisine, which we already have) plus OpenStreetMap for facts, and 3c (Apple's card) with a later build.
