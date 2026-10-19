@@ -1,9 +1,10 @@
-// Sign in (live app only). One tap with Apple on iPhone, or a 6-digit code by email. A new
+// Sign in (live app only). One tap with Apple on iPhone, or an email and a password (iPhone
+// suggests a strong one and fills it next time). Forgot it: a 6-digit code by email sets a new one. A new
 // account then picks a name, a handle friends can find, a picture and a color, and roughly
 // when they moved here ("Four months here" on Home). Then first run (app/welcome.tsx) takes over.
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, type TextInput as RNTextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Logo } from '@/components/Logo';
@@ -11,12 +12,13 @@ import { SwipeBack } from '@/features/sheet/SwipeBack';
 import { Avatar } from '@/components/Avatar';
 import { ColorSwatches } from '@/components/ColorSwatches';
 import { Text, TextInput } from '@/components/Text';
-import { account, useSession } from '@/data/live/session';
+import { ACCOUNT_EXISTS, MIN_PASSWORD, account, useSession } from '@/data/live/session';
 import { LINKS } from '@/data/links';
 import { pickPhoto } from '@/features/photo/pickPhoto';
 import { fonts, radius, usePalette } from '@/theme';
 
-type Step = 'start' | 'code' | 'profile';
+type Step = 'start' | 'reset' | 'profile';
+type Mode = 'signUp' | 'signIn';
 
 // Loaded only on iPhone: the official button Apple requires for "Sign in with Apple".
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -53,8 +55,11 @@ export default function SignIn() {
   const insets = useSafeAreaInsets();
   const session = useSession();
   const [step, setStep] = useState<Step>('start');
+  const [mode, setMode] = useState<Mode>('signUp');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  const passwordRef = useRef<RNTextInput>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,17 +86,36 @@ export default function SignIn() {
     const msg = await fn();
     setBusy(false);
     if (msg) setError(msg);
-    return !msg;
+    return msg;
   };
 
-  const sendCode = async () => {
+  const submit = async () => {
     if (!validEmail(email)) return setError('Enter your email, like jess@gmail.com.');
-    if (await run(() => account.sendEmailCode(email))) {
+    if (mode === 'signIn') {
+      if (!password) return setError('Enter your password.');
+      return void run(() => account.signIn(email, password));
+    }
+    if (password.length < MIN_PASSWORD) return setError(`Pick a password with at least ${MIN_PASSWORD} characters.`);
+    // Already have an account with that email: same form, now signing in.
+    if ((await run(() => account.signUp(email, password))) === ACCOUNT_EXISTS) setMode('signIn');
+  };
+  const forgot = async () => {
+    if (!validEmail(email)) return setError('Enter your email above, then tap Forgot password.');
+    if ((await run(() => account.sendPasswordReset(email))) === null) {
       setCode('');
-      setStep('code');
+      setPassword('');
+      setStep('reset');
     }
   };
-  const verify = (c: string) => run(() => account.verifyEmailCode(email, c));
+  const reset = async () => {
+    if (code.length < 6) return setError('Enter the 6-digit code from the email.');
+    if (password.length < MIN_PASSWORD) return setError(`Pick a password with at least ${MIN_PASSWORD} characters.`);
+    await run(() => account.resetPassword(email, code, password));
+  };
+  const switchMode = () => {
+    setMode(mode === 'signUp' ? 'signIn' : 'signUp');
+    setError(null);
+  };
   const saveProfile = async () => {
     if (!nameShown.trim()) return setError('Add your name so friends know it’s you.');
     if (!validHandle(handleShown)) return setError('Handles use 2 to 24 lowercase letters, numbers, dots or underscores.');
@@ -138,20 +162,57 @@ export default function SignIn() {
                   setEmail(t);
                   setError(null);
                 }}
-                placeholder="Your email"
+                placeholder="Email"
                 placeholderTextColor={p.ink3}
                 autoCapitalize="none"
+                autoCorrect={false}
                 autoComplete="email"
                 keyboardType="email-address"
-                textContentType="emailAddress"
-                returnKeyType="send"
-                onSubmitEditing={sendCode}
+                textContentType={mode === 'signUp' ? 'emailAddress' : 'username'}
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => passwordRef.current?.focus()}
                 style={[styles.input, { color: p.ink, backgroundColor: p.fill }]}
                 accessibilityLabel="Email"
               />
-              <Pressable onPress={sendCode} disabled={busy} style={[styles.primary, { backgroundColor: p.accent, opacity: busy ? 0.6 : 1 }]} accessibilityRole="button">
-                {busy ? <ActivityIndicator color={p.accentInk} /> : <Text style={[styles.primaryText, { color: p.accentInk }]}>Email me a code</Text>}
+              <TextInput
+                ref={passwordRef}
+                value={password}
+                onChangeText={(t) => {
+                  setPassword(t);
+                  setError(null);
+                }}
+                placeholder={mode === 'signUp' ? `New password (${MIN_PASSWORD}+ characters)` : 'Password'}
+                placeholderTextColor={p.ink3}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                // iPhone suggests a strong password for a new account and fills the saved one after.
+                textContentType={mode === 'signUp' ? 'newPassword' : 'password'}
+                autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
+                passwordRules={`minlength: ${MIN_PASSWORD};`}
+                returnKeyType="go"
+                onSubmitEditing={submit}
+                style={[styles.input, { color: p.ink, backgroundColor: p.fill }]}
+                accessibilityLabel={mode === 'signUp' ? 'New password' : 'Password'}
+              />
+              <Pressable onPress={submit} disabled={busy} style={[styles.primary, { backgroundColor: p.accent, opacity: busy ? 0.6 : 1 }]} accessibilityRole="button">
+                {busy ? (
+                  <ActivityIndicator color={p.accentInk} />
+                ) : (
+                  <Text style={[styles.primaryText, { color: p.accentInk }]}>{mode === 'signUp' ? 'Create account' : 'Sign in'}</Text>
+                )}
               </Pressable>
+            </View>
+            <View style={styles.links}>
+              <Pressable onPress={switchMode} style={styles.secondary} accessibilityRole="button">
+                <Text style={[styles.secondaryText, { color: p.ink2 }]}>{mode === 'signUp' ? 'Have an account? Sign in' : 'New here? Create an account'}</Text>
+              </Pressable>
+              {mode === 'signIn' && (
+                <Pressable onPress={forgot} disabled={busy} style={styles.secondary} accessibilityRole="button">
+                  <Text style={[styles.secondaryText, { color: p.ink2 }]}>Forgot password?</Text>
+                </Pressable>
+              )}
             </View>
             <Text style={[styles.fine, { color: p.ink3 }]}>We never know where you are. Only the places you add.</Text>
             <Text style={[styles.legal, { color: p.ink3 }]}>
@@ -168,18 +229,16 @@ export default function SignIn() {
           </>
         )}
 
-        {shownStep === 'code' && (
+        {shownStep === 'reset' && (
           <>
-            <Text style={[styles.title, { color: p.ink }]}>Check your email.</Text>
-            <Text style={[styles.body, { color: p.ink2 }]}>We sent a 6-digit code to {email.trim()}.</Text>
+            <Text style={[styles.title, { color: p.ink }]}>New password.</Text>
+            <Text style={[styles.body, { color: p.ink2 }]}>We emailed a 6-digit code to {email.trim()}. Enter it and pick a new password.</Text>
             <View style={styles.block}>
               <TextInput
                 value={code}
                 onChangeText={(t) => {
-                  const digits = t.replace(/\D/g, '').slice(0, 6);
-                  setCode(digits);
+                  setCode(t.replace(/\D/g, '').slice(0, 6));
                   setError(null);
-                  if (digits.length === 6) void verify(digits);
                 }}
                 placeholder="000000"
                 placeholderTextColor={p.ink3}
@@ -191,13 +250,34 @@ export default function SignIn() {
                 style={[styles.input, styles.code, { color: p.ink, backgroundColor: p.fill }]}
                 accessibilityLabel="6-digit code"
               />
-              {busy && <ActivityIndicator color={p.ink2} style={{ marginTop: 8 }} />}
+              <TextInput
+                value={password}
+                onChangeText={(t) => {
+                  setPassword(t);
+                  setError(null);
+                }}
+                placeholder={`New password (${MIN_PASSWORD}+ characters)`}
+                placeholderTextColor={p.ink3}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                textContentType="newPassword"
+                autoComplete="new-password"
+                passwordRules={`minlength: ${MIN_PASSWORD};`}
+                returnKeyType="go"
+                onSubmitEditing={reset}
+                style={[styles.input, { color: p.ink, backgroundColor: p.fill }]}
+                accessibilityLabel="New password"
+              />
+              <Pressable onPress={reset} disabled={busy} style={[styles.primary, { backgroundColor: p.accent, opacity: busy ? 0.6 : 1 }]} accessibilityRole="button">
+                {busy ? <ActivityIndicator color={p.accentInk} /> : <Text style={[styles.primaryText, { color: p.accentInk }]}>Save and sign in</Text>}
+              </Pressable>
             </View>
-            <Pressable onPress={sendCode} disabled={busy} style={styles.secondary} accessibilityRole="button">
+            <Pressable onPress={forgot} disabled={busy} style={styles.secondary} accessibilityRole="button">
               <Text style={[styles.secondaryText, { color: p.ink2 }]}>Send a new code</Text>
             </Pressable>
             <Pressable onPress={() => setStep('start')} style={styles.secondary} accessibilityRole="button">
-              <Text style={[styles.secondaryText, { color: p.ink2 }]}>Use a different email</Text>
+              <Text style={[styles.secondaryText, { color: p.ink2 }]}>Back to sign in</Text>
             </Pressable>
           </>
         )}
@@ -285,8 +365,8 @@ export default function SignIn() {
           </Text>
         )}
       </ScrollView>
-      {/* Swipe in from the left edge: back from the code to your email, like Back. */}
-      {shownStep === 'code' && <SwipeBack onBack={() => setStep('start')} />}
+      {/* Swipe in from the left edge: back from the reset to sign in, like Back. */}
+      {shownStep === 'reset' && <SwipeBack onBack={() => setStep('start')} />}
     </KeyboardAvoidingView>
   );
 }
@@ -306,6 +386,7 @@ const styles = StyleSheet.create({
   primary: { height: 54, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   primaryText: { fontSize: 17, letterSpacing: -0.2 },
   secondary: { alignItems: 'center', paddingVertical: 12 },
+  links: { marginTop: 4 },
   secondaryText: { fontSize: 15.5, textDecorationLine: 'underline' },
   fine: { fontSize: 13.5, lineHeight: 19, marginTop: 18, textAlign: 'center' },
   legal: { fontSize: 12.5, lineHeight: 18, marginTop: 10, textAlign: 'center' },
