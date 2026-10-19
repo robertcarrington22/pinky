@@ -24,6 +24,7 @@ import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
 import { putBack, takePlace } from './undo.ts';
 import { PICK_SCORE, friendsPicks } from './picks.ts';
+import { bestFirst, fromMapsLink, hoodMentioned, namesInCaption, parseShared, savedNote, sourceOf } from './shared.ts';
 import { count } from './words.ts';
 import type { Neighborhood, Place, Thought, Visit } from './types.ts';
 
@@ -840,3 +841,53 @@ describe("friends' picks", () => {
     assert.deepEqual(items.filter((i) => i.role === 'context').map((i) => i.place.id), ['been']);
   });
 });
+
+describe('share to Pinky', () => {
+  it('knows where a link came from', () => {
+    assert.equal(sourceOf('https://www.tiktok.com/@eats/video/123'), 'tiktok');
+    assert.equal(sourceOf('https://vm.tiktok.com/ZM123/'), 'tiktok');
+    assert.equal(sourceOf('https://www.instagram.com/p/Cx1/?igsh=abc'), 'instagram');
+    assert.equal(sourceOf('https://maps.apple.com/?q=Lilia&ll=40.71,-73.95'), 'apple_maps');
+    assert.equal(sourceOf('https://maps.app.goo.gl/AbC123'), 'google_maps');
+    assert.equal(sourceOf('https://www.google.com/maps/place/Lilia/@40.71,-73.95,17z'), 'google_maps');
+    assert.equal(sourceOf('https://www.eater.com/maps/best-nyc'), 'web');
+    assert.equal(sourceOf(undefined), 'text');
+  });
+  it('reads the name and spot from maps links', () => {
+    assert.deepEqual(fromMapsLink('https://maps.apple.com/?q=Lilia&ll=40.7175,-73.9524'), { name: 'Lilia', coord: { latitude: 40.7175, longitude: -73.9524 } });
+    assert.deepEqual(fromMapsLink('https://maps.apple.com/place?address=567%20Union%20Ave&coordinate=40.7175,-73.9524&name=Lilia'), { name: 'Lilia', coord: { latitude: 40.7175, longitude: -73.9524 } });
+    assert.deepEqual(fromMapsLink('https://www.google.com/maps/place/Via+Carota/@40.7333,-74.0036,17z/data=x'), { name: 'Via Carota', coord: { latitude: 40.7333, longitude: -74.0036 } });
+  });
+  it('finds the place in a caption', () => {
+    assert.deepEqual(namesInCaption('best pasta of my life 😭\n📍 Lilia, Williamsburg #nyceats').names, ['Lilia']);
+    assert.deepEqual(namesInCaption('Dinner at Via Carota was everything. Get the cacio e pepe').names, ['Via Carota']);
+    assert.deepEqual(namesInCaption('📍: Thai Diner | 186 Mott St').names, ['Thai Diner']);
+    assert.deepEqual(namesInCaption('omg @liliabrooklyn did it again').handles, ['liliabrooklyn']);
+    assert.deepEqual(namesInCaption('The best bagel in New York is Russ & Daughters').names, ['Russ & Daughters']);
+  });
+  it('reads a whole share: link plus caption', () => {
+    const s = parseShared('NYC’s best soup dumplings 📍 Nan Xiang Xiao Long Bao, Flushing https://www.tiktok.com/@a/video/1');
+    assert.equal(s.source, 'tiktok');
+    assert.equal(s.url, 'https://www.tiktok.com/@a/video/1');
+    assert.deepEqual(s.names, ['Nan Xiang Xiao Long Bao']);
+    const ig = parseShared('https://www.instagram.com/p/Cx1/');
+    assert.equal(ig.source, 'instagram');
+    assert.deepEqual(ig.names, []);
+    assert.equal(ig.caption, undefined);
+  });
+  it('puts the exact name first', () => {
+    const r = bestFirst([{ name: 'Lilia Beach' }, { name: 'Lilia Caffé' }, { name: 'Lilia' }, { name: 'Kit & Lili' }], 'lilia');
+    assert.deepEqual(r.map((x) => x.name), ['Lilia', 'Lilia Beach', 'Lilia Caffé', 'Kit & Lili']);
+  });
+  it('notices the neighborhood a caption names', () => {
+    const hoods = [{ name: 'Village' }, { name: 'East Village' }, { name: 'Williamsburg' }];
+    assert.equal(hoodMentioned('best ramen in the east village!!', hoods)?.name, 'East Village');
+    assert.equal(hoodMentioned('Lilia, Williamsburg', hoods)?.name, 'Williamsburg');
+    assert.equal(hoodMentioned('nothing here', hoods), undefined);
+  });
+  it('keeps a private note of where you saw it', () => {
+    const s = parseShared('📍 Lilia https://www.tiktok.com/@a/video/1');
+    assert.equal(savedNote(s), 'Saved from TikTok. “📍 Lilia”\nhttps://www.tiktok.com/@a/video/1');
+  });
+});
+

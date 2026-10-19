@@ -6,6 +6,7 @@ import { useContext, useEffect, useState } from 'react';
 import { LIVE } from '@/data/live/config';
 import { useSession } from '@/data/live/session';
 import { invites } from '@/data/invite';
+import { shares } from '@/data/shared';
 import { onboarding } from '@/data/onboarding';
 import { hasMapRequest } from '@/features/map/openOnMap';
 import { LaunchPath } from '@/features/tabs/launch';
@@ -27,7 +28,9 @@ export default function TabsLayout() {
   // An invite you opened before signing in goes first (app/i.tsx). Not to Home either when
   // something is waiting to open on the map (an invite you just said yes to).
   const invite = ready ? invites.pending() : null;
-  const goHome = ready && !invite && !launch.done && launchedAt === '/' && pathname === '/' && !hasMapRequest();
+  // Something shared into Pinky before you signed in (app/save.tsx).
+  const shared = ready && !invite ? shares.pending() : null;
+  const goHome = ready && !invite && !shared && !launch.done && launchedAt === '/' && pathname === '/' && !hasMapRequest();
   useEffect(() => {
     if (!ready) return;
     launch.done = true;
@@ -37,6 +40,7 @@ export default function TabsLayout() {
   if (LIVE && session.status !== 'ready') return <Redirect href="/sign-in" />;
   if (isNew) return <Redirect href="/welcome" />;
   if (invite) return <Redirect href={{ pathname: '/i', params: { c: invite } }} />;
+  if (shared) return <Redirect href="/save" />;
   if (goHome) return null;
   return (
     <Tabs
