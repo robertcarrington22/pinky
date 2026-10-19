@@ -2,7 +2,7 @@
 // worth doing: places waiting for your score, the friends' visits that matter to you, one
 // thing you wrote brought back, your diary (filter it by neighborhood or kind), the
 // neighborhoods at the edges of your map, and last, a Pinky+ plan for right now (locked
-// until you subscribe). Every section hides when it has nothing to say. Empty map: one clear way to start. Logic: lib/home.ts.
+// until you subscribe). Every section hides when it has nothing to say. Empty map: one clear way to start, then your friends' feed and To try. Logic: lib/home.ts.
 import * as Application from 'expo-application';
 import { BlurView } from 'expo-blur';
 import Constants from 'expo-constants';
@@ -377,59 +377,62 @@ export default function Home() {
             <Text style={[styles.link, { color: p.ink2 }]}>Or press and hold anywhere on the map</Text>
           </Pressable>
         </View>
-      ) : (
+      ) : null}
+      {/* Friends show up from day one: an empty map still gets the feed and To try, so an
+          invited friend's first look is their friend's New York, not one button. */}
+      {!empty && view.waiting.length > 0 && (
         <>
-          {view.waiting.length > 0 && (
-            <>
-              <Label>Waiting for your score</Label>
-              {view.waiting.slice(0, 3).map((place) => {
-                const v = visits.find((x) => x.userId === meId && x.placeId === place.id);
-                return (
-                  <View key={place.id} style={[styles.card, { backgroundColor: p.fill }]}>
-                    <Pressable onPress={() => openOnMap({ place: place.id })}>
-                      <Text style={[styles.cardTitle, { color: p.ink }]}>{place.name}</Text>
-                      <Text style={[styles.cardBody, { color: p.ink2 }]}>
-                        You were here{v?.firstVisitedOn ? ` ${shortDate(v.firstVisitedOn)}` : ''}. How was it?
-                      </Text>
-                    </Pressable>
-                    <View style={{ marginTop: 10 }}>
-                      <ScoreRow compact value={undefined} onCommit={(s) => s !== null && api.rescore(place.id, s)} />
-                    </View>
-                  </View>
-                );
-              })}
-            </>
-          )}
-
-          {/* The feed: what friends have been up to, newest first; your list sits between the first few and the rest. */}
-          <Label>Lately</Label>
-          {view.feed.length === 0 ? (
-            <View style={styles.feedEmpty}>
-              <Text style={[styles.feedEmptyText, { color: p.ink2 }]}>When friends add places, they show up here: where they went, what they gave it, what they said.</Text>
-              <Pressable onPress={() => Share.share({ message: inviteText(meHandle) }).catch(() => undefined)} hitSlop={8} accessibilityRole="button">
-                <Text style={[styles.rowLink, { color: p.ink }]}>Invite a friend</Text>
-              </Pressable>
-            </View>
-          ) : (
-            view.feed.slice(0, 3).map((f) => <FeedRow key={f.key} item={f} now={now} />)
-          )}
-
-          <ToTryRow items={tryList} total={view.want.length} />
-
-          {view.feed.length > 3 && (
-            <>
-              <View style={styles.feedGap} />
-              {view.feed.slice(3, allFeed ? undefined : 10).map((f) => (
-                <FeedRow key={f.key} item={f} now={now} />
-              ))}
-              {!allFeed && view.feed.length > 10 && (
-                <Pressable onPress={() => setAllFeed(true)} style={styles.feedMore} hitSlop={8} accessibilityRole="button">
-                  <Text style={[styles.rowLink, { color: p.ink2 }]}>More from friends</Text>
+          <Label>Waiting for your score</Label>
+          {view.waiting.slice(0, 3).map((place) => {
+            const v = visits.find((x) => x.userId === meId && x.placeId === place.id);
+            return (
+              <View key={place.id} style={[styles.card, { backgroundColor: p.fill }]}>
+                <Pressable onPress={() => openOnMap({ place: place.id })}>
+                  <Text style={[styles.cardTitle, { color: p.ink }]}>{place.name}</Text>
+                  <Text style={[styles.cardBody, { color: p.ink2 }]}>
+                    You were here{v?.firstVisitedOn ? ` ${shortDate(v.firstVisitedOn)}` : ''}. How was it?
+                  </Text>
                 </Pressable>
-              )}
-            </>
-          )}
+                <View style={{ marginTop: 10 }}>
+                  <ScoreRow compact value={undefined} onCommit={(s) => s !== null && api.rescore(place.id, s)} />
+                </View>
+              </View>
+            );
+          })}
+        </>
+      )}
 
+      {/* The feed: what friends have been up to, newest first; your list sits between the first few and the rest. */}
+      <Label>Lately</Label>
+      {view.feed.length === 0 ? (
+        <View style={styles.feedEmpty}>
+          <Text style={[styles.feedEmptyText, { color: p.ink2 }]}>When friends add places, they show up here: where they went, what they gave it, what they said.</Text>
+          <Pressable onPress={() => Share.share({ message: inviteText(meHandle) }).catch(() => undefined)} hitSlop={8} accessibilityRole="button">
+            <Text style={[styles.rowLink, { color: p.ink }]}>Invite a friend</Text>
+          </Pressable>
+        </View>
+      ) : (
+        view.feed.slice(0, 3).map((f) => <FeedRow key={f.key} item={f} now={now} />)
+      )}
+
+      <ToTryRow items={tryList} total={view.want.length} />
+
+      {view.feed.length > 3 && (
+        <>
+          <View style={styles.feedGap} />
+          {view.feed.slice(3, allFeed ? undefined : 10).map((f) => (
+            <FeedRow key={f.key} item={f} now={now} />
+          ))}
+          {!allFeed && view.feed.length > 10 && (
+            <Pressable onPress={() => setAllFeed(true)} style={styles.feedMore} hitSlop={8} accessibilityRole="button">
+              <Text style={[styles.rowLink, { color: p.ink2 }]}>More from friends</Text>
+            </Pressable>
+          )}
+        </>
+      )}
+
+      {!empty && (
+        <>
           {view.memory && places.has(view.memory.thought.placeId) && (
             <>
               <Label>Remember this</Label>
