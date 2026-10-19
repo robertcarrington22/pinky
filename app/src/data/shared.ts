@@ -12,17 +12,22 @@ const KEY = LIVE ? 'pinky.shared' : 'places.shared';
 
 export type SharedPayload = { text?: string | null; url?: string | null; title?: string | null };
 
+/** A share you walked away from stops waiting after an hour, so it never takes over a later launch. */
+const KEEP_MS = 60 * 60 * 1000;
+
 export const shares = {
-  /** Something shared into Pinky that hasn't been saved yet. */
+  /** Something shared into Pinky in the last hour that hasn't been saved yet. */
   pending(): SharedPayload | null {
     try {
       const raw = storage.get(KEY);
-      return raw ? (JSON.parse(raw) as SharedPayload) : null;
+      if (!raw) return null;
+      const { at, ...p } = JSON.parse(raw) as SharedPayload & { at?: number };
+      return at && Date.now() - at < KEEP_MS ? p : null;
     } catch {
       return null;
     }
   },
-  remember: (p: SharedPayload) => storage.set(KEY, JSON.stringify(p)),
+  remember: (p: SharedPayload) => storage.set(KEY, JSON.stringify({ ...p, at: Date.now() })),
   forget: () => storage.set(KEY, ''),
 };
 

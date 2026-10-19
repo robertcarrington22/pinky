@@ -1,6 +1,7 @@
 // The app is one screen: the map, floating chrome, and one sheet.
 import BottomSheet, { BottomSheetFooter, BottomSheetScrollView, type BottomSheetFooterProps } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -39,6 +40,7 @@ import { BUBBLE_ZOOM, boundsCenter, distanceM, longitudeDeltaForZoom, zoomToFit 
 import { itemsForLens } from '@/lib/lens';
 import { neighborhoodAt, neighborhoodById, scopeFor, scopeOfNeighborhood } from '@/lib/neighborhoods';
 import { friendsPicks } from '@/lib/picks';
+import { sourceLabel, sourceOf } from '@/lib/shared';
 import { mergeNearby, type Poi } from '@/lib/poi';
 import type { LatLng, Lens } from '@/lib/types';
 import { count } from '@/lib/words';
@@ -627,8 +629,33 @@ export default function MapScreen() {
             />
           )}
           {mode === 'place' && selectedId && <PlaceCard key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
+          {/* A pasted link (a TikTok, an Instagram post, a maps link): save the place it's about
+              (app/save.tsx). Works until the share sheet's "Save to Pinky" ships. */}
+          {mode === 'search' && /https?:\/\//i.test(query) && (
+            <Pressable
+              onPress={() => {
+                Keyboard.dismiss();
+                const text = query.trim();
+                setQuery('');
+                router.push({ pathname: '/save', params: { text } });
+              }}
+              style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}
+              accessibilityRole="button"
+            >
+              <Icon name="bookmark-plus-outline" size={19} color={p.ink} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.askRowText, { color: p.ink }]}>Save from this link</Text>
+                <Text style={[styles.askRowQuery, { color: p.ink2 }]} numberOfLines={1}>
+                  {(() => {
+                    const src = sourceOf(query.match(/https?:\/\/\S+/i)?.[0]);
+                    return src === 'web' || src === 'text' ? 'Find the place it’s about' : `The place from ${sourceLabel(src)}`;
+                  })()}
+                </Text>
+              </View>
+            </Pressable>
+          )}
           {/* A request, not a name: offer to plan it (Pinky+). */}
-          {PLUS_ON && mode === 'search' && looksLikeQuestion(query) && (
+          {PLUS_ON && mode === 'search' && looksLikeQuestion(query) && !/https?:\/\//i.test(query) && (
             <Pressable onPress={() => openAsk(query)} style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}>
               <Icon name="creation" size={19} color={p.ink} />
               <View style={{ flex: 1 }}>
