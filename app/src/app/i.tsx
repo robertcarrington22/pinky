@@ -1,4 +1,4 @@
-// An invite link: pinky.expo.app/i/?c=CODE (or places://i?c=CODE) opens here. The code waits on
+// An invite link: pinky.expo.app/i/?c=CODE (or pinky://i?c=CODE) opens here. The code waits on
 // the phone through sign-in and first run (first run asks itself, app/welcome.tsx); then this
 // says who invited you, and "See Mo's map" makes you friends both ways and opens Mo's map.
 import * as Haptics from 'expo-haptics';

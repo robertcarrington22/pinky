@@ -26,7 +26,7 @@
   <h1>A friend invited you.</h1>
   <p class="lede">Pinky is your map of the city: every place you've been, what you thought of it, and the places your friends love.</p>
   <div class="actions">
-    <a class="btn primary" id="open" href="places://i">Open the invite in Pinky</a>
+    <a class="btn primary" id="open" href="pinky://i">Open the invite in Pinky</a>
     <a class="btn quiet" href="https://apps.apple.com/app/id6820272885">Get Pinky on the App Store</a>
   </div>
   <p class="steps">New to Pinky? Get the app and sign in, then come back to this page and tap <b>Open the invite in Pinky</b>. You'll land on your friend's map.</p>
@@ -35,7 +35,7 @@
 <script>
   // Carry the code into the app link; only URL-safe characters are kept.
   const code = (new URLSearchParams(location.search).get('c') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
-  if (code) document.getElementById('open').href = 'places://i?c=' + encodeURIComponent(code);
+  if (code) document.getElementById('open').href = 'pinky://i?c=' + encodeURIComponent(code);
 </script>
 </body>
 </html>
