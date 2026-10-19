@@ -9,6 +9,7 @@ INK = (28, 26, 23, 255)        # #1C1A17, the app's ink
 WHITE = (255, 255, 255, 255)
 WORD, DOT = "Pinky", "."   # capital P; Gloock since Oct 11, 2026 (magazine look)
 DOT_SCALE = 1.0                # Gloock's period is already round and big enough
+TIGHT = 0.09                   # em: the period sits this much closer than Gloock sets it, on the icon and the wordmark
 
 
 def wordmark(height_px, ink=INK, dot=None, pad=0.12, font=FONT, dot_scale=DOT_SCALE):
@@ -21,7 +22,7 @@ def wordmark(height_px, ink=INK, dot=None, pad=0.12, font=FONT, dot_scale=DOT_SC
     d = ImageDraw.Draw(im)
     x, base = 300, 2000
     d.text((x, base), WORD, font=f, fill=ink, anchor="ls")
-    wx = x + d.textlength(WORD, font=f) - size * 0.075
+    wx = x + d.textlength(WORD, font=f) - size * TIGHT  # the period tucked in, as on the icon (Oct 19, 2026)
     d.text((wx, base), DOT, font=fd, fill=dot, anchor="ls")
     im = im.crop(im.getbbox())
     s = height_px / im.height
@@ -45,7 +46,6 @@ def tile(size, bg, ink, width_frac, dot=None, font=FONT):
 
 
 CREAM = (244, 239, 230, 255)   # #F4EFE6, the icon's warm paper
-TIGHT = 0.09                   # em: the icon's period sits this much closer to the P than Gloock sets it
 
 
 def p_mark(height_px, ink=INK):
