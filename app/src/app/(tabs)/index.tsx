@@ -484,6 +484,7 @@ export default function MapScreen() {
       setListFrom(cameraCenter.current);
       sheet.current?.snapToIndex(1);
     } else if (r.ask) openAsk(typeof r.ask === 'string' ? r.ask : undefined);
+    else if (r.add) onLongPress(r.add);
     else if (r.hood) {
       const n = neighborhoodById(r.hood);
       if (n) map.current?.flyTo(n.center, { zoom: BUBBLE_ZOOM + 0.6, offsetY: peek / 2 - 40 });

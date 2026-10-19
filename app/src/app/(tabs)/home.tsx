@@ -21,6 +21,7 @@ import { Text } from '@/components/Text';
 import { shareInvite } from '@/data/invite';
 import { PAYWALL_ON, PLUS_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
+import { YoureAt } from '@/features/home/YoureAt';
 import { openOnMap } from '@/features/map/openOnMap';
 import { FriendsWent } from '@/features/place/FriendsWent';
 import { Paywall } from '@/features/plus/Paywall';
@@ -345,6 +346,9 @@ export default function Home() {
           </Text>
         )}
       </View>
+
+      {/* Where you are right now, if location is on: score it in two taps. */}
+      <YoureAt />
 
       {empty ? (
         <View style={styles.empty}>

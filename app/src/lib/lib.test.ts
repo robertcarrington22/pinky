@@ -25,6 +25,7 @@ import { agreement, overlap } from './taste.ts';
 import { putBack, takePlace } from './undo.ts';
 import { PICK_SCORE, friendsPicks } from './picks.ts';
 import { fitsType, parseQuery, withoutTag } from './query.ts';
+import { placeYoureAt } from './youreAt.ts';
 import { clock, hoursAt, hoursLine, openLate, parseHours, whenIn } from './hours.ts';
 import { bestFirst, fromMapsLink, hoodMentioned, namesInCaption, parseShared, savedNote, sourceOf } from './shared.ts';
 import { count } from './words.ts';
@@ -1000,6 +1001,21 @@ describe('a search that understands how you ask', () => {
   it('takes a tag back off', () => {
     const q = read('ramen east village open late');
     assert.equal(withoutTag('ramen east village open late', q.tags.find((t) => t.kind === 'when')!), 'ramen east village');
+  });
+});
+
+describe("you're at", () => {
+  const poi = (name: string, distanceM: number, category: Place['category'] = 'food') => ({ id: name, name, category, coord: { latitude: 0, longitude: 0 }, distanceM });
+  it('names the place you are in', () => {
+    assert.equal(placeYoureAt([poi('Lilia', 8), poi('Lilia Caffé', 25, 'coffee')], 10)?.name, 'Lilia');
+  });
+  it('prefers a place to go out over the shop next door', () => {
+    assert.equal(placeYoureAt([poi('Duane Reade', 9, 'shop'), poi('Attaboy', 14, 'bar')], 10)?.name, 'Attaboy');
+  });
+  it('says nothing when it can’t tell', () => {
+    assert.equal(placeYoureAt([poi('Lilia', 8)], 120), null);
+    assert.equal(placeYoureAt([poi('Lilia', 80)], 10), null);
+    assert.equal(placeYoureAt([], 5), null);
   });
 });
 
