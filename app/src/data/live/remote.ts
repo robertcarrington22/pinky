@@ -41,7 +41,8 @@ export type ThoughtOp = {
   photo?: string;
 };
 export type ShareOp = { kind: 'share'; id: string; shared: boolean };
-export type RemoveOp = { kind: 'remove'; placeId: string };
+/** `after`: held until then (ms since epoch) so Undo can take it back before it's sent. */
+export type RemoveOp = { kind: 'remove'; placeId: string; after?: number };
 export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp;
 
 const KEY = 'pinky.outbox.v1';
@@ -158,6 +159,11 @@ export function flush(): Promise<void> {
   flushing = (async () => {
     while (queue.length) {
       const op = queue[0];
+      // A removal waiting out its Undo window holds the line (order matters), then goes.
+      if (op.kind === 'remove' && op.after && op.after > Date.now()) {
+        setTimeout(() => void flush(), op.after - Date.now() + 50);
+        break;
+      }
       try {
         await run(op);
       } catch (e) {
@@ -192,7 +198,17 @@ export const remote = {
   updateVisit: (placeId: string, patch: VisitOp['patch']) => enqueue({ kind: 'visit', placeId, patch }),
   addThought: (op: Omit<ThoughtOp, 'kind'>) => enqueue({ kind: 'thought', ...op }),
   setThoughtShared: (id: string, shared: boolean) => enqueue({ kind: 'share', id, shared }),
-  removePlace: (placeId: string) => enqueue({ kind: 'remove', placeId }),
+  /** `holdMs`: wait this long before sending, so `cancelRemove` can still take it back. */
+  removePlace: (placeId: string, holdMs = 0) => enqueue({ kind: 'remove', placeId, ...(holdMs ? { after: Date.now() + holdMs } : {}) }),
+  /** Undo: drop a removal that hasn't been sent yet. False once it's gone to the server. */
+  cancelRemove: (placeId: string): boolean => {
+    const i = queue.findIndex((o) => o.kind === 'remove' && o.placeId === placeId && !!o.after && o.after > Date.now());
+    if (i === -1) return false;
+    queue = queue.filter((_, k) => k !== i);
+    save();
+    void flush();
+    return true;
+  },
   /** Forget anything waiting (signing out). */
   clear: () => {
     queue = [];

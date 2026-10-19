@@ -17,6 +17,7 @@ import { LIVE } from '@/data/live/config';
 import { api, useStore } from '@/data/store';
 import { personMenu } from '@/features/friends/personMenu';
 import { openOnMap } from '@/features/map/openOnMap';
+import { removeWithUndo } from '@/features/undo/UndoBar';
 import { Empty, SectionLabel } from '@/features/sheet/ui';
 import { scoresFor } from '@/lib/lens';
 import { neighborhoodById } from '@/lib/neighborhoods';
@@ -56,7 +57,7 @@ export default function Friend() {
       : `You’ve both been to ${view.o.inCommon} ${view.o.inCommon === 1 ? 'place' : 'places'}${agree ? `, and you ${agree}` : ''}.`;
   const toggleList = (placeId: string) => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
-    if (view.listed.has(placeId)) api.removePlace(placeId);
+    if (view.listed.has(placeId)) removeWithUndo(placeId, places.get(placeId)?.name ?? 'It');
     else api.wantToGo(placeId);
   };
 

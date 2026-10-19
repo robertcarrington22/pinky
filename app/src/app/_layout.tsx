@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { LaunchPath } from '@/features/tabs/launch';
+import { UndoBar } from '@/features/undo/UndoBar';
 import { usePalette } from '@/theme';
 
 // Registers the auto check-in background task; must load before the app renders.
@@ -39,6 +40,7 @@ export default function RootLayout() {
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: p.bg }}>
         <StatusBar style={p.scheme === 'dark' ? 'light' : 'dark'} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }} />
+        <UndoBar />
       </GestureHandlerRootView>
     </LaunchPath.Provider>
   );

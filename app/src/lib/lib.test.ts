@@ -22,6 +22,7 @@ import { guessCategory, highlight, searchPeople, searchPlaces } from './search.t
 import { inviteText, planText, referText } from './share.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
+import { putBack, takePlace } from './undo.ts';
 import { count } from './words.ts';
 import type { Neighborhood, Place, Thought, Visit } from './types.ts';
 
@@ -769,5 +770,35 @@ describe('send the plan', () => {
   it('reads as ideas when there is no order', () => {
     assert.equal(planText({ picks: [{ name: 'Lucali', hood: 'Carroll Gardens' }, { name: 'Dante' }] }), ['A few ideas:', 'Lucali, Carroll Gardens', 'Dante', '', 'Planned on Pinky'].join('\n'));
     assert.equal(planText({ picks: [{ name: 'Lucali', slot: ' ' }] }).split('\n')[0], 'Let’s go here:');
+  });
+});
+
+describe('undo a removal', () => {
+  const v = (userId: string, placeId: string, status: Visit['status'] = 'want'): Visit => ({ userId, placeId, status, score: null, visitCount: 0, firstVisitedOn: null, updatedAt: '2026-10-01' });
+  const t = (id: string, userId: string, placeId: string): Thought => ({ id, userId, placeId, visitedOn: '2026-10-01', body: id, shared: false });
+  const visits = [v('me', 'a'), v('mo', 'a', 'been'), v('me', 'b')];
+  const thoughts = [t('t1', 'me', 'a'), t('t2', 'mo', 'a'), t('t3', 'me', 'b')];
+
+  it('takes only your visit and notes for that place', () => {
+    const r = takePlace('me', 'a', visits, thoughts);
+    assert.deepEqual(r.visits.map((x) => `${x.userId}:${x.placeId}`), ['mo:a', 'me:b']);
+    assert.deepEqual(r.thoughts.map((x) => x.id), ['t2', 't3']);
+    assert.equal(r.taken.visit?.userId, 'me');
+    assert.deepEqual(r.taken.thoughts.map((x) => x.id), ['t1']);
+  });
+
+  it('puts it all back', () => {
+    const r = takePlace('me', 'a', visits, thoughts);
+    const back = putBack('me', r.taken, r.visits, r.thoughts);
+    assert.equal(back.visits.length, 3);
+    assert.deepEqual(back.thoughts.map((x) => x.id).sort(), ['t1', 't2', 't3']);
+  });
+
+  it('keeps what you did since, and never doubles a note', () => {
+    const r = takePlace('me', 'a', visits, thoughts);
+    const again = [...r.visits, v('me', 'a', 'been')];
+    const back = putBack('me', r.taken, again, [...r.thoughts, t('t1', 'me', 'a')]);
+    assert.equal(back.visits.filter((x) => x.userId === 'me' && x.placeId === 'a')[0].status, 'been');
+    assert.equal(back.thoughts.filter((x) => x.id === 't1').length, 1);
   });
 });

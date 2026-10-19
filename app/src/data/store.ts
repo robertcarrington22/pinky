@@ -11,6 +11,7 @@ import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
 import { neighborhoodAt } from '@/lib/neighborhoods';
 import { rankScore, type Rater } from '@/lib/rank';
 import { clampScore } from '@/lib/score';
+import { putBack, takePlace, type Taken } from '@/lib/undo';
 import type { Category, LatLng, Person, Place, Thought, Visit } from '@/lib/types';
 
 import { LIVE } from './live/config';
@@ -32,6 +33,8 @@ export type State = {
 };
 
 const KEY = LIVE ? 'pinky.live.v1' : 'places.mock.v1';
+/** How long an Undo is offered after taking something off your map. */
+export const UNDO_MS = 6000;
 const today = () => new Date().toISOString().slice(0, 10);
 
 export const EMPTY: State = { meId: '', people: [], places: new Map(), visits: [], thoughts: [], movedIn: null, requests: [], requested: [] };
@@ -305,14 +308,34 @@ export const api = {
     if (LIVE && t) remote.setThoughtShared(id, !t.shared);
   },
 
-  removePlace(placeId: string) {
+  /**
+   * Take a place off your map or list, with your notes and photos for it. Returns what was
+   * taken, for `restorePlace` (Undo). Live, the server delete waits out the Undo window.
+   */
+  removePlace(placeId: string): Taken {
     const s = state;
-    commit({
-      ...s,
-      visits: s.visits.filter((v) => !(v.userId === s.meId && v.placeId === placeId)),
-      thoughts: s.thoughts.filter((t) => !(t.userId === s.meId && t.placeId === placeId)),
-    });
-    if (LIVE) remote.removePlace(placeId);
+    const { visits, thoughts, taken } = takePlace(s.meId, placeId, s.visits, s.thoughts);
+    commit({ ...s, visits, thoughts });
+    if (LIVE) remote.removePlace(placeId, UNDO_MS + 1000);
+    return taken;
+  },
+
+  /** Undo a removal: everything comes back as it was. */
+  restorePlace(taken: Taken) {
+    const s = state;
+    commit({ ...s, ...putBack(s.meId, taken, s.visits, s.thoughts) });
+    if (!LIVE || remote.cancelRemove(taken.placeId)) return;
+    // Too late to hold it back: send it all again (photos only when still on this phone).
+    const place = s.places.get(taken.placeId);
+    const v = taken.visit;
+    if (place && v) {
+      remote.pinPlace({ placeId: place.id, isNew: false, name: place.name, category: place.category, kindName: place.kind, coord: place.coord, address: place.address, score: v.status === 'been' ? v.score : null });
+      if (v.onlyMe) remote.updateVisit(place.id, { only_me: true });
+    }
+    for (const t of taken.thoughts) {
+      remote.addThought({ id: t.id, placeId: taken.placeId, body: t.body, visitedOn: t.visitedOn, photo: t.photo?.startsWith('http') ? undefined : t.photo });
+      if (t.shared) remote.setThoughtShared(t.id, true);
+    }
   },
 
   resetDemo() {

@@ -18,6 +18,7 @@ import { ScoreRow } from '@/components/ScoreRow';
 import { api, type State } from '@/data/store';
 import { pickPhoto } from '@/features/photo/pickPhoto';
 import { JustMe } from '@/features/place/JustMe';
+import { removeWithUndo } from '@/features/undo/UndoBar';
 import { shortDate } from '@/lib/dates';
 import { heatText } from '@/lib/heat';
 import { neighborhoodById } from '@/lib/neighborhoods';
@@ -216,7 +217,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             icon={mine?.status === 'want' ? 'bookmark' : 'bookmark-outline'}
             label={mine?.status === 'want' ? 'On your list' : 'Save'}
             active={mine?.status === 'want'}
-            onPress={() => (mine?.status === 'want' ? api.removePlace(placeId) : api.wantToGo(placeId))}
+            onPress={() => (mine?.status === 'want' ? removeWithUndo(placeId, place.name) : api.wantToGo(placeId))}
           />
         )}
         <Action icon="directions" label="Directions" onPress={directions} />
