@@ -14,6 +14,9 @@ let pending: MapRequest | null = null;
 export function openOnMap(request: MapRequest): void {
   if (listeners.size) for (const l of listeners) l(request);
   else pending = request;
+  // From a screen above the tabs (a friend's page), go back down to them first: navigating
+  // from there would push a second set of tabs, with a fresh map that never hears this.
+  if (router.canDismiss()) router.dismissAll();
   router.navigate('/');
 }
 
