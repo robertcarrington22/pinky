@@ -1,4 +1,4 @@
-# Place data: what a place is, and where we learn it (proposal, Oct 19, 2026)
+# Place data: what a place is, and where we learn it (Oct 19, 2026)
 
 Robert asked for "gentle features": more description of a place, better search, more info (price, category, cuisine), and to "think deeply about the best data". This is the data plan behind proposals 1–3 on the dev board. Nothing here is built; 3b and 3c need his call.
 
@@ -9,6 +9,30 @@ Robert asked for "gentle features": more description of a place, better search, 
 - **Also dropped by the extract:** website, phone, Instagram, and Foursquare's `date_closed` and `date_refreshed` (the local cache, `scripts/fsq/out/nyc_raw.parquet`, kept only id, name, lat, lng, address, labels; a fresh download is needed).
 - **Verified facts:** `place_facts` (migration `*_ai_fast_path.sql`), built for Pinky+: hours, price per person (all-in), walk-in or book, vibe, known_for (our words, ≤160 chars), good_for, closed, sources, checked_on. Service role only today.
 - **Pinky's own:** your and friends' scores and shared notes; the community score (`leaderboard_city`).
+
+## Robert's call (Oct 19): no money on data for now; try OpenStreetMap
+
+So 3b (our paid researcher for every place) and 3e (Foursquare's paid details) are on hold. The free plan is 3a (Foursquare's cuisine, which we already have) plus OpenStreetMap for facts, and 3c (Apple's card) with a later build.
+
+**OpenStreetMap in New York, measured Oct 19** (Overpass, the five boroughs' box, amenity restaurant, cafe, bar, pub, fast food, ice cream, beer garden):
+
+| Tag | Places | Share |
+|---|---|---|
+| food and drink places in OSM | 20,268 | |
+| cuisine | 14,735 | 73% |
+| opening_hours | 9,946 | 49% |
+| phone | 10,788 | 53% |
+| website | 9,583 | 47% |
+| takeaway | 6,336 | 31% |
+| outdoor_seating | 3,597 | 18% |
+| wheelchair | 2,451 | 12% |
+| diet:vegetarian | 829 | 4% |
+| reservation | 724 | 4% |
+| description | 209 | 1% |
+
+So OSM knows about a fifth as many places as Foursquare (105,000), but for the ones it knows, it often has **hours** (about 10,000 places) and **outdoor seating**. It has almost no price, booking or description. Good for: "open now / open late", hours on the card, outdoor seating, takeaway, vegetarian where tagged. Not for: price, a one-line description.
+
+**How to use it cleanly (ODbL):** keep OSM in its own table (`osm_places`: osm id, name, location, the tags above, fetched date), matched to our places at read time by name and distance (under ~60 m). Show it with "© OpenStreetMap contributors" (the support page already credits OSM). Don't copy OSM values into `pois` or `places`; if the matched table is ever a derivative database, we'd share that table under ODbL, which is fine (it's public facts, no user data). Refresh monthly from a planet extract or Overpass.
 
 ## The plan: layers, each doing what it's best at
 
