@@ -68,7 +68,7 @@ export function useCitySearch(query: string, near: LatLng): { results: Poi[]; lo
 }
 
 /** Drop city results that are already one of your places (same name, same spot). */
-export function withoutMine(results: Poi[], mine: { name: string; coord: LatLng }[]): Poi[] {
+export function withoutMine<T extends Poi>(results: T[], mine: { name: string; coord: LatLng }[]): T[] {
   const lower = (s: string) => s.toLowerCase();
   return results.filter((r) => !mine.some((m) => lower(m.name) === lower(r.name) && distanceM(m.coord, r.coord) < 60));
 }

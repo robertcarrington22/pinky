@@ -1,6 +1,6 @@
 // What the sheet shows for each lens when nothing is selected.
 import { useMemo } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/Text';
 import { Avatar } from '@/components/Avatar';
@@ -9,9 +9,15 @@ import { PlaceRow } from '@/components/PlaceRow';
 import type { State } from '@/data/store';
 import { monthName, shortDate } from '@/lib/dates';
 import type { MapItem } from '@/lib/lens';
-import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
+import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { highlight, searchPeople, searchPlaces } from '@/lib/search';
 import { useCitySearch, withoutMine } from '@/data/citySearch';
+import { usePlaceDetails } from '@/data/details';
+import { useDirectorySearch } from '@/data/directorySearch';
+import { CITY } from '@/lib/city';
+import { hoursAt, hoursLine, openLate, parseHours, whenIn } from '@/lib/hours';
+import { kindLabel } from '@/lib/kinds';
+import { fitsType, isStructured, parseQuery, withoutTag, type Query } from '@/lib/query';
 import { heat } from '@/lib/heat';
 import { formatScore } from '@/lib/score';
 import { formatMiles } from '@/lib/list';
@@ -20,8 +26,8 @@ import type { FriendPick } from '@/lib/picks';
 import { overlap } from '@/lib/taste';
 import { count } from '@/lib/words';
 import { scoresFor } from '@/lib/lens';
-import type { LatLng, Person, Place } from '@/lib/types';
-import { categoryColor, fonts, radius, usePalette } from '@/theme';
+import type { LatLng, Neighborhood, Person, Place } from '@/lib/types';
+import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 import { api } from '@/data/store';
 import { removeWithUndo } from '@/features/undo/UndoBar';
@@ -415,6 +421,7 @@ export function SearchResults({
   onSelect,
   onPickCity,
   onSelectPerson,
+  onChangeQuery,
 }: {
   s: State;
   query: string;
@@ -422,6 +429,33 @@ export function SearchResults({
   onSelect: Select;
   onPickCity: (poi: Poi) => void;
   /** Open a friend's map over yours. */
+  onSelectPerson: (personId: string) => void;
+  /** Change what's in the search box (tapping a tag off). */
+  onChangeQuery?: (q: string) => void;
+}) {
+  const friendsList = useMemo(() => s.people.filter((x) => x.id !== s.meId), [s.people, s.meId]);
+  const understood = useMemo(() => parseQuery(query, { hoods: NEIGHBORHOODS, people: friendsList }), [query, friendsList]);
+  // More than a name ("ramen east village sam open late"): filter by what it understood.
+  if (isStructured(understood)) {
+    return <UnderstoodResults s={s} raw={query} q={understood} near={near} onSelect={onSelect} onPickCity={onPickCity} onChangeQuery={onChangeQuery} />;
+  }
+  return <NameResults s={s} query={query} near={near} onSelect={onSelect} onPickCity={onPickCity} onSelectPerson={onSelectPerson} />;
+}
+
+/** Search by a name or your own words: friends, your places, friends' places, then the city. */
+function NameResults({
+  s,
+  query,
+  near,
+  onSelect,
+  onPickCity,
+  onSelectPerson,
+}: {
+  s: State;
+  query: string;
+  near: LatLng;
+  onSelect: Select;
+  onPickCity: (poi: Poi) => void;
   onSelectPerson: (personId: string) => void;
 }) {
   const p = usePalette();
@@ -535,7 +569,170 @@ export function SearchResults({
   );
 }
 
+/**
+ * The search understood more than a name: tags for what it read (tap one off), then your places,
+ * what friends loved, and the city, each filtered by kind, neighborhood, friend and hours.
+ * Hours come from OpenStreetMap where it has them; a place with unknown hours stays, after the rest.
+ */
+function UnderstoodResults({
+  s,
+  raw,
+  q,
+  near,
+  onSelect,
+  onPickCity,
+  onChangeQuery,
+}: {
+  s: State;
+  raw: string;
+  q: Query<Neighborhood, Person>;
+  near: LatLng;
+  onSelect: Select;
+  onPickCity: (poi: Poi) => void;
+  onChangeQuery?: (q: string) => void;
+}) {
+  const p = usePalette();
+  const now = whenIn(new Date(), CITY.timeZone);
+  const mine = useMemo(() => new Map(s.visits.filter((v) => v.userId === s.meId).map((v) => [v.placeId, v])), [s.visits, s.meId]);
+  // Friends' best score per place (only the named friend's, when there is one).
+  const theirs = useMemo(() => {
+    const best = new Map<string, { score: number; personId: string }>();
+    for (const v of s.visits) {
+      if (v.userId === s.meId || v.status !== 'been' || v.score === null) continue;
+      if (q.person && v.userId !== q.person.id) continue;
+      const cur = best.get(v.placeId);
+      if (!cur || v.score > cur.score) best.set(v.placeId, { score: v.score, personId: v.userId });
+    }
+    return best;
+  }, [s.visits, s.meId, q.person]);
+  const candidates = useMemo(
+    () => [...new Set([...mine.keys(), ...theirs.keys()])].map((id) => s.places.get(id)).filter((pl): pl is Place => !!pl),
+    [mine, theirs, s.places],
+  );
+  const details = usePlaceDetails(candidates.map((pl) => ({ key: pl.id, name: pl.name, coord: pl.coord, category: pl.category })));
+
+  const text = q.text.toLowerCase();
+  const myWords = (placeId: string) => s.thoughts.filter((t) => t.userId === s.meId && t.placeId === placeId).map((t) => t.body.toLowerCase()).join(' ');
+  const inHood = (pl: Place) => !q.hood || pl.neighborhoodId === q.hood.id || neighborhoodById(pl.neighborhoodId)?.area === q.hood.name;
+  /** 2 open as asked, 0 unknown hours, -1 known closed then. */
+  const whenFit = (hours?: string) => {
+    if (!q.when) return 1;
+    const w = parseHours(hours);
+    if (!w) return 0;
+    return (q.when === 'now' ? hoursAt(w, now).open : openLate(w, now.day)) ? 2 : -1;
+  };
+  const keep = (pl: Place) =>
+    (!q.type || fitsType(q.type, pl, details.get(pl.id)?.detail)) &&
+    inHood(pl) &&
+    (!text || pl.name.toLowerCase().includes(text) || myWords(pl.id).includes(text)) &&
+    whenFit(details.get(pl.id)?.hours) >= 0;
+  // Yours (been or on your list; with a friend named, only where they went too), then the rest.
+  const yours = candidates
+    .filter((pl) => mine.has(pl.id) && (!q.person || theirs.has(pl.id)))
+    .filter(keep)
+    .sort((a, b) => whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || (mine.get(b.id)?.score ?? -1) - (mine.get(a.id)?.score ?? -1));
+  const loved = candidates
+    .filter((pl) => !mine.has(pl.id) && theirs.has(pl.id))
+    .filter(keep)
+    .sort((a, b) => whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || theirs.get(b.id)!.score - theirs.get(a.id)!.score);
+
+  // The city: not when you asked about a friend (that's about their map).
+  const city = useDirectorySearch(q.person ? null : { text: q.text, type: q.type, near: q.hood?.center ?? near, radiusM: q.hood ? 1300 : 3000 });
+  const shownIds = [...yours, ...loved];
+  const cityHits = withoutMine(city.results, shownIds)
+    .filter((h) => whenFit(h.hours) >= 0)
+    .sort((a, b) => whenFit(b.hours) - whenFit(a.hours));
+
+  const describe = (detail: string | undefined, pl: { kind?: Place['kind']; category: Place['category'] }, hood?: string, hours?: string) => {
+    const w = parseHours(hours);
+    return [detail ?? kindLabel(pl.kind, pl.category, categoryLabel), hood, w ? hoursLine(w, now) : null].filter(Boolean).join(' · ');
+  };
+  const name = (id: string) => s.people.find((x) => x.id === id)?.name ?? '';
+  const where = q.hood?.name ?? CITY.name;
+
+  return (
+    <View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tags} keyboardShouldPersistTaps="handled">
+        {q.tags.map((t) => (
+          <Pressable
+            key={`${t.kind}:${t.phrase}`}
+            onPress={() => onChangeQuery?.(withoutTag(raw, t))}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.label}. Tap to remove.`}
+            style={({ pressed }) => [styles.tag, { backgroundColor: p.ink, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Text style={[styles.tagText, { color: p.bg }]}>{t.label}</Text>
+            <Icon name="close" size={13} color={p.bg} />
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      {yours.length > 0 && <SectionLabel>Yours</SectionLabel>}
+      {yours.slice(0, 8).map((pl) => {
+        const v = mine.get(pl.id)!;
+        const d = details.get(pl.id);
+        const hood = neighborhoodById(pl.neighborhoodId)?.name;
+        return (
+          <PlaceRow
+            key={pl.id}
+            place={pl}
+            hollow={v.status === 'want'}
+            trailing={v.status === 'been' ? v.score : undefined}
+            subtitle={[describe(d?.detail, pl, hood, d?.hours), q.person && theirs.has(pl.id) ? `${q.person.name} went too` : v.status === 'want' ? 'on your list' : null].filter(Boolean).join(' · ')}
+            onPress={() => onSelect(pl.id)}
+          />
+        );
+      })}
+
+      {loved.length > 0 && <SectionLabel>{q.person ? `${q.person.name}’s` : 'Friends loved'}</SectionLabel>}
+      {loved.slice(0, 8).map((pl) => {
+        const b = theirs.get(pl.id)!;
+        const d = details.get(pl.id);
+        return (
+          <PlaceRow
+            key={pl.id}
+            place={pl}
+            trailing={b.score}
+            subtitle={[`${name(b.personId)}’s ${formatScore(b.score)}`, describe(d?.detail, pl, neighborhoodById(pl.neighborhoodId)?.name, d?.hours)].join(' · ')}
+            onPress={() => onSelect(pl.id)}
+          />
+        );
+      })}
+
+      {!q.person && (
+        <View style={styles.cityHead}>
+          <SectionLabel>{`In ${where}`}</SectionLabel>
+          {city.loading && <ActivityIndicator size="small" color={p.ink3} style={{ marginTop: 12, marginRight: 16 }} />}
+        </View>
+      )}
+      {cityHits.slice(0, 15).map((h) => (
+        <Suggestion
+          key={h.id}
+          name={h.name}
+          category={h.category}
+          kind={h.kind}
+          query={q.text}
+          meta={[describe(h.detail, h, neighborhoodAt(h.coord)?.name, h.hours), formatMiles(h.distanceM)].filter(Boolean).join(' · ')}
+          trailing={<Icon name="plus-circle-outline" size={22} color={p.accent} />}
+          onPress={() => onPickCity(h)}
+        />
+      ))}
+
+      {yours.length === 0 && loved.length === 0 && cityHits.length === 0 && !city.loading && (
+        <Empty>Nothing for that yet. Take a tag off, or try fewer words.</Empty>
+      )}
+      {q.when && (
+        <Text style={[styles.osm, { color: p.ink3 }]}>Hours © OpenStreetMap contributors, where it has them; places with unknown hours come last.</Text>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  tags: { paddingHorizontal: 16, gap: 8, paddingTop: 4, paddingBottom: 4 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingLeft: 12, paddingRight: 9, borderRadius: radius.pill },
+  tagText: { fontSize: 13.5 },
+  osm: { fontSize: 11, paddingHorizontal: 16, paddingTop: 14 },
   pickSave: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   listButton: {

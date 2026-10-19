@@ -730,6 +730,7 @@ export default function MapScreen() {
                 select(id);
               }}
               onSelectPerson={(id) => showPerson(id)}
+              onChangeQuery={setQuery}
               onPickCity={(poi) => {
                 // A place from the city search: open the add sheet with it already picked.
                 Keyboard.dismiss();

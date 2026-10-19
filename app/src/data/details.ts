@@ -82,11 +82,14 @@ export function usePlaceDetails(asks: DetailsAsk[]): Map<string, PlaceDetails> {
   const [, bump] = useState(0);
   const keys = asks.map((a) => a.key).join('|');
   useEffect(() => {
-    const need = asks.filter((a) => !cache.has(a.key) && !inFlight.has(a.key)).slice(0, 60);
+    const need = asks.filter((a) => !cache.has(a.key) && !inFlight.has(a.key));
     if (need.length === 0) return;
     let live = true;
-    const p = fetchDetails(need)
-      .catch(() => undefined)
+    // The RPC takes 60 at a time.
+    const batches: DetailsAsk[][] = [];
+    for (let i = 0; i < need.length; i += 60) batches.push(need.slice(i, i + 60));
+    const p = Promise.all(batches.map((b) => fetchDetails(b).catch(() => undefined)))
+      .then(() => undefined)
       .finally(() => {
         for (const a of need) inFlight.delete(a.key);
         if (live) bump((n) => n + 1);

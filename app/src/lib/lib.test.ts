@@ -24,6 +24,7 @@ import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
 import { putBack, takePlace } from './undo.ts';
 import { PICK_SCORE, friendsPicks } from './picks.ts';
+import { fitsType, parseQuery, withoutTag } from './query.ts';
 import { clock, hoursAt, hoursLine, openLate, parseHours, whenIn } from './hours.ts';
 import { bestFirst, fromMapsLink, hoodMentioned, namesInCaption, parseShared, savedNote, sourceOf } from './shared.ts';
 import { count } from './words.ts';
@@ -946,6 +947,59 @@ describe('opening hours (OpenStreetMap)', () => {
   it('reads the time in the city, not on the phone', () => {
     // 2026-10-20 03:30 UTC is Monday 11:30 PM in New York.
     assert.deepEqual(whenIn(new Date('2026-10-20T03:30:00Z'), 'America/New_York'), { day: 0, minute: 23 * 60 + 30 });
+  });
+});
+
+describe('a search that understands how you ask', () => {
+  const hoods = [{ name: 'Village' }, { name: 'East Village' }, { name: 'Williamsburg' }, { name: 'Chelsea' }];
+  const people = [{ name: 'Sam' }, { name: 'Priya' }];
+  const read = (q: string) => parseQuery(q, { hoods, people });
+  it('reads a whole thought', () => {
+    const q = read('ramen east village sam open late');
+    assert.equal(q.type?.label, 'Ramen');
+    assert.equal(q.hood?.name, 'East Village');
+    assert.equal(q.person?.name, 'Sam');
+    assert.equal(q.when, 'late');
+    assert.equal(q.text, '');
+    assert.deepEqual(q.tags.map((t) => t.label), ['Open late', 'East Village', 'Sam', 'Ramen']);
+  });
+  it('leaves a name alone', () => {
+    const q = read('lilia');
+    assert.equal(q.tags.length, 0);
+    assert.equal(q.text, 'lilia');
+  });
+  it('keeps the rest of a name next to a type', () => {
+    const q = read("Joe's Pizza");
+    assert.equal(q.type?.label, 'Pizza');
+    assert.equal(q.text, "joe's");
+  });
+  it('reads "that ramen place in the East Village Sam liked"', () => {
+    const q = read('that ramen place in the East Village Sam liked');
+    assert.equal(q.type?.label, 'Ramen');
+    assert.equal(q.hood?.name, 'East Village');
+    assert.equal(q.person?.name, "Sam");
+    assert.equal(q.text, '');
+  });
+  it('knows cuisines and the longest phrase', () => {
+    assert.equal(read('natural wine williamsburg').type?.label, 'Wine');
+    assert.equal(read('korean bbq').type?.label, 'Korean BBQ');
+    assert.equal(read('italian in chelsea').type?.label, 'Italian');
+    assert.equal(read("priya's thai").person?.name, 'Priya');
+  });
+  it('fits a type by the directory or the name, whole words only', () => {
+    const ramen = read('ramen').type!;
+    assert.equal(fitsType(ramen, { name: 'Ivan Ramen', category: 'food' }, 'Japanese'), true);
+    assert.equal(fitsType(ramen, { name: 'Minca', category: 'food' }, 'Ramen'), true);
+    assert.equal(fitsType(ramen, { name: 'Lilia', category: 'food' }, 'Italian'), false);
+    const art = read('art').type!;
+    assert.equal(fitsType(art, { name: 'Martini Bar', category: 'bar' }), false);
+    const thai = read('thai').type!;
+    assert.equal(fitsType(thai, { name: 'Thai Diner', category: 'food' }), true);
+    assert.equal(fitsType(read('bars').type!, { name: 'Attaboy', category: 'bar' }), true);
+  });
+  it('takes a tag back off', () => {
+    const q = read('ramen east village open late');
+    assert.equal(withoutTag('ramen east village open late', q.tags.find((t) => t.kind === 'when')!), 'ramen east village');
   });
 });
 
