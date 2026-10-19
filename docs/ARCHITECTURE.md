@@ -3,8 +3,8 @@
 What runs where, who is trusted, and exactly what each kind of person can see. Kept short and
 true: when a migration, RPC or edge function changes what crosses a boundary, update this file
 and [SECURITY.md](SECURITY.md) in the same change. Last checked against the live project
-(`trtxtjilbucfbscdftej`) on Oct 19, 2026, at migration `only_me_privacy`; rows marked
-**(branch)** describe `claude/system-design` (migrations 033 and 034), not yet live.
+(`trtxtjilbucfbscdftej`) on Oct 19, 2026, at migration `privacy_fixes` (033, live). Marks of
+**(branch)** now mean only migration 034 and the new sync in the app, not yet live.
 
 ## Components and trust boundaries
 
