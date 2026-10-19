@@ -219,13 +219,28 @@ const THOUGHTS: ThoughtRow[] = [
   ['gantry', '2026-09-13', 'Pepsi sign + whole skyline. Took the ferry back, best $4.'],
 ];
 
-export const SEED_THOUGHTS: Thought[] = THOUGHTS.map(([placeId, visitedOn, body, shared], i) => ({
-  id: `t${i + 1}`,
-  userId: ME,
-  placeId,
-  visitedOn,
-  body,
-  shared: shared ?? false,
-}));
+// What friends chose to share about their visits (shared notes are all friends ever see),
+// dated on the day of that visit.
+const FRIEND_NOTES: [userId: string, placeId: string, body: string][] = [
+  ['priya', 'bemelmans', 'Go at 5:30, before the piano and the line. A martini, the murals, done.'],
+  ['priya', 'viacarota', 'No reservations. Put your name down, walk the block, come back for the cacio e pepe.'],
+  ['priya', 'princest', 'The pepperoni square is the one. Everything else is fine.'],
+  ['mo', 'lucali', 'BYOB and cash only. Get there at 5 to put your name in, and they call you.'],
+  ['mo', 'grumpygp', 'Quiet in the back room before 10. Best pour-over in Greenpoint.'],
+  ['sam', 'nanxiang', 'Soup dumplings, obviously. Worth the 7 train.'],
+  ['sam', 'difara', 'Get the square slice and be patient. Cash.'],
+];
+
+export const SEED_THOUGHTS: Thought[] = [
+  ...THOUGHTS.map(([placeId, visitedOn, body, shared], i) => ({
+    id: `t${i + 1}`,
+    userId: ME,
+    placeId,
+    visitedOn,
+    body,
+    shared: shared ?? false,
+  })),
+  ...FRIEND_NOTES.map(([userId, placeId, body], i) => ({ id: `f${i + 1}`, userId, placeId, visitedOn: friendDay(userId, placeId), body, shared: true })),
+];
 
 export const MOVED_IN = '2026-06-07';

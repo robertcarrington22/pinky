@@ -1,7 +1,7 @@
 // The place card: the name and your score as the headline (the score in its temperature,
 // following the slider as you slide), how many times you've been, three plain actions,
 // photos of the place (yours and friends' shared ones), then your visits: a photo beside
-// your words, dated. Then the friends who went.
+// your words, dated. Then the friends who went, with what they shared.
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
@@ -12,15 +12,17 @@ import { Avatar } from '@/components/Avatar';
 import { CloseButton } from '@/components/CloseButton';
 import { Icon, type IconName } from '@/components/Glyph';
 import { Photo } from '@/components/Photo';
-import { Postmark, Quote, ScoreChip } from '@/components/Signature';
+import { Postmark, Quote } from '@/components/Signature';
 import { SheetInput } from '@/components/SheetInput';
 import { ScoreRow } from '@/components/ScoreRow';
 import { api, type State } from '@/data/store';
 import { pickPhoto } from '@/features/photo/pickPhoto';
+import { FriendsWent } from '@/features/place/FriendsWent';
 import { JustMe } from '@/features/place/JustMe';
 import { removeWithUndo } from '@/features/undo/UndoBar';
 import { shortDate } from '@/lib/dates';
 import { heatText } from '@/lib/heat';
+import { friendsAt } from '@/lib/home';
 import { neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore, scoreWord } from '@/lib/score';
 import { referText } from '@/lib/share';
@@ -297,19 +299,8 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
       {others.length > 0 && (
         <>
           <SectionLabel>Friends who went</SectionLabel>
-          <View style={styles.friends}>
-            {others.map((v) => {
-              const person = s.people.find((x) => x.id === v.userId);
-              if (!person) return null;
-              return (
-                <View key={v.userId} style={styles.friend}>
-                  <Avatar person={person} size={30} />
-                  <Text style={[styles.friendName, { color: p.ink }]}>{person.name}</Text>
-                  <ScoreChip score={v.score} size="sm" />
-                </View>
-              );
-            })}
-          </View>
+          {/* What each friend shared here, and a tap to their page (the same block as Home's). */}
+          <FriendsWent takes={friendsAt(placeId, s.meId, s.visits, s.thoughts, s.people)} now={new Date()} inset={16} />
         </>
       )}
     </View>
@@ -417,7 +408,4 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   body: { marginTop: 6, fontSize: 18, lineHeight: 25 },
-  friends: { paddingHorizontal: 16, gap: 10 },
-  friend: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  friendName: { flex: 1, fontSize: 15.5, fontWeight: '500' },
 });

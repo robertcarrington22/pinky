@@ -21,6 +21,7 @@ import { Text } from '@/components/Text';
 import { PAYWALL_ON, PLUS_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
 import { openOnMap } from '@/features/map/openOnMap';
+import { FriendsWent } from '@/features/place/FriendsWent';
 import { Paywall } from '@/features/plus/Paywall';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { monthName, shortDate, weekLabel } from '@/lib/dates';
@@ -166,24 +167,7 @@ function FriendsHere({ takes, placeId, now }: { takes: FriendTake[]; placeId: st
   return (
     <View style={styles.here}>
       {takes.length === 0 && <Text style={[styles.hereNone, { color: p.ink2 }]}>No friends have been yet.</Text>}
-      {takes.map((t) => (
-        <View key={t.person.id} style={styles.take}>
-          <View style={styles.takeHead}>
-            <Avatar person={t.person} size={28} />
-            <Text style={[styles.takeName, { color: p.ink }]}>{t.person.name}</Text>
-            <ScoreChip score={t.score} size="sm" />
-          </View>
-          {t.notes.map((n) => (
-            <View key={n.id} style={styles.takeNote}>
-              {n.photo && <Photo uri={n.photo} size={64} />}
-              <View style={{ flex: 1 }}>
-                {n.body ? <Quote style={styles.takeQuote}>{n.body}</Quote> : null}
-                <Postmark>{weekLabel(n.on, now)}</Postmark>
-              </View>
-            </View>
-          ))}
-        </View>
-      ))}
+      <FriendsWent takes={takes} now={now} />
       <Pressable onPress={() => openOnMap({ place: placeId })} hitSlop={8} style={styles.hereOpen} accessibilityRole="button">
         <Text style={[styles.rowLink, { color: p.ink }]}>Open on map</Text>
         <Icon name="chevron-right" size={18} color={p.ink3} />
@@ -615,11 +599,6 @@ const styles = StyleSheet.create({
   facesText: { fontSize: 12.5, marginLeft: 8 },
   here: { marginTop: 12, gap: 14 },
   hereNone: { fontSize: 14 },
-  take: { gap: 8 },
-  takeHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  takeName: { flex: 1, fontSize: 15, fontWeight: '500' },
-  takeNote: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingLeft: 38 },
-  takeQuote: { fontSize: 16, lineHeight: 22, marginBottom: 2 },
   hereOpen: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   version: { textAlign: 'center', fontSize: 12, marginTop: 36 },
   empty: { paddingHorizontal: 20 },
