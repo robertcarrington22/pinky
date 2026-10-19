@@ -2,9 +2,10 @@
 // they love that you haven't tried (save any of it to your list in one tap) and where
 // you both went. Their scores are the chips; yours is in words. Never dated finer than
 // a week (nothing here is dated at all). Live app: ··· at the top reports or blocks them.
+// Been to one of theirs already? "Been?" scores it right in the row, without leaving.
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,12 +13,13 @@ import { Avatar } from '@/components/Avatar';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Glyph';
 import { PlaceRow } from '@/components/PlaceRow';
+import { ScoreRow } from '@/components/ScoreRow';
 import { Text } from '@/components/Text';
 import { LIVE } from '@/data/live/config';
 import { api, useStore } from '@/data/store';
 import { personMenu } from '@/features/friends/personMenu';
 import { openOnMap } from '@/features/map/openOnMap';
-import { removeWithUndo } from '@/features/undo/UndoBar';
+import { offerUndo, removeWithUndo } from '@/features/undo/UndoBar';
 import { Empty, SectionLabel } from '@/features/sheet/ui';
 import { scoresFor } from '@/lib/lens';
 import { neighborhoodById } from '@/lib/neighborhoods';
@@ -35,6 +37,8 @@ export default function Friend() {
   const places = useStore((s) => s.places);
   const visits = useStore((s) => s.visits);
   const person = people.find((x) => x.id === id);
+  // The row you're scoring ("Been?"), if any.
+  const [scoring, setScoring] = useState<string | null>(null);
 
   const view = useMemo(() => {
     const mine = new Map(visits.filter((v) => v.userId === meId).map((v) => [v.placeId, v]));
@@ -59,6 +63,21 @@ export default function Friend() {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
     if (view.listed.has(placeId)) removeWithUndo(placeId, places.get(placeId)?.name ?? 'It');
     else api.wantToGo(placeId);
+  };
+
+  // "Been?": a place of theirs you've already been to joins your map with your score, and
+  // moves down to "You both went". Undo puts it back as it was (on your list, or not).
+  const scoreIt = (placeId: string, score: number | null) => {
+    if (score === null) return;
+    const wasListed = view.listed.has(placeId);
+    api.rescore(placeId, score);
+    setScoring(null);
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const name = places.get(placeId)?.name ?? 'It';
+    offerUndo(`${name} is on your map: ${formatScore(score)}.`, () => {
+      api.removePlace(placeId);
+      if (wasListed) api.wantToGo(placeId);
+    });
   };
 
   return (
@@ -106,25 +125,45 @@ export default function Friend() {
       {view.loves.length === 0 && <Empty>You&apos;ve been everywhere {person.name} loves.</Empty>}
       {view.loves.slice(0, 15).map((v) => {
         const on = view.listed.has(v.placeId);
+        const open = scoring === v.placeId;
         return (
-          <PlaceRow
-            key={v.placeId}
-            place={places.get(v.placeId)!}
-            trailing={v.score}
-            onPress={() => showOnMap(v.placeId)}
-            accessory={
-              <Pressable
-                onPress={() => toggleList(v.placeId)}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={on ? 'On your list. Tap to remove.' : 'Add to your list'}
-                style={[styles.save, on ? { backgroundColor: p.ink } : { borderColor: p.hairline, borderWidth: StyleSheet.hairlineWidth }]}
-              >
-                <Icon name={on ? 'bookmark' : 'bookmark-outline'} size={16} color={on ? p.bg : p.ink} />
-              </Pressable>
-            }
-          />
+          <View key={v.placeId}>
+            <PlaceRow
+              place={places.get(v.placeId)!}
+              trailing={v.score}
+              onPress={() => showOnMap(v.placeId)}
+              accessory={
+                <View style={styles.accessories}>
+                  <Pressable
+                    onPress={() => setScoring(open ? null : v.placeId)}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: open }}
+                    accessibilityLabel={`Been to ${places.get(v.placeId)?.name}? Score it`}
+                    style={[styles.been, open ? { backgroundColor: p.ink } : { borderColor: p.hairline, borderWidth: StyleSheet.hairlineWidth }]}
+                  >
+                    <Text style={[styles.beenText, { color: open ? p.bg : p.ink }]}>Been?</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => toggleList(v.placeId)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={on ? 'On your list. Tap to remove.' : 'Add to your list'}
+                    style={[styles.save, on ? { backgroundColor: p.ink } : { borderColor: p.hairline, borderWidth: StyleSheet.hairlineWidth }]}
+                  >
+                    <Icon name={on ? 'bookmark' : 'bookmark-outline'} size={16} color={on ? p.bg : p.ink} />
+                  </Pressable>
+                </View>
+              }
+            />
+            {open && (
+              <View style={[styles.scoreBox, { backgroundColor: p.fill }]}>
+                <Text style={[styles.scoreAsk, { color: p.ink }]}>How was it?</Text>
+                <ScoreRow value={undefined} compact onCommit={(s) => scoreIt(v.placeId, s)} />
+              </View>
+            )}
+          </View>
         );
       })}
 
@@ -155,4 +194,9 @@ const styles = StyleSheet.create({
   mapButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: radius.pill, marginTop: 18 },
   mapButtonText: { fontSize: 16 },
   save: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
+  accessories: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  been: { height: 32, paddingHorizontal: 11, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  beenText: { fontSize: 13.5 },
+  scoreBox: { marginLeft: 66, marginRight: 16, marginBottom: 8, padding: 12, borderRadius: radius.md, gap: 8 },
+  scoreAsk: { fontSize: 15 },
 });
