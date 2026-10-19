@@ -17,6 +17,21 @@ export type SyncResult = 'ok' | 'offline' | 'signedOut' | 'noProfile';
 export type ProfileRow = { id: string; handle: string; display_name: string; color: number; avatar_url?: string | null; moved_in_on?: string | null };
 export const PROFILE_COLUMNS = 'id, handle, display_name, color, avatar_url';
 
+/** sync_visits and sync_thoughts rows (supabase/migrations/*_privacy_fixes.sql). */
+type VisitRow = {
+  user_id: string;
+  place_id: string;
+  status: Visit['status'];
+  score: number | string | null;
+  visit_count: number;
+  first_visited_on: string | null;
+  updated_at: string;
+  listed_on: string | null;
+  checked_off_on: string | null;
+  only_me: boolean;
+};
+type ThoughtRow = { id: string; user_id: string; place_id: string; visited_on: string; body: string; shared: boolean; photo_path: string | null; created_at: string };
+
 const PHOTO_LINK_SECONDS = 60 * 60 * 24 * 7;
 
 // Profile pictures: storage path -> a signed link (or, right after you pick one, the photo
@@ -57,17 +72,18 @@ export async function refresh(): Promise<SyncResult> {
   const ids = [me, ...following];
   const others = [...new Set([...following, ...askers])];
 
+  // Visits and notes come through sync_visits / sync_thoughts: the same row rules, and other
+  // people's dates only to the week (their exact dates aren't readable; docs/SECURITY.md S-06).
   const [profs, visitRows, thoughtRows] = await Promise.all([
     others.length ? supabase.from('profiles').select(PROFILE_COLUMNS).in('id', others) : Promise.resolve({ data: [] as ProfileRow[], error: null }),
-    supabase
-      .from('visits')
-      .select('user_id, place_id, status, score, visit_count, first_visited_on, updated_at, listed_on, checked_off_on, only_me')
-      .in('user_id', ids),
-    supabase.from('thoughts').select('id, user_id, place_id, visited_on, body, shared, photo_path, created_at').in('user_id', ids).order('created_at'),
+    supabase.rpc('sync_visits', { p_users: ids }),
+    supabase.rpc('sync_thoughts', { p_users: ids }),
   ]);
   if (profs.error || visitRows.error || thoughtRows.error) return 'offline';
+  const vrows = (visitRows.data ?? []) as VisitRow[];
+  const trows = (thoughtRows.data ?? []) as ThoughtRow[];
 
-  const placeIds = [...new Set([...(visitRows.data ?? []).map((v) => v.place_id as string), ...(thoughtRows.data ?? []).map((t) => t.place_id as string)])];
+  const placeIds = [...new Set([...vrows.map((v) => v.place_id), ...trows.map((t) => t.place_id)])];
   const info = placeIds.length ? await supabase.rpc('places_info', { p_ids: placeIds }) : { data: [], error: null };
   if (info.error) return 'offline';
 
@@ -78,7 +94,7 @@ export async function refresh(): Promise<SyncResult> {
     places.set(r.id, { id: r.id, name: r.name, category: r.category, kind, coord, address: r.address ?? undefined, neighborhoodId: neighborhoodAt(coord)?.id ?? 'unknown' });
   }
 
-  const visits: Visit[] = (visitRows.data ?? [])
+  const visits: Visit[] = vrows
     .filter((v) => places.has(v.place_id))
     .map((v) => ({
       userId: v.user_id,
@@ -95,13 +111,13 @@ export async function refresh(): Promise<SyncResult> {
 
   // Photos: keep the copy already on this phone; otherwise a private link that lasts a week.
   const before = new Map(getState().thoughts.map((t) => [t.id, t.photo]));
-  const needLinks = (thoughtRows.data ?? []).filter((t) => t.photo_path && !before.get(t.id)).map((t) => t.photo_path as string);
+  const needLinks = trows.filter((t) => t.photo_path && !before.get(t.id)).map((t) => t.photo_path!);
   const links = new Map<string, string>();
   if (needLinks.length) {
     const signed = await supabase.storage.from('photos').createSignedUrls(needLinks, PHOTO_LINK_SECONDS);
     for (const s of signed.data ?? []) if (s.path && s.signedUrl) links.set(s.path, s.signedUrl);
   }
-  const thoughts: Thought[] = (thoughtRows.data ?? [])
+  const thoughts: Thought[] = trows
     .filter((t) => places.has(t.place_id))
     .map((t) => {
       const photo = before.get(t.id) ?? (t.photo_path ? links.get(t.photo_path) : undefined);
