@@ -11,12 +11,13 @@ import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
 import { neighborhoodAt } from '@/lib/neighborhoods';
 import { rankScore, type Rater } from '@/lib/rank';
 import { clampScore } from '@/lib/score';
+import { addSend, answerSend, cleanNote, completeSends } from '@/lib/sends';
 import { putBack, takePlace, type Taken } from '@/lib/undo';
-import type { Category, LatLng, Person, Place, Thought, Visit } from '@/lib/types';
+import type { Category, LatLng, Person, Place, Send, Thought, Visit } from '@/lib/types';
 
 import { LIVE } from './live/config';
 import { remote } from './live/remote';
-import { ME, MOVED_IN, PEOPLE, PLACES, SEED_THOUGHTS, SEED_VISITS } from './seed';
+import { ME, MOVED_IN, PEOPLE, PLACES, SEED_SENDS, SEED_THOUGHTS, SEED_VISITS } from './seed';
 import { storage } from './storage';
 
 export type State = {
@@ -30,14 +31,21 @@ export type State = {
   /** Live only: people asking to follow you, and people you've asked. */
   requests?: Person[];
   requested?: string[];
+  /** Places sent between you and friends, both ways (lib/sends). */
+  sends?: Send[];
 };
 
 const KEY = LIVE ? 'pinky.live.v1' : 'places.mock.v1';
 /** How long an Undo is offered after taking something off your map. */
 export const UNDO_MS = 6000;
 const today = () => new Date().toISOString().slice(0, 10);
+/** The Monday of a date's week (sends are dated to the week, like the server's). */
+function weekOf(d: Date): string {
+  const day = (d.getUTCDay() + 6) % 7;
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)).toISOString().slice(0, 10);
+}
 
-export const EMPTY: State = { meId: '', people: [], places: new Map(), visits: [], thoughts: [], movedIn: null, requests: [], requested: [] };
+export const EMPTY: State = { meId: '', people: [], places: new Map(), visits: [], thoughts: [], movedIn: null, requests: [], requested: [], sends: [] };
 
 function initialLive(): State {
   const saved = storage.get(KEY);
@@ -62,11 +70,12 @@ function initial(): State {
     movedIn: MOVED_IN,
     requests: [],
     requested: [],
+    sends: SEED_SENDS,
   };
   const saved = storage.get(KEY);
   if (!saved) return base;
   try {
-    const s = JSON.parse(saved) as { places: Place[]; visits: Visit[]; thoughts: Thought[] };
+    const s = JSON.parse(saved) as { places: Place[]; visits: Visit[]; thoughts: Thought[]; sends?: Send[] };
     // Neighborhood ids come from the current shapes, so re-tag on load (ids change when the map is rebuilt).
     const places = s.places.map((p) => withKind({ ...p, neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
     // Saves from before the list existed have no list dates: borrow them from the seed.
@@ -78,7 +87,7 @@ function initial(): State {
       if (v.listedOn !== undefined) return v;
       return { ...v, listedOn: seed?.listedOn ?? null, checkedOffOn: seed?.checkedOffOn ?? null };
     });
-    return { ...base, places: new Map(places.map((p) => [p.id, p])), visits, thoughts: s.thoughts };
+    return { ...base, places: new Map(places.map((p) => [p.id, p])), visits, thoughts: s.thoughts, sends: s.sends ?? SEED_SENDS };
   } catch {
     return base;
   }
@@ -93,7 +102,7 @@ function commit(next: State) {
   const { places, ...rest } = next;
   storage.set(
     KEY,
-    JSON.stringify(LIVE ? { ...rest, places: [...places.values()] } : { places: [...places.values()], visits: next.visits, thoughts: next.thoughts }),
+    JSON.stringify(LIVE ? { ...rest, places: [...places.values()] } : { places: [...places.values()], visits: next.visits, thoughts: next.thoughts, sends: next.sends }),
   );
 }
 
@@ -193,7 +202,9 @@ export const api = {
     const thought: Thought | null =
       body || input.photo ? { id: uid('t'), userId: s.meId, placeId, visitedOn: today(), body, shared: false, ...(input.photo ? { photo: input.photo } : {}) } : null;
     const thoughts = thought ? [...s.thoughts, thought] : s.thoughts;
-    commit({ ...s, places, visits, thoughts });
+    const onlyMe = input.onlyMe ?? prev?.onlyMe ?? false;
+    const sends = been ? completeSends(s.sends ?? [], placeId, onlyMe) : s.sends;
+    commit({ ...s, places, visits, thoughts, sends });
     if (LIVE) {
       const place = places.get(placeId)!;
       remote.pinPlace({
@@ -232,6 +243,8 @@ export const api = {
         checkedOffOn: prev?.status === 'want' ? today() : (prev?.checkedOffOn ?? null),
         onlyMe: prev?.onlyMe ?? false,
       }),
+      // Scoring a place a friend sent you closes it (the server's trigger does the same).
+      sends: completeSends(s.sends ?? [], placeId, prev?.onlyMe ?? false),
     });
     if (LIVE) remote.updateVisit(placeId, { status: 'been', score: clampScore(score), visit_count: Math.max(1, prev?.visitCount ?? 0) });
   },
@@ -338,10 +351,31 @@ export const api = {
     }
   },
 
+  /** Send a place to a friend with a note; it lands on their Home. Again: the note changes. */
+  sendPlace(placeId: string, toId: string, note?: string) {
+    const s = state;
+    const other = s.people.find((x) => x.id === toId);
+    if (!other || toId === s.meId || !s.places.has(placeId)) return;
+    const message = cleanNote(note);
+    const send: Send = { id: uid('s'), fromMe: true, other, placeId, message, status: 'open', score: null, week: weekOf(new Date()) };
+    commit({ ...s, sends: addSend(s.sends ?? [], send) });
+    if (LIVE) remote.sendPlace({ placeId, to: toId, message });
+  },
+
+  /** "Add to your list" (yes: it goes on your list) or "Not for me". */
+  respondSend(id: string, yes: boolean) {
+    const s = state;
+    const send = s.sends?.find((x) => x.id === id);
+    if (!send || send.fromMe || send.status !== 'open') return;
+    commit({ ...s, sends: answerSend(s.sends ?? [], id, yes) });
+    if (yes) api.wantToGo(send.placeId);
+    if (LIVE) remote.respondSend(id, yes);
+  },
+
   resetDemo() {
     if (LIVE) return;
     storage.set(KEY, '');
-    commit({ ...initial(), visits: SEED_VISITS, thoughts: SEED_THOUGHTS, places: new Map(PLACES.map((p) => [p.id, p])) });
+    commit({ ...initial(), visits: SEED_VISITS, thoughts: SEED_THOUGHTS, sends: SEED_SENDS, places: new Map(PLACES.map((p) => [p.id, p])) });
   },
 };
 

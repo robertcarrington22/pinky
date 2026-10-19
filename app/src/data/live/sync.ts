@@ -6,7 +6,7 @@ import { AppState } from 'react-native';
 
 import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
 import { neighborhoodAt } from '@/lib/neighborhoods';
-import type { Category, Person, Place, Thought, Visit } from '@/lib/types';
+import type { Category, Person, Place, Send, Thought, Visit } from '@/lib/types';
 
 import { EMPTY, getState, replaceState } from '../store';
 import { supabase } from './client';
@@ -29,6 +29,26 @@ type VisitRow = {
   listed_on: string | null;
   checked_off_on: string | null;
   only_me: boolean;
+};
+/** my_sends rows (supabase/migrations/*_sends.sql): each send with its place and the friend. */
+type SendRow = {
+  id: string;
+  from_me: boolean;
+  other_id: string;
+  other_name: string;
+  other_handle: string;
+  other_color: number;
+  place_id: string;
+  place_name: string;
+  category: Category;
+  kind: string | null;
+  address: string | null;
+  lat: number;
+  lng: number;
+  message: string | null;
+  status: Send['status'] | 'expired';
+  score: number | string | null;
+  week: string;
 };
 type ThoughtRow = { id: string; user_id: string; place_id: string; visited_on: string; body: string; shared: boolean; photo_path: string | null; created_at: string };
 
@@ -74,12 +94,15 @@ export async function refresh(): Promise<SyncResult> {
 
   // Visits and notes come through sync_visits / sync_thoughts: the same row rules, and other
   // people's dates only to the week (their exact dates aren't readable; docs/SECURITY.md S-06).
-  const [profs, visitRows, thoughtRows] = await Promise.all([
+  const [profs, visitRows, thoughtRows, sendRows] = await Promise.all([
     others.length ? supabase.from('profiles').select(PROFILE_COLUMNS).in('id', others) : Promise.resolve({ data: [] as ProfileRow[], error: null }),
     supabase.rpc('sync_visits', { p_users: ids }),
     supabase.rpc('sync_thoughts', { p_users: ids }),
+    supabase.rpc('my_sends'),
   ]);
   if (profs.error || visitRows.error || thoughtRows.error) return 'offline';
+  // Sends are new (Oct 20, 2026): if the server doesn't have them yet, the rest still syncs.
+  const srows = (sendRows.error ? [] : (sendRows.data ?? [])) as SendRow[];
   const vrows = (visitRows.data ?? []) as VisitRow[];
   const trows = (thoughtRows.data ?? []) as ThoughtRow[];
 
@@ -88,11 +111,26 @@ export async function refresh(): Promise<SyncResult> {
   if (info.error) return 'offline';
 
   const places = new Map<string, Place>();
-  for (const r of (info.data ?? []) as { id: string; name: string; category: Category; kind: string | null; address: string | null; lat: number; lng: number }[]) {
+  const addPlace = (r: { id: string; name: string; category: Category; kind: string | null; address: string | null; lat: number; lng: number }) => {
     const coord = { latitude: r.lat, longitude: r.lng };
     const kind = r.kind && (KINDS as Record<string, { category: Category }>)[r.kind]?.category === r.category ? (r.kind as Kind) : kindFromName(r.name, r.category);
     places.set(r.id, { id: r.id, name: r.name, category: r.category, kind, coord, address: r.address ?? undefined, neighborhoodId: neighborhoodAt(coord)?.id ?? 'unknown' });
-  }
+  };
+  for (const r of (info.data ?? []) as Parameters<typeof addPlace>[0][]) addPlace(r);
+  // A place sent to you may be on nobody's map you can see yet: it comes with the send.
+  for (const r of srows) if (!places.has(r.place_id)) addPlace({ id: r.place_id, name: r.place_name, category: r.category, kind: r.kind, address: r.address, lat: r.lat, lng: r.lng });
+  const sends: Send[] = srows
+    .filter((r) => r.status !== 'expired')
+    .map((r) => ({
+      id: r.id,
+      fromMe: r.from_me,
+      other: { id: r.other_id, handle: r.other_handle, name: r.other_name, color: r.other_color },
+      placeId: r.place_id,
+      message: r.message,
+      status: r.status as Send['status'],
+      score: r.score === null ? null : Number(r.score),
+      week: r.week,
+    }));
 
   const visits: Visit[] = vrows
     .filter((v) => places.has(v.place_id))
@@ -129,7 +167,10 @@ export async function refresh(): Promise<SyncResult> {
   const people = [toPerson(prof.data as ProfileRow), ...following.map((id) => byId.get(id)).filter((p): p is Person => !!p)];
   const requests = askers.map((id) => byId.get(id)).filter((p): p is Person => !!p);
 
-  replaceState({ ...EMPTY, meId: me, people, places, visits, thoughts, movedIn: prof.data.moved_in_on ?? null, requests, requested });
+  // Friends' faces where we have them (their photo); the send's own row otherwise.
+  const known = new Map([...people, ...requests].map((x) => [x.id, x]));
+  for (const x of sends) x.other = known.get(x.other.id) ?? x.other;
+  replaceState({ ...EMPTY, meId: me, people, places, visits, thoughts, movedIn: prof.data.moved_in_on ?? null, requests, requested, sends });
   return 'ok';
 }
 

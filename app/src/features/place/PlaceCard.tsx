@@ -28,12 +28,14 @@ import { hoursAt, hoursLine, parseHours, whenIn } from '@/lib/hours';
 import { friendsAt } from '@/lib/home';
 import { neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore, scoreWord } from '@/lib/score';
+import { names, sentTo } from '@/lib/sends';
 import { goWithText, referText, thanksText } from '@/lib/share';
 import { kindLabel } from '@/lib/kinds';
 import { categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 import { SectionLabel } from '../sheet/ui';
 import { PhotoStrip } from './PhotoStrip';
+import { SendPlace } from './SendPlace';
 
 const success = () => {
   if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -105,6 +107,8 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
   const [was, setWas] = useState<number | null>(null);
   // Just checked off from your list: the score, and how many are left to try.
   const [checkedOff, setCheckedOff] = useState<{ score: number; left: number } | null>(null);
+  // Send it to a friend: the panel under the actions.
+  const [sending, setSending] = useState(false);
   const place = s.places.get(placeId);
   // What the place is, its hours and a few facts (free: Foursquare's directory and OpenStreetMap).
   const details = usePlaceDetails(place ? [{ key: place.id, name: place.name, coord: place.coord, category: place.category }] : []).get(placeId);
@@ -128,6 +132,9 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
     .filter((x): x is (typeof s.people)[number] => !!x);
   // The friend whose 8+ is why it was worth trying.
   const lover = ranked[0] && (ranked[0].score ?? 0) >= 8 ? s.people.find((x) => x.id === ranked[0].userId) : undefined;
+  // Sent between you and friends: who sent it to you (with their note), and who you sent it to.
+  const sentBy = (s.sends ?? []).find((x) => !x.fromMe && x.placeId === placeId && x.status !== 'declined');
+  const sentOut = sentTo(s.sends ?? [], placeId);
   const sendText = (message: string) => Share.share({ message }).catch(() => undefined);
 
   const directions = () => {
@@ -205,6 +212,15 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             </View>
             <Text style={[styles.wentText, { color: p.ink2 }]} numberOfLines={1}>
               {friendScores}
+            </Text>
+          </View>
+        )}
+        {/* A friend sent it to you: who, and why. */}
+        {sentBy && (
+          <View style={styles.sentBy}>
+            <Avatar person={sentBy.other} size={22} glow={false} />
+            <Text style={[styles.wentText, { color: p.ink2 }]} numberOfLines={3}>
+              {sentBy.other.name} sent you this{sentBy.message ? `: “${sentBy.message}”` : '.'}
             </Text>
           </View>
         )}
@@ -329,9 +345,17 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             onPress={() => (mine?.status === 'want' ? removeWithUndo(placeId, place.name) : api.wantToGo(placeId))}
           />
         )}
+        <Action icon="send-outline" label="Send" onPress={() => setSending((v) => !v)} active={sending} />
         <Action icon="directions" label="Directions" onPress={directions} />
         <Action icon="export-variant" label="Share" onPress={share} iconOnly />
       </View>
+      {sending && <SendPlace s={s} placeId={placeId} />}
+      {sentOut.length > 0 && (
+        <Text style={[styles.sentOut, { color: p.ink3 }]} numberOfLines={2}>
+          You sent it to {names(sentOut.map((x) => x.other.name))}
+          {sentOut.some((x) => x.score !== null) ? ` · ${sentOut.filter((x) => x.score !== null).map((x) => `${x.other.name} gave it ${formatScore(x.score!)}`).join(', ')}` : ''}
+        </Text>
+      )}
 
       {mine && <JustMe value={!!mine.onlyMe} onChange={(v) => api.setOnlyMe(placeId, v)} />}
 
@@ -514,6 +538,8 @@ const styles = StyleSheet.create({
   checkedSub: { flex: 1, fontSize: 14 },
   ghost: { height: 30, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   ghostText: { fontSize: 13.5 },
+  sentBy: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 8 },
+  sentOut: { fontSize: 13.5, paddingHorizontal: 18, marginTop: 12 },
   goWith: { marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: radius.md, gap: 10 },
   goWithButtons: { flexDirection: 'row', gap: 8 },
   goBtn: { height: 36, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

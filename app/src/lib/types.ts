@@ -81,6 +81,25 @@ export type Thought = {
   photo?: string;
 };
 
+/**
+ * A place one friend sent another, with a note (lib/sends). It shows on their Home until they
+ * answer; when they score it, the sender sees the score (only if they can see that friend's map).
+ */
+export type Send = {
+  id: string;
+  /** You sent it (else it was sent to you). */
+  fromMe: boolean;
+  /** The friend at the other end. */
+  other: Person;
+  placeId: string;
+  message: string | null;
+  status: 'open' | 'accepted' | 'completed' | 'declined';
+  /** Their score once they went: only on sends from you. */
+  score: number | null;
+  /** The week it was sent (ISO date of its Monday); never finer. */
+  week: string;
+};
+
 export type Lens =
   | { kind: 'me' }
   | { kind: 'friends' }

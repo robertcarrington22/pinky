@@ -26,10 +26,11 @@ import { putBack, takePlace } from './undo.ts';
 import { PICK_SCORE, friendsPicks } from './picks.ts';
 import { fitsType, parseQuery, withoutTag } from './query.ts';
 import { placeYoureAt } from './youreAt.ts';
+import { addSend, answerSend, cleanNote, completeSends, names, sentTo, sentToYou, theyWent } from './sends.ts';
 import { clock, hoursAt, hoursLine, openLate, parseHours, whenIn } from './hours.ts';
 import { bestFirst, fromMapsLink, hoodMentioned, namesInCaption, parseShared, savedNote, sourceOf } from './shared.ts';
 import { count } from './words.ts';
-import type { Neighborhood, Place, Thought, Visit } from './types.ts';
+import type { Neighborhood, Place, Send, Thought, Visit } from './types.ts';
 
 describe('score', () => {
   it('answers back with a word', () => {
@@ -1019,3 +1020,48 @@ describe("you're at", () => {
   });
 });
 
+
+describe('send a place to a friend', () => {
+  const mo = { id: 'mo', handle: 'mo.k', name: 'Mo', color: 0 };
+  const priya = { id: 'priya', handle: 'priyaeats', name: 'Priya', color: 2 };
+  const send = (id: string, over: Partial<Send>): Send => ({ id, fromMe: false, other: priya, placeId: 'russ', message: null, status: 'open', score: null, week: '2026-10-12', ...over });
+
+  it('sending the same place again only changes the note', () => {
+    const one = addSend([], send('a', { fromMe: true, other: mo, placeId: 'lilia', message: 'Sit at the bar' }));
+    const two = addSend(one, send('b', { fromMe: true, other: mo, placeId: 'lilia', message: 'Get the mafaldini' }));
+    assert.equal(two.length, 1);
+    assert.equal(two[0].id, 'a');
+    assert.equal(two[0].message, 'Get the mafaldini');
+    // Once it's done, sending it again is a new send.
+    assert.equal(addSend([{ ...two[0], status: 'completed' }], send('c', { fromMe: true, other: mo, placeId: 'lilia' })).length, 2);
+  });
+
+  it('what waits on you, and only you answer', () => {
+    const all = [send('a', {}), send('b', { fromMe: true, other: mo }), send('c', { status: 'declined' })];
+    assert.deepEqual(sentToYou(all).map((x) => x.id), ['a']);
+    assert.equal(answerSend(all, 'a', true)[0].status, 'accepted');
+    assert.equal(answerSend(all, 'a', false)[0].status, 'declined');
+    assert.equal(answerSend(all, 'b', true)[1].status, 'open', "not yours to answer");
+  });
+
+  it('scoring it completes it, unless the visit is Just me', () => {
+    const all = [send('a', {}), send('b', { status: 'accepted' }), send('c', { fromMe: true, other: mo })];
+    assert.deepEqual(completeSends(all, 'russ', false).map((x) => x.status), ['completed', 'completed', 'open']);
+    assert.equal(completeSends(all, 'russ', true), all);
+    assert.equal(completeSends(all, 'lilia', false), all);
+  });
+
+  it('they went: your sends a friend scored', () => {
+    const all = [send('a', { fromMe: true, other: mo, status: 'completed', score: 9 }), send('b', { fromMe: true, status: 'completed', score: null }), send('c', { status: 'completed' })];
+    assert.deepEqual(theyWent(all).map((x) => x.id), ['a']);
+    assert.deepEqual(sentTo([...all, send('d', { fromMe: true, other: mo, status: 'declined' })], 'russ').map((x) => x.id), ['a', 'b']);
+  });
+
+  it('names and notes', () => {
+    assert.equal(names(['Mo']), 'Mo');
+    assert.equal(names(['Mo', 'Dani']), 'Mo and Dani');
+    assert.equal(names(['Mo', 'Dani', 'Sam']), 'Mo, Dani and Sam');
+    assert.equal(cleanNote('   '), null);
+    assert.equal(cleanNote('x'.repeat(200))?.length, 140);
+  });
+});

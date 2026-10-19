@@ -43,7 +43,10 @@ export type ThoughtOp = {
 export type ShareOp = { kind: 'share'; id: string; shared: boolean };
 /** `after`: held until then (ms since epoch) so Undo can take it back before it's sent. */
 export type RemoveOp = { kind: 'remove'; placeId: string; after?: number };
-export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp;
+/** A place sent to a friend (send_place), and your answer to one sent to you (respond_send). */
+export type SendOp = { kind: 'send'; placeId: string; to: string; message: string | null };
+export type AnswerOp = { kind: 'answer'; id: string; yes: boolean };
+export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp;
 
 const KEY = 'pinky.outbox.v1';
 
@@ -145,6 +148,16 @@ async function run(op: Op) {
       check(error);
       return;
     }
+    case 'send': {
+      const { error } = await supabase.rpc('send_place', { p_to: op.to, p_place: op.placeId, p_message: op.message });
+      check(error);
+      return;
+    }
+    case 'answer': {
+      const { error } = await supabase.rpc('respond_send', { p_id: op.id, p_yes: op.yes });
+      check(error);
+      return;
+    }
     case 'remove': {
       const t = await supabase.from('thoughts').delete().eq('user_id', uid).eq('place_id', op.placeId);
       check(t.error);
@@ -203,6 +216,8 @@ export const remote = {
   updateVisit: (placeId: string, patch: VisitOp['patch']) => enqueue({ kind: 'visit', placeId, patch }),
   addThought: (op: Omit<ThoughtOp, 'kind'>) => enqueue({ kind: 'thought', ...op }),
   setThoughtShared: (id: string, shared: boolean) => enqueue({ kind: 'share', id, shared }),
+  sendPlace: (op: Omit<SendOp, 'kind'>) => enqueue({ kind: 'send', ...op }),
+  respondSend: (id: string, yes: boolean) => enqueue({ kind: 'answer', id, yes }),
   /** `holdMs`: wait this long before sending, so `cancelRemove` can still take it back. */
   removePlace: (placeId: string, holdMs = 0) => enqueue({ kind: 'remove', placeId, ...(holdMs ? { after: Date.now() + holdMs } : {}) }),
   /** Undo: drop a removal that hasn't been sent yet. False once it's gone to the server. */

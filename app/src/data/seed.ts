@@ -3,7 +3,7 @@
 // Keep supabase/seed.sql telling the same story so both modes look alike.
 
 import { neighborhoodAt } from '@/lib/neighborhoods';
-import type { Category, Person, Place, Thought, Visit } from '@/lib/types';
+import type { Category, Person, Place, Send, Thought, Visit } from '@/lib/types';
 
 type PlaceRow = [id: string, name: string, category: Category, lat: number, lng: number, address?: string];
 
@@ -246,3 +246,12 @@ export const SEED_THOUGHTS: Thought[] = [
 ];
 
 export const MOVED_IN = '2026-06-07';
+
+// Places sent between Jess and her friends (lib/sends): two waiting on her Home, one Mo went to.
+const who = (id: string) => PEOPLE.find((p) => p.id === id)!;
+export const SEED_SENDS: Send[] = [
+  { id: 's_priya_russ', fromMe: false, other: who('priya'), placeId: 'russ', message: 'Bagel with lox at the counter. Worth the line.', status: 'open', score: null, week: '2026-10-12' },
+  { id: 's_sam_mikes', fromMe: false, other: who('sam'), placeId: 'mikesdeli', message: 'The Italian combo, then walk Arthur Ave.', status: 'open', score: null, week: '2026-10-05' },
+  { id: 's_jess_dhamaka', fromMe: true, other: who('dani'), placeId: 'dhamaka', message: 'Order the goat. Trust me.', status: 'open', score: null, week: '2026-10-05' },
+  { id: 's_jess_lilia', fromMe: true, other: who('mo'), placeId: 'lilia', message: 'Sit at the bar, get the mafaldini.', status: 'completed', score: 9, week: '2026-09-14' },
+];
