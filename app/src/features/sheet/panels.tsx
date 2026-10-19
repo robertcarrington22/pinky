@@ -122,7 +122,7 @@ export function InViewPanel({
         </View>
         <Icon name="chevron-right" size={22} color={p.ink3} />
       </Pressable>
-      {been.length === 0 && <Empty>Press and hold anywhere on the map, or Drop a pin, to add a place you went.</Empty>}
+      {been.length === 0 && <Empty>Press and hold anywhere on the map to add a place you went.</Empty>}
       {been.map((i) => (
         <PlaceRow key={i.place.id} place={i.place} trailing={i.myScore ?? '?'} onPress={() => onSelect(i.place.id)} />
       ))}
@@ -158,7 +158,7 @@ export function PersonPanel({ s, person, items, onSelect, onFitShared }: {
         />
       </Pressable>
       <SectionLabel>{person.name} loves, you haven&apos;t been</SectionLabel>
-      {discoveries.length === 0 && <Empty>You&apos;ve been everywhere {person.name} loves. Dare them somewhere new.</Empty>}
+      {discoveries.length === 0 && <Empty>You&apos;ve been everywhere {person.name} loves.</Empty>}
       {discoveries.slice(0, 12).map((i) => (
         <PlaceRow key={i.place.id} place={i.place} trailing={i.theirScore} onPress={() => onSelect(i.place.id)} />
       ))}
@@ -480,7 +480,7 @@ export function SearchResults({
         <Empty>Keep typing: friends and your places show first, then every place in New York.</Empty>
       )}
       {q.length >= 3 && !city.loading && hits.length === 0 && friends.length === 0 && friendHits.length === 0 && cityHits.length === 0 && (
-        <Empty>Nothing for “{q}”. Try fewer letters, or drop a pin where it is.</Empty>
+        <Empty>Nothing for “{q}”. Try fewer letters, or press and hold on the map where it is.</Empty>
       )}
     </View>
   );

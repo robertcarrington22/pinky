@@ -124,7 +124,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
   useEffect(() => {
     saveRef.current = save;
   });
-  const label = wantToGo ? 'Save for later' : `Save · ${formatScore(score!)}`;
+  const label = wantToGo ? 'Add to your list' : `Save · ${formatScore(score!)}`;
   const hint = onlyMe
     ? 'Just you: friends won’t see this place.'
     : wantToGo

@@ -215,7 +215,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         ) : (
           <Action
             icon={mine?.status === 'want' ? 'bookmark' : 'bookmark-outline'}
-            label={mine?.status === 'want' ? 'On your list' : 'Save'}
+            label={mine?.status === 'want' ? 'On your list' : 'Add to your list'}
             active={mine?.status === 'want'}
             onPress={() => (mine?.status === 'want' ? removeWithUndo(placeId, place.name) : api.wantToGo(placeId))}
           />

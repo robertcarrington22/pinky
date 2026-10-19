@@ -106,7 +106,7 @@ export function ListPanel({ s, from, onSelect, onClose }: Props) {
       </View>
 
       {toTry.length === 0 && (
-        <Empty>Nothing to try yet. When you add a place, tap “Not yet”, or tap “Want to go” on a friend’s place.</Empty>
+        <Empty>Nothing to try yet. Tap Add to your list on any place, or on one a friend loves.</Empty>
       )}
       {toTry.map((e) => (
         <View key={e.place.id}>

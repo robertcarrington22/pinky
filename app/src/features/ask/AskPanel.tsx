@@ -467,7 +467,7 @@ function PickCard({ s, pick, budget, index, last, onShow }: { s: State; pick: Pi
             </Text>
           </View>
           {yours?.status !== 'been' && yours?.status !== 'want' && !mine && (
-            <Pressable onPress={save} hitSlop={10} accessibilityLabel={`Save ${pick.name} to your list`} style={[styles.save, { borderColor: p.hairline }]}>
+            <Pressable onPress={save} hitSlop={10} accessibilityLabel={`Add ${pick.name} to your list`} style={[styles.save, { borderColor: p.hairline }]}>
               <Icon name="bookmark-outline" size={17} color={p.ink} />
             </Pressable>
           )}

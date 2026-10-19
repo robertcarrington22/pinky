@@ -148,7 +148,7 @@ function FeedRow({ item, now }: { item: FeedItem; now: Date }) {
       <View style={styles.feedSide}>
         <ScoreChip score={visit.score} />
         {you.kind === 'new' && (
-          <Pressable onPress={() => api.wantToGo(place.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Save ${place.name} to try`}>
+          <Pressable onPress={() => api.wantToGo(place.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Add ${place.name} to your list`}>
             <Icon name="bookmark-outline" size={20} color={p.ink2} />
           </Pressable>
         )}
@@ -210,7 +210,7 @@ function ToTryRow({ items, total }: { items: TryItem[]; total: number }) {
         )}
       </View>
       {total === 0 ? (
-        <Text style={[styles.tryEmpty, { color: p.ink2 }]}>Places you want to go land here. Tap Save for later on any place, or on one a friend loves.</Text>
+        <Text style={[styles.tryEmpty, { color: p.ink2 }]}>Places you want to go land here. Tap Add to your list on any place, or on one a friend loves.</Text>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tryRow}>
           {items.map((t) => {

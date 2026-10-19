@@ -118,7 +118,7 @@ export default function Friend() {
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={on ? 'On your list. Tap to remove.' : 'Save to your list'}
+                accessibilityLabel={on ? 'On your list. Tap to remove.' : 'Add to your list'}
                 style={[styles.save, on ? { backgroundColor: p.ink } : { borderColor: p.hairline, borderWidth: StyleSheet.hairlineWidth }]}
               >
                 <Icon name={on ? 'bookmark' : 'bookmark-outline'} size={16} color={on ? p.bg : p.ink} />
