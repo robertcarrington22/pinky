@@ -19,7 +19,7 @@ import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
-import { inviteText, planText, referText } from './share.ts';
+import { goWithText, inviteText, planText, referText, thanksText } from './share.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
 import { putBack, takePlace } from './undo.ts';
@@ -750,6 +750,10 @@ describe('refer a friend', () => {
   it('invite is one plain line, with your handle when you have one', () => {
     assert.equal(inviteText('jesspark'), "Join me on Pinky so we can compare places. I'm @jesspark.");
     assert.equal(inviteText(null), 'Join me on Pinky so we can compare places.');
+  });
+  it('asks a friend to go, and thanks the one who loved it', () => {
+    assert.equal(goWithText({ name: 'Via Carota' }), "Want to try Via Carota this week? It's on both our lists.");
+    assert.equal(thanksText({ name: 'Tatiana', score: 9.2 }), 'Finally went to Tatiana because of you. I gave it a 9.2.');
   });
   it('puts the invite link on its own line', () => {
     assert.equal(inviteText('jesspark', 'https://pinky.expo.app/i/?c=abc'), "Join me on Pinky so we can compare places. I'm @jesspark.\nhttps://pinky.expo.app/i/?c=abc");

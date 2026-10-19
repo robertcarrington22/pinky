@@ -25,7 +25,7 @@ import { heatText } from '@/lib/heat';
 import { friendsAt } from '@/lib/home';
 import { neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore, scoreWord } from '@/lib/score';
-import { referText } from '@/lib/share';
+import { goWithText, referText, thanksText } from '@/lib/share';
 import { kindLabel } from '@/lib/kinds';
 import { categoryLabel, fonts, radius, usePalette } from '@/theme';
 
@@ -65,6 +65,8 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
   const [preview, setPreview] = useState<number | null>(null);
   // A score is never locked in: after you change it, "Was 9 · Undo" until you leave.
   const [was, setWas] = useState<number | null>(null);
+  // Just checked off from your list: the score, and how many are left to try.
+  const [checkedOff, setCheckedOff] = useState<{ score: number; left: number } | null>(null);
   const place = s.places.get(placeId);
   if (!place) return null;
   const mine = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
@@ -79,6 +81,14 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
     ...(ranked.length > 3 ? [`+${ranked.length - 3}`] : []),
   ].join(' · ');
   const score = preview ?? saved;
+  // Friends who have it on their list too (never their Just me places: the server leaves those out).
+  const alsoListed = s.visits
+    .filter((v) => v.placeId === placeId && v.userId !== s.meId && v.status === 'want')
+    .map((v) => s.people.find((x) => x.id === v.userId))
+    .filter((x): x is (typeof s.people)[number] => !!x);
+  // The friend whose 8+ is why it was worth trying.
+  const lover = ranked[0] && (ranked[0].score ?? 0) >= 8 ? s.people.find((x) => x.id === ranked[0].userId) : undefined;
+  const sendText = (message: string) => Share.share({ message }).catch(() => undefined);
 
   const directions = () => {
     const { latitude, longitude } = place.coord;
@@ -183,6 +193,10 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             setPreview(null);
             if (v === null) return api.wantToGo(placeId);
             if (saved !== null && v !== saved) setWas((w) => w ?? saved);
+            if (mine?.status === 'want') {
+              const left = s.visits.filter((x) => x.userId === s.meId && x.status === 'want' && x.placeId !== placeId).length;
+              setCheckedOff({ score: v, left });
+            }
             api.rescore(placeId, v);
           }}
         />
@@ -202,7 +216,59 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             </Pressable>
           </View>
         )}
+        {/* The check-off moment: a list place just got its first score (the pin warms on the map). */}
+        {checkedOff && (
+          <Animated.View entering={FadeInDown.duration(260)} style={[styles.checked, { backgroundColor: p.fill }]}>
+            <Text style={[styles.checkedText, { color: p.ink }]}>
+              Checked off. {checkedOff.left === 0 ? 'Your list is clear.' : `${checkedOff.left} left on your list.`}
+            </Text>
+            {lover && (
+              <View style={styles.checkedRow}>
+                <Avatar person={lover} size={22} glow={false} />
+                <Text style={[styles.checkedSub, { color: p.ink2 }]}>{lover.name} loved it first</Text>
+                <Pressable onPress={() => sendText(thanksText({ name: place.name, score: checkedOff.score }))} hitSlop={8} accessibilityRole="button" style={[styles.ghost, { borderColor: p.hairline }]}>
+                  <Text style={[styles.ghostText, { color: p.ink }]}>Tell {lover.name}</Text>
+                </Pressable>
+              </View>
+            )}
+          </Animated.View>
+        )}
       </View>
+
+      {/* Who to go with: friends who have it on their list too. */}
+      {mine?.status === 'want' && alsoListed.length > 0 && (
+        <View style={[styles.goWith, { backgroundColor: p.fill }]}>
+          <View style={styles.checkedRow}>
+            <View style={styles.faces}>
+              {alsoListed.slice(0, 3).map((f, i) => (
+                <View key={f.id} style={[styles.face, { marginLeft: i ? -7 : 0, borderColor: p.fill }]}>
+                  <Avatar person={f} size={22} glow={false} />
+                </View>
+              ))}
+            </View>
+            <Text style={[styles.checkedSub, { color: p.ink2 }]} numberOfLines={1}>
+              {alsoListed.length === 1
+                ? `On ${alsoListed[0].name}’s list too`
+                : alsoListed.length === 2
+                  ? `On ${alsoListed[0].name}’s and ${alsoListed[1].name}’s lists too`
+                  : `On ${alsoListed[0].name}’s and ${alsoListed.length - 1} more friends’ lists`}
+            </Text>
+          </View>
+          <View style={styles.goWithButtons}>
+            {alsoListed.slice(0, 2).map((f, i) => (
+              <Pressable
+                key={f.id}
+                onPress={() => sendText(goWithText({ name: place.name }))}
+                accessibilityRole="button"
+                accessibilityLabel={`Ask ${f.name} to go to ${place.name}`}
+                style={({ pressed }) => [i === 0 ? [styles.goBtn, { backgroundColor: p.ink }] : [styles.ghost, { borderColor: p.hairline, height: 36 }], { opacity: pressed ? 0.7 : 1 }]}
+              >
+                <Text style={[i === 0 ? styles.goBtnText : styles.ghostText, { color: i === 0 ? p.bg : p.ink }]}>{i === 0 ? `Go with ${f.name}` : f.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
 
       <View style={styles.actions}>
         {mine?.status === 'been' ? (
@@ -228,7 +294,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
 
       {mine && <JustMe value={!!mine.onlyMe} onChange={(v) => api.setOnlyMe(placeId, v)} />}
 
-      <SectionLabel>Your visits</SectionLabel>
+      <SectionLabel>{mine?.status === 'want' ? 'Why you want to go' : 'Your visits'}</SectionLabel>
       <View style={[styles.compose, { backgroundColor: p.fill }]}>
         {photo ? (
           <Photo uri={photo} size={44} onRemove={() => setPhoto(null)} style={styles.composePhoto} />
@@ -248,7 +314,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         <SheetInput
           value={draft}
           onChangeText={setDraft}
-          placeholder={photo ? 'Say something about it…' : thoughts.length ? 'Another visit, another thought…' : 'What did you think?'}
+          placeholder={photo ? 'Say something about it…' : mine?.status === 'want' ? 'Who told you, what to order…' : thoughts.length ? 'Another visit, another thought…' : 'What did you think?'}
           placeholderTextColor={p.ink3}
           style={[styles.input, { color: p.ink }]}
           multiline
@@ -395,6 +461,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   composePhoto: { marginVertical: 2, marginLeft: 2 },
+  checked: { marginTop: 10, padding: 12, borderRadius: radius.md, gap: 8 },
+  checkedText: { fontSize: 15.5 },
+  checkedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  checkedSub: { flex: 1, fontSize: 14 },
+  ghost: { height: 30, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  ghostText: { fontSize: 13.5 },
+  goWith: { marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: radius.md, gap: 10 },
+  goWithButtons: { flexDirection: 'row', gap: 8 },
+  goBtn: { height: 36, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  goBtnText: { fontSize: 14.5 },
   timeline: { paddingHorizontal: 18, marginTop: 8 },
   thought: {
     flexDirection: 'row',

@@ -135,6 +135,7 @@ const VISITS: Record<string, VisitRow[]> = {
     ['devocion', 7], ['maison', 8], ['domino', 9], ['industrie', 9], ['lilia', 9], ['westlight', 6], ['sundaybk', 8],
     ['lucali', 10], ['pier1', 9], ['julianas', 8], ['katz', 8], ['attaboy', 10], ['joes', 7], ['met', 9],
     ['robertas', 7], ['sey', 8], ['longmeadow', 8], ['olmsted', 9], ['difara', 9], ['luger', 5],
+    ['viacarota', null], // on Mo's list too: "Go with Mo"
   ],
   priya: [
     ['moma', 9], ['met', 10], ['whitney', 9], ['bemelmans', 10], ['tatiana', 9], ['viacarota', 10], ['employees', 9],
@@ -151,6 +152,7 @@ const VISITS: Record<string, VisitRow[]> = {
     ['kyclades', 10], ['gantry', 9], ['ps1', 8], ['nanxiang', 10], ['mikesdeli', 9], ['nybg', 9], ['enoteca', 9],
     ['difara', 10], ['sunsetpark', 9], ['lucali', 9], ['katz', 8], ['joes', 8], ['dhamaka', 10], ['nomwah', 9],
     ['met', 8], ['julianas', 6],
+    ['deathco', null],
   ],
 };
 

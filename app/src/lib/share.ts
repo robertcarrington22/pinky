@@ -43,3 +43,23 @@ export function planText(p: { picks: { name: string; slot?: string; hood?: strin
   const head = p.picks.some((k) => k.slot?.trim()) ? 'Here’s the plan:' : p.picks.length === 1 ? 'Let’s go here:' : 'A few ideas:';
   return [head, ...lines, '', p.handle ? `Planned on Pinky (@${p.handle})` : 'Planned on Pinky'].join('\n');
 }
+
+/**
+ * "Go with Mo" from a place you both have on your lists: a plain text to them.
+ *
+ *   Want to try Via Carota this week? It's on both our lists.
+ */
+export function goWithText(p: { name: string }): string {
+  return `Want to try ${p.name} this week? It's on both our lists.`;
+}
+
+/**
+ * "Tell Priya" after you check off a place she loved: what you thought, to the friend who put
+ * it on your list.
+ *
+ *   Finally went to Tatiana because of you. I gave it a 9.2.
+ */
+export function thanksText(p: { name: string; score: number }): string {
+  return `Finally went to ${p.name} because of you. I gave it a ${formatScore(p.score)}.`;
+}
+
