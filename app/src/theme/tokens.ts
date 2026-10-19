@@ -12,6 +12,9 @@ export type Palette = {
   glass: string;
   glassStrong: string;
   fill: string;
+  /** A place on your list you haven't been to yet: a light grey pin with a darker glyph. */
+  unvisited: string;
+  unvisitedInk: string;
   halo: string;
   accent: string;
   accentInk: string;
@@ -34,6 +37,8 @@ const light: Palette = {
   glass: 'rgba(250,248,245,0.66)',
   glassStrong: 'rgba(252,251,249,0.92)',
   fill: 'rgba(28,26,23,0.05)',
+  unvisited: '#DEDAD3',
+  unvisitedInk: '#8A857C',
   halo: 'rgba(255,255,255,0.95)',
   accent: '#1C1A17',
   accentInk: '#F6F4F0',
@@ -52,6 +57,8 @@ const dark: Palette = {
   glass: 'rgba(24,24,26,0.62)',
   glassStrong: 'rgba(28,28,30,0.92)',
   fill: 'rgba(255,255,255,0.07)',
+  unvisited: '#55524C',
+  unvisitedInk: '#C9C4BA',
   halo: 'rgba(18,18,20,0.92)',
   accent: '#F2EFE9',
   accentInk: '#121214',

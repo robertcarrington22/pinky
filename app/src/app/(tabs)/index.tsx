@@ -561,7 +561,7 @@ export default function MapScreen() {
                   if (!query && t) setSearchFrom(cameraCenter.current);
                   setQuery(t);
                 }}
-                placeholder="Search to add a place"
+                placeholder="Search"
                 placeholderTextColor={p.ink3}
                 style={[styles.searchInput, { color: p.ink }]}
                 onFocus={() => sheet.current?.snapToIndex(2)}

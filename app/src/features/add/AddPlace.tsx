@@ -99,7 +99,8 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
   const goers = (id?: string) => (id ? s.visits.filter((v) => v.placeId === id && v.status === 'been' && v.userId !== s.meId).length : 0);
   const mine = (id?: string) => !!id && s.visits.some((v) => v.placeId === id && v.userId === s.meId);
 
-  const save = () => {
+  // `asList`: the one-tap "Add to your list" (haven't been yet), whatever the slider says.
+  const save = (asList = false) => {
     if (!canSave) return;
     const id = api.pinPlace({
       name,
@@ -107,7 +108,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
       kind: picked?.kind,
       coord: at,
       address: picked?.address ?? address,
-      score: scored ? score : null,
+      score: !asList && scored ? score : null,
       thought,
       photo: photo ?? undefined,
       existingPlaceId: picked?.placeId,
@@ -249,6 +250,20 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
         </>
       )}
 
+      {/* Haven't been yet? One tap puts it on your list, with a grey "not yet" pin (Robert, Oct 19, 2026). */}
+      {canSave && !(scored && score !== null) && (
+        <Pressable
+          onPress={() => save(true)}
+          style={({ pressed }) => [styles.toList, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${name.trim() || 'this place'} to your list`}
+        >
+          <Icon name="bookmark-plus-outline" size={20} color={p.ink} />
+          <Text style={[styles.toListText, { color: p.ink }]}>Add to your list</Text>
+          <Text style={[styles.toListSub, { color: p.ink3 }]}>Haven’t been yet</Text>
+        </Pressable>
+      )}
+
       <View style={styles.block}>
         <ScoreRow
           value={scored ? score : undefined}
@@ -335,6 +350,9 @@ const styles = StyleSheet.create({
   thought: { flex: 1, fontSize: 16, minHeight: 95, maxHeight: 140, textAlignVertical: 'top' },
   photoSpot: { width: 76, height: 95, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },
   photoSpotText: { fontSize: 13 },
+  toList: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 12, paddingHorizontal: 14, height: 48, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  toListText: { fontSize: 15.5, fontWeight: '600', flex: 1 },
+  toListSub: { fontSize: 13 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth },
   hint: { flex: 1, fontSize: 12.5, lineHeight: 16 },
   // Save is the one big thing on the sheet (Robert, Oct 12, 2026: "stand out… make it bigger").

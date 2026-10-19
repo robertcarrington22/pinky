@@ -97,11 +97,10 @@ export const PlaceMarker = memo(function PlaceMarker({ item, palette, showLabel,
       break;
     }
     case 'want':
-      // No temperature yet: hollow and neutral.
-      fill = palette.glassStrong;
-      glyph = palette.ink2;
-      border = palette.ink2;
-      borderStyle = 'dashed';
+      // On your list, not been yet: a light grey pin, no temperature (Robert, Oct 19, 2026).
+      fill = palette.unvisited;
+      glyph = palette.unvisitedInk;
+      border = palette.halo;
       break;
     case 'both':
     case 'theirs': {
