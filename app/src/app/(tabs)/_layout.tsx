@@ -5,7 +5,9 @@ import { useContext, useEffect, useState } from 'react';
 
 import { LIVE } from '@/data/live/config';
 import { useSession } from '@/data/live/session';
+import { invites } from '@/data/invite';
 import { onboarding } from '@/data/onboarding';
+import { hasMapRequest } from '@/features/map/openOnMap';
 import { LaunchPath } from '@/features/tabs/launch';
 import { TabBar } from '@/features/tabs/TabBar';
 
@@ -22,7 +24,10 @@ export default function TabsLayout() {
   // loads the path falls back to "/".
   const launchedAt = useContext(LaunchPath);
   const ready = !(LIVE && session.status !== 'ready') && !isNew;
-  const goHome = ready && !launch.done && launchedAt === '/' && pathname === '/';
+  // An invite you opened before signing in goes first (app/i.tsx). Not to Home either when
+  // something is waiting to open on the map (an invite you just said yes to).
+  const invite = ready ? invites.pending() : null;
+  const goHome = ready && !invite && !launch.done && launchedAt === '/' && pathname === '/' && !hasMapRequest();
   useEffect(() => {
     if (!ready) return;
     launch.done = true;
@@ -31,6 +36,7 @@ export default function TabsLayout() {
   if (LIVE && session.status === 'loading') return null;
   if (LIVE && session.status !== 'ready') return <Redirect href="/sign-in" />;
   if (isNew) return <Redirect href="/welcome" />;
+  if (invite) return <Redirect href={{ pathname: '/i', params: { c: invite } }} />;
   if (goHome) return null;
   return (
     <Tabs

@@ -9,7 +9,7 @@ import Constants from 'expo-constants';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -18,6 +18,7 @@ import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';
 import { Postmark, Quote, ScoreChip } from '@/components/Signature';
 import { Text } from '@/components/Text';
+import { shareInvite } from '@/data/invite';
 import { PAYWALL_ON, PLUS_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
 import { openOnMap } from '@/features/map/openOnMap';
@@ -30,7 +31,6 @@ import { kindLabel } from '@/lib/kinds';
 import { formatMiles } from '@/lib/list';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore } from '@/lib/score';
-import { inviteText } from '@/lib/share';
 import type { LatLng, Place } from '@/lib/types';
 import { count } from '@/lib/words';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
@@ -391,7 +391,7 @@ export default function Home() {
       {view.feed.length === 0 ? (
         <View style={styles.feedEmpty}>
           <Text style={[styles.feedEmptyText, { color: p.ink2 }]}>When friends add places, they show up here: where they went, what they gave it, what they said.</Text>
-          <Pressable onPress={() => Share.share({ message: inviteText(meHandle) }).catch(() => undefined)} hitSlop={8} accessibilityRole="button">
+          <Pressable onPress={() => shareInvite(meHandle)} hitSlop={8} accessibilityRole="button">
             <Text style={[styles.rowLink, { color: p.ink }]}>Invite a friend</Text>
           </Pressable>
         </View>

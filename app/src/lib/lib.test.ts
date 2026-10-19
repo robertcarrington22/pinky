@@ -749,6 +749,10 @@ describe('refer a friend', () => {
     assert.equal(inviteText('jesspark'), "Join me on Pinky so we can compare places. I'm @jesspark.");
     assert.equal(inviteText(null), 'Join me on Pinky so we can compare places.');
   });
+  it('puts the invite link on its own line', () => {
+    assert.equal(inviteText('jesspark', 'https://pinky.expo.app/i/?c=abc'), "Join me on Pinky so we can compare places. I'm @jesspark.\nhttps://pinky.expo.app/i/?c=abc");
+    assert.equal(inviteText(null, null), 'Join me on Pinky so we can compare places.');
+  });
 });
 
 describe('count', () => {

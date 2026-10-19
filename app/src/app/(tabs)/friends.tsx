@@ -2,13 +2,14 @@
 // Friends' activity is never dated finer than a week.
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text, TextInput } from '@/components/Text';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Glyph';
 import { Postmark, ScoreChip } from '@/components/Signature';
+import { shareInvite } from '@/data/invite';
 import { LIVE } from '@/data/live/config';
 import { useStore } from '@/data/store';
 import { LivePeople } from '@/features/friends/LivePeople';
@@ -21,7 +22,6 @@ import { scoresFor } from '@/lib/lens';
 import { searchPeople } from '@/lib/search';
 import { overlap } from '@/lib/taste';
 import { count } from '@/lib/words';
-import { inviteText } from '@/lib/share';
 import { fonts, radius, usePalette } from '@/theme';
 
 export default function Friends() {
@@ -116,7 +116,7 @@ export default function Friends() {
       {LIVE && friends.length === 0 && !q.trim() && <Empty>Find friends by name or @handle above, or invite them.</Empty>}
 
       <Pressable
-        onPress={() => Share.share({ message: inviteText(people.find((x) => x.id === meId)?.handle) }).catch(() => undefined)}
+        onPress={() => shareInvite(people.find((x) => x.id === meId)?.handle)}
         style={({ pressed }) => [styles.invite, { opacity: pressed ? 0.6 : 1 }]}
         accessibilityRole="button"
       >

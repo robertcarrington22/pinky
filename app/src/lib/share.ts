@@ -10,11 +10,14 @@ import { formatScore } from './score.ts';
 /**
  * "Invite a friend" (Friends and first run): plain, one line, and how to find you (Robert,
  * Oct 13, 2026: "much more simple… put it plainly"). Say "compare places", never "lay your map".
+ * The link (Oct 19) opens Pinky on your map; it goes on its own line so it previews as a card.
  *
  *   Join me on Pinky so we can compare places. I'm @jesspark.
+ *   https://pinky.expo.app/i/?c=K7QX2Mb-aP0e
  */
-export function inviteText(handle?: string | null): string {
-  return handle ? `Join me on Pinky so we can compare places. I'm @${handle}.` : 'Join me on Pinky so we can compare places.';
+export function inviteText(handle?: string | null, link?: string | null): string {
+  const line = handle ? `Join me on Pinky so we can compare places. I'm @${handle}.` : 'Join me on Pinky so we can compare places.';
+  return link ? `${line}\n${link}` : line;
 }
 
 export function referText(p: { name: string; hood?: string | null; score: number | null; address?: string | null; handle?: string | null }): string {
