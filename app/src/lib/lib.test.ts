@@ -24,6 +24,7 @@ import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
 import { putBack, takePlace } from './undo.ts';
 import { PICK_SCORE, friendsPicks } from './picks.ts';
+import { clock, hoursAt, hoursLine, openLate, parseHours, whenIn } from './hours.ts';
 import { bestFirst, fromMapsLink, hoodMentioned, namesInCaption, parseShared, savedNote, sourceOf } from './shared.ts';
 import { count } from './words.ts';
 import type { Neighborhood, Place, Thought, Visit } from './types.ts';
@@ -892,6 +893,59 @@ describe('share to Pinky', () => {
   it('keeps a private note of where you saw it', () => {
     const s = parseShared('📍 Lilia https://www.tiktok.com/@a/video/1');
     assert.equal(savedNote(s), 'Saved from TikTok. “📍 Lilia”\nhttps://www.tiktok.com/@a/video/1');
+  });
+});
+
+describe('opening hours (OpenStreetMap)', () => {
+  const at = (day: number, h: number, m = 0) => ({ day, minute: h * 60 + m });
+  it('reads the usual week', () => {
+    const w = parseHours('Mo-Sa 16:30-23:00; Su 11:00-15:00,16:30-22:00')!;
+    assert.deepEqual(w[0], [[990, 1380]]);
+    assert.deepEqual(w[6], [[660, 900], [990, 1320]]);
+  });
+  it('keeps going past midnight', () => {
+    const w = parseHours('Mo-Su 18:00-04:00')!;
+    assert.equal(hoursLine(w, at(4, 23, 30)), 'Open · until 4 AM');
+    assert.equal(hoursLine(w, at(5, 2)), 'Open · until 4 AM'); // Friday's night, Saturday 2am
+    assert.equal(hoursLine(w, at(5, 5)), 'Closed · opens 6 PM');
+    assert.equal(openLate(w, 0), true);
+  });
+  it('tells day lists from new rules', () => {
+    const joes = parseHours('Mo-Th, Su 10:00-04:00; Fr, Sa 10:00-05:00')!;
+    assert.deepEqual(joes[6], [[600, 1680]]);
+    assert.deepEqual(joes[4], [[600, 1740]]);
+    const pedros = parseHours('Mo-We 12:00-22:00, Th-Sa 12:00-24:00, Su 12:00-22:00')!;
+    assert.deepEqual(pedros[3], [[720, 1440]]);
+    assert.deepEqual(pedros[6], [[720, 1320]]);
+  });
+  it('takes the first schedule and drops labels', () => {
+    const lilia = parseHours('Mo-Fr 17:30-23:00; Sa-Su 17:00-23:00 "restaurant"||Mo-Su 07:00-16:00 "cafe"')!;
+    assert.deepEqual(lilia[0], [[1050, 1380]]);
+    assert.deepEqual(lilia[5], [[1020, 1380]]);
+  });
+  it('says when it opens next', () => {
+    const w = parseHours('Mo off; Tu-Su 17:00-22:00')!;
+    assert.equal(hoursLine(w, at(0, 12)), 'Closed · opens tomorrow 5 PM');
+    assert.equal(hoursLine(w, at(1, 12)), 'Closed · opens 5 PM');
+    assert.equal(hoursLine(w, at(6, 23)), 'Closed · opens Tue 5 PM');
+  });
+  it('knows all day, and doesn’t guess at the unusual', () => {
+    assert.equal(hoursLine(parseHours('24/7')!, at(2, 3)), 'Open 24 hours');
+    assert.equal(hoursLine(parseHours('05:00-24:00')!, at(2, 23)), 'Open · until midnight');
+    assert.equal(parseHours('Jan-Mar Mo-Fr 10:00-16:00'), null);
+    assert.equal(parseHours('Mo-Fr sunrise-sunset'), null);
+    assert.equal(parseHours(''), null);
+    assert.ok(parseHours('Mo-Fr 09:00-17:00; PH off'));
+  });
+  it('says the time the way people do', () => {
+    assert.equal(clock(23 * 60), '11 PM');
+    assert.equal(clock(4 * 60 + 30 + 1440), '4:30 AM');
+    assert.equal(clock(720), 'noon');
+    assert.equal(hoursAt(parseHours('Mo-Su 11:00-22:00')!, at(0, 10)).open, false);
+  });
+  it('reads the time in the city, not on the phone', () => {
+    // 2026-10-20 03:30 UTC is Monday 11:30 PM in New York.
+    assert.deepEqual(whenIn(new Date('2026-10-20T03:30:00Z'), 'America/New_York'), { day: 0, minute: 23 * 60 + 30 });
   });
 });
 

@@ -15,13 +15,16 @@ import { Photo } from '@/components/Photo';
 import { Postmark, Quote } from '@/components/Signature';
 import { SheetInput } from '@/components/SheetInput';
 import { ScoreRow } from '@/components/ScoreRow';
+import { usePlaceDetails, type PlaceDetails } from '@/data/details';
 import { api, type State } from '@/data/store';
 import { pickPhoto } from '@/features/photo/pickPhoto';
 import { FriendsWent } from '@/features/place/FriendsWent';
 import { JustMe } from '@/features/place/JustMe';
 import { removeWithUndo } from '@/features/undo/UndoBar';
 import { shortDate } from '@/lib/dates';
+import { CITY } from '@/lib/city';
 import { heatText } from '@/lib/heat';
+import { hoursAt, hoursLine, parseHours, whenIn } from '@/lib/hours';
 import { friendsAt } from '@/lib/home';
 import { neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore, scoreWord } from '@/lib/score';
@@ -57,6 +60,41 @@ function Action({ icon, label, onPress, active, iconOnly }: { icon: IconName; la
   );
 }
 
+/** "Ramen" is in the top line; this is the rest, quietly: hours, a few facts, and how to reach it. */
+function Facts({ details }: { details?: PlaceDetails }) {
+  const p = usePalette();
+  if (!details) return null;
+  const week = parseHours(details.hours);
+  const now = whenIn(new Date(), CITY.timeZone); // hours are the city's local time, wherever your phone is
+  const open = week ? hoursAt(week, now).open : false;
+  const tags = [
+    details.outdoor === 'yes' ? 'Outdoor seating' : null,
+    details.takeaway === 'yes' || details.takeaway === 'only' ? (details.takeaway === 'only' ? 'Takeaway only' : 'Takeaway') : null,
+    details.vegan === 'only' ? 'All vegan' : details.vegetarian === 'only' ? 'All vegetarian' : details.vegan === 'yes' ? 'Vegan options' : details.vegetarian === 'yes' ? 'Vegetarian options' : null,
+  ].filter(Boolean);
+  const links: { label: string; url: string }[] = [];
+  if (details.website) links.push({ label: 'Website', url: /^https?:\/\//i.test(details.website) ? details.website : `https://${details.website}` });
+  if (details.tel) links.push({ label: 'Call', url: `tel:${details.tel.replace(/[^\d+]/g, '')}` });
+  if (details.instagram) links.push({ label: 'Instagram', url: `https://instagram.com/${details.instagram}` });
+  if (!week && tags.length === 0 && links.length === 0) return null;
+  return (
+    <View style={styles.facts}>
+      {week && <Text style={[styles.hours, { color: open ? p.ink : p.ink2 }]}>{hoursLine(week, now)}</Text>}
+      {tags.length > 0 && <Text style={[styles.factText, { color: p.ink2 }]}>{tags.join(' · ')}</Text>}
+      {links.length > 0 && (
+        <View style={styles.links}>
+          {links.map((l) => (
+            <Pressable key={l.label} onPress={() => Linking.openURL(l.url).catch(() => undefined)} hitSlop={8} accessibilityRole="link">
+              <Text style={[styles.link, { color: p.ink2 }]}>{l.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {details.fromOsm && (week || tags.length > 0) && <Text style={[styles.credit, { color: p.ink3 }]}>Hours and facts © OpenStreetMap contributors</Text>}
+    </View>
+  );
+}
+
 export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; onClose: () => void }) {
   const p = usePalette();
   const [draft, setDraft] = useState('');
@@ -68,6 +106,8 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
   // Just checked off from your list: the score, and how many are left to try.
   const [checkedOff, setCheckedOff] = useState<{ score: number; left: number } | null>(null);
   const place = s.places.get(placeId);
+  // What the place is, its hours and a few facts (free: Foursquare's directory and OpenStreetMap).
+  const details = usePlaceDetails(place ? [{ key: place.id, name: place.name, coord: place.coord, category: place.category }] : []).get(placeId);
   if (!place) return null;
   const mine = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
   const thoughts = s.thoughts.filter((t) => t.placeId === placeId && t.userId === s.meId).sort((a, b) => b.visitedOn.localeCompare(a.visitedOn));
@@ -109,7 +149,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
       <View style={styles.head}>
         <View style={styles.headTop}>
           <Text style={[styles.kind, { color: p.ink2 }]} numberOfLines={1}>
-            {kindLabel(place.kind, place.category, categoryLabel)}
+            {details?.detail ?? kindLabel(place.kind, place.category, categoryLabel)}
             {hood ? ` · ${hood.name}` : ''}
           </Text>
           <CloseButton onPress={onClose} />
@@ -138,6 +178,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             </Text>
           </View>
         </View>
+        <Facts details={details} />
         <View style={styles.visits}>
           <Postmark>
             {mine?.status === 'been'
@@ -461,6 +502,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   composePhoto: { marginVertical: 2, marginLeft: 2 },
+  facts: { marginTop: 10, gap: 3 },
+  hours: { fontSize: 14.5 },
+  factText: { fontSize: 13.5 },
+  links: { flexDirection: 'row', gap: 16, marginTop: 4 },
+  link: { fontSize: 13.5, textDecorationLine: 'underline' },
+  credit: { fontSize: 11, marginTop: 2 },
   checked: { marginTop: 10, padding: 12, borderRadius: radius.md, gap: 8 },
   checkedText: { fontSize: 15.5 },
   checkedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

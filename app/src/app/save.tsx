@@ -30,12 +30,13 @@ import { kindLabel } from '@/lib/kinds';
 import { NEIGHBORHOODS } from '@/lib/neighborhoods';
 import type { Poi } from '@/lib/poi';
 import { formatMiles } from '@/lib/list';
+import { CITY } from '@/lib/city';
 import { bestFirst, hoodMentioned, savedNote, sourceLabel, type Shared } from '@/lib/shared';
 import type { LatLng } from '@/lib/types';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
-// Until we know better: the middle of the city. (A city fact; it moves to the city config.)
-const CITY_CENTER: LatLng = { latitude: 40.7306, longitude: -73.9866 };
+// Until we know better: the middle of the city.
+const CITY_CENTER: LatLng = CITY.center;
 
 /** Leave for the tabs: Home, or the map with the place open. */
 function leave(place?: string) {
