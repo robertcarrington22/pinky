@@ -12,6 +12,7 @@
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "bundleIdentifier": "com.robertcarrington.places",
+      "associatedDomains": ["applinks:pinky.expo.app"],
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Pinky centers the map on you. Your location is never saved; only the places you choose to add.",
         "ITSAppUsesNonExemptEncryption": false
@@ -68,6 +69,18 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-share-intent",
+        {
+          "iosShareExtensionName": "Save to Pinky",
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+            "NSExtensionActivationSupportsWebPageWithMaxCount": 1,
+            "NSExtensionActivationSupportsText": true
+          },
+          "androidIntentFilters": ["text/*"]
+        }
+      ],
       "expo-apple-authentication",
       "expo-sqlite",
       "expo-font",

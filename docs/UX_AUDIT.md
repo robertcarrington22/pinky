@@ -71,4 +71,4 @@ On the dev board, top section, with sketches. Robert asked for gentle features: 
 8. A Sunday note (weekly, never live).
 9. Save from anywhere (iOS share sheet).
 10. Four small fixes: list-place copy, "26 places" instead of "0 in common", first-run starting points, one Lately feed.
-
+- **Oct 19, for build 13:** `associatedDomains` and the `expo-share-intent` plugin (share extension "Save to Pinky", `com.robertcarrington.places.share-extension`, App Group `group.com.robertcarrington.places`) are back in app.json. The first build after this must be interactive with Robert's Apple sign-in, so EAS can register the extension's App ID, the App Group and Associated Domains and make new profiles. Later builds run non-interactive again.
