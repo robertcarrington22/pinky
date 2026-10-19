@@ -23,14 +23,17 @@ import { invites, shareInvite, type Inviter } from '@/data/invite';
 import { onboarding } from '@/data/onboarding';
 import { requestOnMap } from '@/features/map/openOnMap';
 import { api, useStore } from '@/data/store';
+import { CITY } from '@/lib/city';
+import { distanceM } from '@/lib/geo';
 import { heat } from '@/lib/heat';
-import { kindLabel } from '@/lib/kinds';
+import { isKind, kindLabel } from '@/lib/kinds';
 import type { Poi } from '@/lib/poi';
 import type { LatLng } from '@/lib/types';
 import { count } from '@/lib/words';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 type Step = 'hello' | 'location' | 'places' | 'friend';
+const STARTER_DETAIL = new Map(CITY.starters.map((st) => [st.id, st.detail]));
 const NYC: LatLng = { latitude: 40.7306, longitude: -73.9866 };
 
 const success = () => {
@@ -224,7 +227,14 @@ function AddLoved({ near, added, onAdded, onNext }: { near: LatLng; added: { id:
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Poi | null>(null);
   const { results, loading } = useCitySearch(q, near);
-  const shown = q.trim().length >= 3 ? results.filter((r) => !added.some((a) => a.name === r.name)) : [];
+  const searching = q.trim().length >= 3;
+  // Before you type: places most people here have been, nearest first, one tap to score.
+  const starters: Poi[] = CITY.starters
+    .filter((st) => !added.some((a) => a.name === st.name))
+    .map((st) => ({ id: st.id, name: st.name, category: st.category, kind: isKind(st.kind) ? st.kind : undefined, coord: st.coord, address: st.address, distanceM: distanceM(near, st.coord) }))
+    .sort((a, b) => a.distanceM - b.distanceM)
+    .slice(0, 10);
+  const shown = searching ? results.filter((r) => !added.some((a) => a.name === r.name)) : q.trim().length === 0 ? starters : [];
 
   const add = (poi: Poi, score: number) => {
     const id = api.pinPlace({ name: poi.name, category: poi.category, kind: poi.kind, coord: poi.coord, address: poi.address, score, existingPlaceId: poi.placeId, poiId: poi.id });
@@ -270,6 +280,7 @@ function AddLoved({ near, added, onAdded, onNext }: { near: LatLng; added: { id:
       </View>
 
       <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
+        {!searching && shown.length > 0 && <Text style={[styles.startersLabel, { color: p.ink3 }]}>{CITY.startersLabel}</Text>}
         {shown.map((poi) => {
           const c = categoryColor[poi.category];
           const isOpen = open?.id === poi.id;
@@ -284,7 +295,7 @@ function AddLoved({ near, added, onAdded, onNext }: { near: LatLng; added: { id:
                     {poi.name}
                   </Text>
                   <Text style={[styles.resultMeta, { color: p.ink2 }]} numberOfLines={1}>
-                    {[kindLabel(poi.kind, poi.category, categoryLabel), poi.address].filter(Boolean).join(' · ')}
+                    {[STARTER_DETAIL.get(poi.id) ?? kindLabel(poi.kind, poi.category, categoryLabel), poi.address].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
                 <Icon name={isOpen ? 'chevron-up' : 'plus'} size={19} color={p.ink3} />
@@ -421,6 +432,7 @@ const styles = StyleSheet.create({
   resultMeta: { fontSize: 13.5, marginTop: 1 },
   scoreBox: { paddingBottom: 14, paddingTop: 8 },
   none: { paddingHorizontal: 24, paddingVertical: 16, fontSize: 15 },
+  startersLabel: { paddingHorizontal: 24, paddingTop: 18, paddingBottom: 4, fontSize: 13.5 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10 },
   progress: { fontSize: 14.5 },
 });
