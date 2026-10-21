@@ -83,18 +83,26 @@ export function usePlaceDetails(asks: DetailsAsk[]): Map<string, PlaceDetails> {
   const keys = asks.map((a) => a.key).join('|');
   useEffect(() => {
     const need = asks.filter((a) => !cache.has(a.key) && !inFlight.has(a.key));
-    if (need.length === 0) return;
+    // Someone else (the list, another card) may already be asking for some of these: wait for
+    // their answer too, or this screen never redraws when it lands.
+    const waiting = [...new Set(asks.filter((a) => !cache.has(a.key) && inFlight.has(a.key)).map((a) => inFlight.get(a.key)!))];
+    if (need.length === 0 && waiting.length === 0) return;
     let live = true;
-    // The RPC takes 60 at a time.
-    const batches: DetailsAsk[][] = [];
-    for (let i = 0; i < need.length; i += 60) batches.push(need.slice(i, i + 60));
-    const p = Promise.all(batches.map((b) => fetchDetails(b).catch(() => undefined)))
-      .then(() => undefined)
-      .finally(() => {
-        for (const a of need) inFlight.delete(a.key);
-        if (live) bump((n) => n + 1);
-      });
-    for (const a of need) inFlight.set(a.key, p);
+    let mine: Promise<void> = Promise.resolve();
+    if (need.length) {
+      // The RPC takes 60 at a time.
+      const batches: DetailsAsk[][] = [];
+      for (let i = 0; i < need.length; i += 60) batches.push(need.slice(i, i + 60));
+      mine = Promise.all(batches.map((b) => fetchDetails(b).catch(() => undefined)))
+        .then(() => undefined)
+        .finally(() => {
+          for (const a of need) inFlight.delete(a.key);
+        });
+      for (const a of need) inFlight.set(a.key, mine);
+    }
+    void Promise.all([mine, ...waiting]).finally(() => {
+      if (live) bump((n) => n + 1);
+    });
     return () => {
       live = false;
     };
