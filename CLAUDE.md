@@ -20,6 +20,7 @@ app/                    Expo SDK 57 + Expo Router + TypeScript (iOS first)
   src/lib/              PURE logic, no RN imports: score, taste, rank, bubbles, labels, lens, poi, search, geo, neighborhoods, home, declutter
   src/data/             store (state + mock backend), seed fixtures, nearby (dev POI lookup), storage
   src/theme/            tokens.ts: every color, font, radius. No hard-coded colors in components.
+  modules/              local native modules (Expo Modules, Swift), autolinked: apple-place-card (Apple Maps' place card)
 supabase/
   migrations/           schema source of truth (never edit an applied migration; add a new one)
   tests/                pgTAP tests for RLS and RPCs (ai.test.sql: what the AI may see)

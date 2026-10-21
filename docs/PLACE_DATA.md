@@ -16,7 +16,8 @@ Robert asked for "gentle features": more description of a place, better search, 
 - **Server:** `place_details(items)` (migrations 041, 042) matches any place to both sources by directory id, or by name and spot with the same category first. `search_directory(...)` (043) finds directory places by type or the word in the name, near a spot, with OpenStreetMap hours. Both are public facts, granted to anon like `search_pois`.
 - **App:** the place card's top line says the type ("Speakeasy · Chinatown"), then hours in the city's time ("Closed · opens 6 PM", `lib/hours`, `lib/city`), outdoor seating, takeaway and vegetarian, then Website · Call · Instagram, with "© OpenStreetMap contributors" when OSM is shown. The map's search reads a whole thought (`lib/query`): kind, neighborhood, friend, open now or late, as tags you tap off.
 - **To refresh:** rerun both extracts monthly and the loader. OSM hours age; the card says what OSM says.
-- **Not yet:** price (no free source), a one-line description (needs 3b, paid), Apple's card (3c, needs a build).
+- **Apple's card (3c), built Oct 21 for build 15:** a local module, `app/modules/apple-place-card` (MKLocalSearch by name near the spot, the closest match within 250 m, then `MKMapItemDetailViewController` as a sheet, iOS 18+). The place card's "Photos, menu and more · Apple Maps" opens it; older iOS, no match and the web preview open Apple Maps. Nothing from it is stored.
+- **Not yet:** price in Pinky's own data (no free source), a one-line description (needs 3b, paid).
 
 ## Robert's call (Oct 19): no money on data for now; try OpenStreetMap
 

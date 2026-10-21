@@ -20,6 +20,7 @@ import { api, type State } from '@/data/store';
 import { pickPhoto } from '@/features/photo/pickPhoto';
 import { FriendsWent } from '@/features/place/FriendsWent';
 import { JustMe } from '@/features/place/JustMe';
+import { appleCardOffered, openApplePlaceCard } from '@/features/place/applePlaceCard';
 import { removeWithUndo } from '@/features/undo/UndoBar';
 import { shortDate } from '@/lib/dates';
 import { CITY } from '@/lib/city';
@@ -186,6 +187,21 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
           </View>
         </View>
         <Facts details={details} />
+        {/* Apple's own card for what free data can't say: photos, price, menu (iOS 18+). */}
+        {appleCardOffered && (
+          <Pressable
+            onPress={() => void openApplePlaceCard(place)}
+            hitSlop={6}
+            style={({ pressed }) => [styles.apple, { opacity: pressed ? 0.6 : 1 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Photos, menu and more on Apple Maps"
+          >
+            <Icon name="image-multiple-outline" size={16} color={p.ink2} />
+            <Text style={[styles.appleText, { color: p.ink2 }]}>Photos, menu and more</Text>
+            <Text style={[styles.appleSource, { color: p.ink3 }]}>Apple Maps</Text>
+            <Icon name="chevron-right" size={16} color={p.ink3} />
+          </Pressable>
+        )}
         <View style={styles.visits}>
           <Postmark>
             {mine?.status === 'been'
@@ -532,6 +548,9 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', gap: 16, marginTop: 4 },
   link: { fontSize: 13.5, textDecorationLine: 'underline' },
   credit: { fontSize: 11, marginTop: 2 },
+  apple: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, alignSelf: 'flex-start' },
+  appleText: { fontSize: 13.5 },
+  appleSource: { fontSize: 13.5 },
   checked: { marginTop: 10, padding: 12, borderRadius: radius.md, gap: 8 },
   checkedText: { fontSize: 15.5 },
   checkedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
