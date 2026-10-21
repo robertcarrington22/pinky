@@ -117,6 +117,14 @@ export default function Friend() {
           <Icon name="map-outline" size={18} color={p.bg} />
           <Text style={[styles.mapButtonText, { color: p.bg }]}>See {person.name}’s map</Text>
         </Pressable>
+        <Pressable
+          onPress={() => router.push({ pathname: '/plan/new', params: { with: person.id } })}
+          hitSlop={8}
+          accessibilityRole="button"
+          style={styles.planLink}
+        >
+          <Text style={[styles.planLinkText, { color: p.ink }]}>Plan something with {person.name}</Text>
+        </Pressable>
       </View>
 
       <SectionLabel>
@@ -186,6 +194,8 @@ export default function Friend() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: 14 },
+  planLink: { marginTop: 14, paddingVertical: 4 },
+  planLinkText: { fontSize: 15, textDecorationLine: 'underline' },
   backGlass: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   head: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 6 },
   name: { ...fonts.display, fontSize: 44, lineHeight: 48, letterSpacing: -1.4, marginTop: 14 },

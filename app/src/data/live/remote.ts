@@ -50,7 +50,11 @@ export type AnswerOp = { kind: 'answer'; id: string; yes: boolean };
 export type ListOp = { kind: 'list'; id: string; title: string; slug: string };
 export type ListDeleteOp = { kind: 'listDelete'; id: string };
 export type ListItemOp = { kind: 'listItem'; listId: string; placeId: string; add: boolean; position: number };
-export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp | ListOp | ListDeleteOp | ListItemOp;
+/** Plans with friends: make one (with its places), pick the place, delete it. */
+export type PlanOp = { kind: 'plan'; id: string; title: string; slug: string; friendIds: string[]; placeIds: string[] };
+export type PlanChooseOp = { kind: 'planChoose'; id: string; placeId: string };
+export type PlanDeleteOp = { kind: 'planDelete'; id: string };
+export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp | ListOp | ListDeleteOp | ListItemOp | PlanOp | PlanChooseOp | PlanDeleteOp;
 
 const KEY = 'pinky.outbox.v1';
 
@@ -179,6 +183,26 @@ async function run(op: Op) {
       check(error);
       return;
     }
+    case 'plan': {
+      const p = await supabase.from('plans').upsert({ id: op.id, user_id: uid, title: op.title, slug: op.slug, friend_ids: op.friendIds }, { onConflict: 'id' });
+      check(p.error);
+      const o = await supabase.from('plan_options').upsert(
+        op.placeIds.map((place_id, position) => ({ plan_id: op.id, place_id, position })),
+        { onConflict: 'plan_id,place_id' },
+      );
+      check(o.error);
+      return;
+    }
+    case 'planChoose': {
+      const { error } = await supabase.from('plans').update({ chosen_place_id: op.placeId }).eq('id', op.id).eq('user_id', uid);
+      check(error);
+      return;
+    }
+    case 'planDelete': {
+      const { error } = await supabase.from('plans').delete().eq('id', op.id).eq('user_id', uid);
+      check(error);
+      return;
+    }
     case 'remove': {
       const t = await supabase.from('thoughts').delete().eq('user_id', uid).eq('place_id', op.placeId);
       check(t.error);
@@ -242,6 +266,9 @@ export const remote = {
   saveList: (op: Omit<ListOp, 'kind'>) => enqueue({ kind: 'list', ...op }),
   deleteList: (id: string) => enqueue({ kind: 'listDelete', id }),
   listItem: (op: Omit<ListItemOp, 'kind'>) => enqueue({ kind: 'listItem', ...op }),
+  savePlan: (op: Omit<PlanOp, 'kind'>) => enqueue({ kind: 'plan', ...op }),
+  choosePlan: (id: string, placeId: string) => enqueue({ kind: 'planChoose', id, placeId }),
+  deletePlan: (id: string) => enqueue({ kind: 'planDelete', id }),
   /** `holdMs`: wait this long before sending, so `cancelRemove` can still take it back. */
   removePlace: (placeId: string, holdMs = 0) => enqueue({ kind: 'remove', placeId, ...(holdMs ? { after: Date.now() + holdMs } : {}) }),
   /** Undo: drop a removal that hasn't been sent yet. False once it's gone to the server. */

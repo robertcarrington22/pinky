@@ -28,6 +28,7 @@ import { fitsType, parseQuery, withoutTag } from './query.ts';
 import { placeYoureAt } from './youreAt.ts';
 import { addSend, answerSend, cleanNote, completeSends, names, sentTo, sentToYou, theyWent } from './sends.ts';
 import { expertLine, whoKnows } from './experts.ts';
+import { namesList, planCandidates, planShareText } from './plan.ts';
 import { momentDay, pickPlace, toMoments, withoutRoutine } from './moments.ts';
 import { cleanTitle, listShareText, listsWith, slugFrom, toggled } from './lists.ts';
 import { clock, hoursAt, hoursLine, openLate, openNowLabel, parseHours, whenIn } from './hours.ts';
@@ -1156,5 +1157,35 @@ describe('places from your photos', () => {
     assert.equal(momentDay('2026-10-18', '2026-10-21'), 'Sunday');
     assert.equal(momentDay('2026-10-20', '2026-10-21'), 'yesterday');
     assert.equal(momentDay('2026-10-04', '2026-10-21'), 'Oct 4');
+  });
+});
+
+describe('plan with friends', () => {
+  const v = (userId: string, placeId: string, status: 'been' | 'want', score: number | null = null, extra: Partial<Visit> = {}): Visit => ({
+    userId, placeId, status, score, visitCount: status === 'been' ? 1 : 0, firstVisitedOn: null, updatedAt: '', ...extra,
+  });
+  const names: Record<string, string> = { mo: 'Mo', priya: 'Priya' };
+  const nameOf = (id: string) => names[id] ?? '?';
+  it('puts shared list places first, then one person’s love', () => {
+    const visits = [
+      v('me', 'lilia', 'want'), v('mo', 'lilia', 'want'),
+      v('priya', 'dhamaka', 'been', 9), v('mo', 'dhamaka', 'want'),
+      v('me', 'joes', 'been', 8.5),
+      v('me', 'katz', 'been', 9), v('mo', 'katz', 'been', 9), v('priya', 'katz', 'been', 8),
+      v('mo', 'meh', 'been', 6),
+    ];
+    const c = planCandidates(['me', 'mo', 'priya'], 'me', visits, nameOf);
+    assert.deepEqual(c.map((x) => x.placeId), ['lilia', 'dhamaka', 'joes']);
+    assert.equal(c[0].why, 'On your list and Mo’s');
+    assert.equal(c[1].why, 'Priya’s 9 · new to you and Mo');
+    assert.equal(c[2].why, 'Your 8.5 · new to Mo and Priya');
+  });
+  it('never offers your Just me places', () => {
+    const visits = [v('me', 'secret', 'been', 9, { onlyMe: true })];
+    assert.deepEqual(planCandidates(['me', 'mo'], 'me', visits, nameOf), []);
+  });
+  it('words', () => {
+    assert.equal(namesList(['you', 'Mo', 'Priya']), 'you, Mo and Priya');
+    assert.equal(planShareText('Out with Mo', 'aaaaaaaaaaaa'), 'Out with Mo: pick where we go on Pinky https://pinky.expo.app/p/?s=aaaaaaaaaaaa');
   });
 });

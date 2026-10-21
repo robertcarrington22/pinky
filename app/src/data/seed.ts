@@ -3,7 +3,7 @@
 // Keep supabase/seed.sql telling the same story so both modes look alike.
 
 import { neighborhoodAt } from '@/lib/neighborhoods';
-import type { Category, Person, Place, PlaceList, Send, Thought, Visit } from '@/lib/types';
+import type { Category, Person, Place, PlaceList, Plan, Send, Thought, Visit } from '@/lib/types';
 
 type PlaceRow = [id: string, name: string, category: Category, lat: number, lng: number, address?: string];
 
@@ -260,4 +260,22 @@ export const SEED_SENDS: Send[] = [
 export const SEED_LISTS: PlaceList[] = [
   { id: 'l_coffee', title: 'Coffee to work from', slug: 'a1b2c3d4e5f6', placeIds: ['sey', 'abraco', 'devocion', 'grumpygp'], createdAt: '2026-08-02T15:00:00.000Z' },
   { id: 'l_parents', title: 'When my parents visit', slug: 'b2c3d4e5f6a1', placeIds: ['lilia', 'russ', 'highline', 'met', 'julianas'], createdAt: '2026-09-20T15:00:00.000Z' },
+];
+
+// A plan Jess sent the group chat (lib/plan), with a few votes in.
+export const SEED_PLANS: Plan[] = [
+  {
+    id: 'pl_friday',
+    title: 'Friday with Mo and Priya',
+    slug: 'c3d4e5f6a1b2',
+    friendIds: ['mo', 'priya'],
+    placeIds: ['dhamaka', 'viacarota', 'deathco'],
+    chosenId: null,
+    createdAt: '2026-10-20T18:00:00.000Z',
+    votes: [
+      { placeId: 'dhamaka', name: 'Mo' },
+      { placeId: 'dhamaka', name: 'Priya' },
+      { placeId: 'viacarota', name: 'Mo' },
+    ],
+  },
 ];

@@ -113,6 +113,24 @@ export type PlaceList = {
   createdAt: string;
 };
 
+/**
+ * A plan with friends (lib/plan): a few places to vote on, shared as a link anyone can vote
+ * on with a first name (pinky.expo.app/p/?s=SLUG). Votes are read from the server when you
+ * open the plan; the demo keeps a few of its own.
+ */
+export type Plan = {
+  id: string;
+  title: string;
+  slug: string;
+  friendIds: string[];
+  placeIds: string[];
+  /** The place you went with, once you pick. */
+  chosenId: string | null;
+  createdAt: string;
+  /** Demo only: votes so far. */
+  votes?: { placeId: string; name: string }[];
+};
+
 export type Lens =
   | { kind: 'me' }
   | { kind: 'friends' }
