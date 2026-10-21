@@ -10,6 +10,7 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSha
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Glyph';
 import { Text } from '@/components/Text';
+import { PLUS_ON } from '@/data/plus';
 import { storage } from '@/data/storage';
 import { fonts, radius, usePalette } from '@/theme';
 
@@ -29,7 +30,9 @@ type Card = { icon: IconName | 'hold'; title: string; body: string };
 const CARDS: Card[] = [
   { icon: 'hold', title: 'Press and hold anywhere', body: 'to pin a place you’ve been. Pick it from what’s there, slide a score, say a word.' },
   { icon: 'map-marker-outline', title: 'Tap a pin', body: 'for your score, your notes and photos, and which friends went. Scores are never locked in.' },
-  { icon: 'creation', title: 'Ask for exactly what you want', body: '“Italian in the West Village, $75 a person.” The search plans it, with real prices.' },
+  PLUS_ON
+    ? { icon: 'creation', title: 'Ask for exactly what you want', body: '“Italian in the West Village, $75 a person.” The search plans it, with real prices.' }
+    : { icon: 'magnify', title: 'Search the way you think', body: '“Ramen East Village open late” or “pizza Priya”: yours first, then friends’, then the city.' },
   { icon: 'account-multiple-outline', title: 'Compare places with a friend', body: 'Open a friend and tap their map. The places you both love wear a ring.' },
 ];
 
