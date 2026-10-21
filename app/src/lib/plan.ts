@@ -22,12 +22,13 @@ function listedBy(names: string[]): string {
   return `On ${namesList(others)} ${others.length > 1 ? 'lists' : 'list'}`;
 }
 
-export function planCandidates(group: string[], meId: string, visits: Visit[], nameOf: (id: string) => string, max = 8): PlanCandidate[] {
+/** `fits`: which places count (the app passes "places you'd go out to"). */
+export function planCandidates(group: string[], meId: string, visits: Visit[], nameOf: (id: string) => string, max = 8, fits: (placeId: string) => boolean = () => true): PlanCandidate[] {
   const members = new Set(group);
   const byPlace = new Map<string, Visit[]>();
   const hidden = new Set<string>();
   for (const v of visits) {
-    if (!members.has(v.userId)) continue;
+    if (!members.has(v.userId) || !fits(v.placeId)) continue;
     if (v.userId === meId && v.onlyMe) hidden.add(v.placeId);
     const arr = byPlace.get(v.placeId) ?? [];
     arr.push(v);

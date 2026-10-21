@@ -18,6 +18,7 @@ import { Empty, SectionLabel } from '@/features/sheet/ui';
 import { kindLabel } from '@/lib/kinds';
 import { LIST_TITLE_MAX } from '@/lib/lists';
 import { neighborhoodById } from '@/lib/neighborhoods';
+import { OUTING } from '@/lib/moments';
 import { planCandidates, planShareText, planTitle } from '@/lib/plan';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
@@ -36,7 +37,13 @@ export default function NewPlan() {
   const [picked, setPicked] = useState<string[]>(() => (params.with && friends.some((f) => f.id === params.with) ? [params.with] : []));
   const nameOf = (id: string) => people.find((x) => x.id === id)?.name ?? '';
   const candidates = useMemo(
-    () => (picked.length ? planCandidates([meId, ...picked], meId, visits, (id) => people.find((x) => x.id === id)?.name ?? '').filter((c) => places.has(c.placeId)) : []),
+    () =>
+      picked.length
+        ? planCandidates([meId, ...picked], meId, visits, (id) => people.find((x) => x.id === id)?.name ?? '', 8, (id) => {
+            const pl = places.get(id);
+            return !!pl && OUTING.includes(pl.category);
+          })
+        : [],
     [picked, meId, visits, people, places],
   );
   // Ticked options: the best four, until you change them.
