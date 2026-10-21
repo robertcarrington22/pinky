@@ -27,11 +27,13 @@ import { YoureAt } from '@/features/home/YoureAt';
 import { openOnMap } from '@/features/map/openOnMap';
 import { Paywall } from '@/features/plus/Paywall';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
+import { CITY } from '@/lib/city';
 import { monthName, shortDate, weekLabel } from '@/lib/dates';
 import { edgesOfMap, filterOptions, friendsAt, friendsFeed, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore, type DiaryFilter, type FeedItem, type TryItem } from '@/lib/home';
 import { kindLabel } from '@/lib/kinds';
 import { formatMiles } from '@/lib/list';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
+import { lastMonth, monthRecap, showRecapCard } from '@/lib/recap';
 import { formatScore } from '@/lib/score';
 import type { LatLng, Place, PlaceList } from '@/lib/types';
 import { count } from '@/lib/words';
@@ -353,12 +355,12 @@ export default function Home() {
       entries.push({ key: `v:${v.placeId}`, place: places.get(v.placeId)!, score: v.score, on: (v.firstVisitedOn ?? v.updatedAt).slice(0, 10) });
     }
     const shown = entries.filter((e) => matchesFilter(e.place, filter)).sort((a, b) => b.on.localeCompare(a.on));
-    const months: { name: string; entries: Entry[] }[] = [];
+    const months: { key: string; name: string; entries: Entry[] }[] = [];
     for (const e of shown.slice(0, 40)) {
-      const name = monthName(e.on);
+      const key = e.on.slice(0, 7);
       const last = months[months.length - 1];
-      if (last?.name === name) last.entries.push(e);
-      else months.push({ name, entries: [e] });
+      if (last?.key === key) last.entries.push(e);
+      else months.push({ key, name: monthName(e.on), entries: [e] });
     }
     // "8 places in Williamsburg. Your best: Lilia, a 10."
     const placesShown = new Map(shown.map((e) => [e.place.id, e]));
@@ -367,6 +369,12 @@ export default function Home() {
   }, [thoughts, places, meId, view.score, view.been, filter]);
 
   const months = monthsSince(movedIn ?? new Date().toISOString().slice(0, 10));
+  // The month that just ended, in the first week of the next (lib/recap).
+  const recapCard = useMemo(() => {
+    const today = now.toISOString().slice(0, 10);
+    const r = monthRecap(meId, visits, thoughts, places, lastMonth(today), (id) => neighborhoodById(id)?.name);
+    return showRecapCard(today, r) ? r : null;
+  }, [meId, visits, thoughts, places, now]);
   const empty = view.been.length === 0;
   const ask = tonightAsk(now, hood ?? null);
   const filtered = !!(filter.hood || filter.category);
@@ -386,6 +394,22 @@ export default function Home() {
       </View>
 
       {/* Where you are right now, if location is on: score it in two taps. */}
+      {recapCard && (
+        <Pressable
+          onPress={() => router.push({ pathname: '/recap', params: { month: recapCard.month } })}
+          style={({ pressed }) => [styles.recap, { backgroundColor: p.fill, opacity: pressed ? 0.85 : 1 }]}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.recapKicker, { color: p.ink2 }]}>Your month</Text>
+          <Text style={[styles.recapTitle, { color: p.ink }]}>
+            {monthName(`${recapCard.month}-01`)} in {CITY.name}
+          </Text>
+          <Text style={[styles.recapSub, { color: p.ink2 }]}>
+            {count(recapCard.newPlaces, 'new place')}
+            {recapCard.best ? ` · your best, ${recapCard.best.place.name}` : ''}
+          </Text>
+        </Pressable>
+      )}
       <YoureAt />
       <FromPhotos />
 
@@ -508,8 +532,20 @@ export default function Home() {
           )}
           {diary.months.length === 0 && <Text style={[styles.none, { color: p.ink2 }]}>Nothing here yet.</Text>}
           {diary.months.map((m) => (
-            <View key={m.name}>
-              <Text style={[styles.month, { color: p.ink3 }]}>{m.name}</Text>
+            <View key={m.key}>
+              {/* Tap a month for its recap (app/recap): the card you can share. */}
+              <Pressable
+                onPress={() => router.push({ pathname: '/recap', params: { month: m.key } })}
+                hitSlop={6}
+                style={styles.monthRow}
+                accessibilityRole="button"
+                accessibilityLabel={`Your ${m.name}`}
+              >
+                <Text style={[styles.month, styles.monthText, { color: p.ink3 }]}>{m.name}</Text>
+                <View style={styles.monthChevron}>
+                  <Icon name="chevron-right" size={15} color={p.ink3} />
+                </View>
+              </Pressable>
               {m.entries.map((e) => {
                 const takes = friendsAt(e.place.id, meId, visits, thoughts, people);
                 // One tap opens the place itself: your notes, its hours and links, and what
@@ -697,6 +733,13 @@ const styles = StyleSheet.create({
   summary: { ...fonts.quote, fontSize: 18, lineHeight: 25, paddingHorizontal: 20, marginTop: 14 },
   none: { paddingHorizontal: 20, paddingVertical: 16, fontSize: 15 },
   month: { paddingHorizontal: 20, marginTop: 20, marginBottom: 2, fontSize: 13.5 },
+  monthRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' },
+  monthText: { paddingRight: 2 },
+  monthChevron: { marginTop: 20, marginBottom: 2 },
+  recap: { marginHorizontal: 16, marginTop: 22, padding: 18, borderRadius: radius.lg },
+  recapKicker: { fontSize: 13.5 },
+  recapTitle: { ...fonts.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.9, marginTop: 2 },
+  recapSub: { fontSize: 14.5, marginTop: 4 },
   entry: { marginHorizontal: 20, paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth },
   entryRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   entryHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },

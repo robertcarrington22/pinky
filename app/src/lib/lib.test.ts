@@ -28,6 +28,7 @@ import { fitsType, parseQuery, withoutTag } from './query.ts';
 import { placeYoureAt } from './youreAt.ts';
 import { addSend, answerSend, cleanNote, completeSends, names, sentTo, sentToYou, theyWent } from './sends.ts';
 import { expertLine, whoKnows } from './experts.ts';
+import { lastMonth, monthRecap, showRecapCard } from './recap.ts';
 import { namesList, planCandidates, planShareText } from './plan.ts';
 import { momentDay, pickPlace, toMoments, withoutRoutine } from './moments.ts';
 import { cleanTitle, listShareText, listsWith, slugFrom, toggled } from './lists.ts';
@@ -1187,5 +1188,40 @@ describe('plan with friends', () => {
   it('words', () => {
     assert.equal(namesList(['you', 'Mo', 'Priya']), 'you, Mo and Priya');
     assert.equal(planShareText('Out with Mo', 'aaaaaaaaaaaa'), 'Out with Mo: pick where we go on Pinky https://pinky.expo.app/p/?s=aaaaaaaaaaaa');
+  });
+});
+
+describe('your month', () => {
+  const pl = (id: string, hood: string): Place => ({ id, name: id, category: 'food', coord: { latitude: 0, longitude: 0 }, neighborhoodId: hood });
+  const places = new Map([pl('a', 'ev'), pl('b', 'gp'), pl('c', 'ev'), pl('d', 'wb'), pl('s', 'ev')].map((p) => [p.id, p]));
+  const v = (placeId: string, first: string | null, score: number | null, extra: Partial<Visit> = {}): Visit => ({
+    userId: 'me', placeId, status: score === null && !first ? 'want' : 'been', score, visitCount: 1, firstVisitedOn: first, updatedAt: '', ...extra,
+  });
+  const visits = [
+    v('a', '2026-09-02', 8),
+    v('b', '2026-10-03', 9),
+    v('c', '2026-10-12', 10, { checkedOffOn: '2026-10-12' }),
+    v('d', '2026-10-20', 9.5, { onlyMe: true }),
+  ];
+  const thoughts: Thought[] = [
+    { id: 't1', userId: 'me', placeId: 'a', visitedOn: '2026-10-05', body: 'again', shared: false },
+    { id: 't2', userId: 'me', placeId: 'a', visitedOn: '2026-10-19', body: 'again', shared: false },
+    { id: 't3', userId: 'me', placeId: 'c', visitedOn: '2026-10-12', body: 'wow', shared: false },
+  ];
+  const names: Record<string, string> = { ev: 'East Village', gp: 'Greenpoint', wb: 'Williamsburg' };
+  it('counts the month, leaving out Just me', () => {
+    const r = monthRecap('me', visits, thoughts, places, '2026-10', (id) => names[id]);
+    assert.equal(r.newPlaces, 2);
+    assert.deepEqual(r.newHoods, ['Greenpoint']);
+    assert.equal(r.best?.place.id, 'c');
+    assert.equal(r.checkedOff, 1);
+    assert.equal(r.notes, 3);
+    assert.deepEqual([r.back?.place.id, r.back?.times], ['a', 2]);
+  });
+  it('shows last month in the first week', () => {
+    assert.equal(lastMonth('2026-01-03'), '2025-12');
+    const r = monthRecap('me', visits, thoughts, places, '2026-10', (id) => names[id]);
+    assert.equal(showRecapCard('2026-11-02', r), true);
+    assert.equal(showRecapCard('2026-11-12', r), false);
   });
 });
