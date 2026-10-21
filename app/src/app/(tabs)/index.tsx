@@ -371,10 +371,21 @@ export default function MapScreen() {
 
   // Anything opened in the sheet (a place, your list, Ask, a search) raises it to fit; at
   // rest it's only the search field.
+  const sheetAt = useRef(0);
   useEffect(() => {
-    if (mode !== 'lens' && mode !== 'search' && sheetIndex === 0) sheet.current?.snapToIndex(1);
+    sheetAt.current = sheetIndex;
+  }, [sheetIndex]);
+  useEffect(() => {
+    if (mode === 'lens' || mode === 'search') return;
+    const raise = () => {
+      if (sheetAt.current === 0) sheet.current?.snapToIndex(1);
+    };
+    raise();
+    // The first time the map mounts (a place opened from Home), the sheet isn't laid out yet
+    // and ignores the first ask: ask again once it is.
+    const again = setTimeout(raise, 350);
+    return () => clearTimeout(again);
     // Only when what's open changes, not when you drag the sheet.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
   // The assistant's picks as named dots on the map (matched to your places when they're yours).
   const askGhosts = useMemo(
