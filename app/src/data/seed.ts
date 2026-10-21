@@ -3,7 +3,7 @@
 // Keep supabase/seed.sql telling the same story so both modes look alike.
 
 import { neighborhoodAt } from '@/lib/neighborhoods';
-import type { Category, Person, Place, Send, Thought, Visit } from '@/lib/types';
+import type { Category, Person, Place, PlaceList, Send, Thought, Visit } from '@/lib/types';
 
 type PlaceRow = [id: string, name: string, category: Category, lat: number, lng: number, address?: string];
 
@@ -254,4 +254,10 @@ export const SEED_SENDS: Send[] = [
   { id: 's_sam_mikes', fromMe: false, other: who('sam'), placeId: 'mikesdeli', message: 'The Italian combo, then walk Arthur Ave.', status: 'open', score: null, week: '2026-10-05' },
   { id: 's_jess_dhamaka', fromMe: true, other: who('dani'), placeId: 'dhamaka', message: 'Order the goat. Trust me.', status: 'open', score: null, week: '2026-10-05' },
   { id: 's_jess_lilia', fromMe: true, other: who('mo'), placeId: 'lilia', message: 'Sit at the bar, get the mafaldini.', status: 'completed', score: 9, week: '2026-09-14' },
+];
+
+// Jess's own lists (lib/lists): what she'd text a friend who asked.
+export const SEED_LISTS: PlaceList[] = [
+  { id: 'l_coffee', title: 'Coffee to work from', slug: 'a1b2c3d4e5f6', placeIds: ['sey', 'abraco', 'devocion', 'grumpygp'], createdAt: '2026-08-02T15:00:00.000Z' },
+  { id: 'l_parents', title: 'When my parents visit', slug: 'b2c3d4e5f6a1', placeIds: ['lilia', 'russ', 'highline', 'met', 'julianas'], createdAt: '2026-09-20T15:00:00.000Z' },
 ];

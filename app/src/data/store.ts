@@ -4,20 +4,21 @@
 // from the server (data/live/sync); in the demo it's Jess's seeded first months.
 // Screens only ever call `api.*` and read via `useStore`.
 
-import { randomUUID } from 'expo-crypto';
+import { getRandomBytes, randomUUID } from 'expo-crypto';
 import { useSyncExternalStore } from 'react';
 
 import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
 import { neighborhoodAt } from '@/lib/neighborhoods';
+import { cleanTitle, slugFrom, toggled } from '@/lib/lists';
 import { rankScore, type Rater } from '@/lib/rank';
 import { clampScore } from '@/lib/score';
 import { addSend, answerSend, cleanNote, completeSends } from '@/lib/sends';
 import { putBack, takePlace, type Taken } from '@/lib/undo';
-import type { Category, LatLng, Person, Place, Send, Thought, Visit } from '@/lib/types';
+import type { Category, LatLng, Person, Place, PlaceList, Send, Thought, Visit } from '@/lib/types';
 
 import { LIVE } from './live/config';
 import { remote } from './live/remote';
-import { ME, MOVED_IN, PEOPLE, PLACES, SEED_SENDS, SEED_THOUGHTS, SEED_VISITS } from './seed';
+import { ME, MOVED_IN, PEOPLE, PLACES, SEED_LISTS, SEED_SENDS, SEED_THOUGHTS, SEED_VISITS } from './seed';
 import { storage } from './storage';
 
 export type State = {
@@ -33,6 +34,8 @@ export type State = {
   requested?: string[];
   /** Places sent between you and friends, both ways (lib/sends). */
   sends?: Send[];
+  /** Your own lists, shareable as a link (lib/lists). */
+  lists?: PlaceList[];
 };
 
 const KEY = LIVE ? 'pinky.live.v1' : 'places.mock.v1';
@@ -45,7 +48,7 @@ function weekOf(d: Date): string {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)).toISOString().slice(0, 10);
 }
 
-export const EMPTY: State = { meId: '', people: [], places: new Map(), visits: [], thoughts: [], movedIn: null, requests: [], requested: [], sends: [] };
+export const EMPTY: State = { meId: '', people: [], places: new Map(), visits: [], thoughts: [], movedIn: null, requests: [], requested: [], sends: [], lists: [] };
 
 function initialLive(): State {
   const saved = storage.get(KEY);
@@ -71,11 +74,12 @@ function initial(): State {
     requests: [],
     requested: [],
     sends: SEED_SENDS,
+    lists: SEED_LISTS,
   };
   const saved = storage.get(KEY);
   if (!saved) return base;
   try {
-    const s = JSON.parse(saved) as { places: Place[]; visits: Visit[]; thoughts: Thought[]; sends?: Send[] };
+    const s = JSON.parse(saved) as { places: Place[]; visits: Visit[]; thoughts: Thought[]; sends?: Send[]; lists?: PlaceList[] };
     // Neighborhood ids come from the current shapes, so re-tag on load (ids change when the map is rebuilt).
     const places = s.places.map((p) => withKind({ ...p, neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
     // Saves from before the list existed have no list dates: borrow them from the seed.
@@ -87,7 +91,7 @@ function initial(): State {
       if (v.listedOn !== undefined) return v;
       return { ...v, listedOn: seed?.listedOn ?? null, checkedOffOn: seed?.checkedOffOn ?? null };
     });
-    return { ...base, places: new Map(places.map((p) => [p.id, p])), visits, thoughts: s.thoughts, sends: s.sends ?? SEED_SENDS };
+    return { ...base, places: new Map(places.map((p) => [p.id, p])), visits, thoughts: s.thoughts, sends: s.sends ?? SEED_SENDS, lists: s.lists ?? SEED_LISTS };
   } catch {
     return base;
   }
@@ -102,7 +106,7 @@ function commit(next: State) {
   const { places, ...rest } = next;
   storage.set(
     KEY,
-    JSON.stringify(LIVE ? { ...rest, places: [...places.values()] } : { places: [...places.values()], visits: next.visits, thoughts: next.thoughts, sends: next.sends }),
+    JSON.stringify(LIVE ? { ...rest, places: [...places.values()] } : { places: [...places.values()], visits: next.visits, thoughts: next.thoughts, sends: next.sends, lists: next.lists }),
   );
 }
 
@@ -372,10 +376,49 @@ export const api = {
     if (LIVE) remote.respondSend(id, yes);
   },
 
+  /** A new list, optionally starting with a place. Returns its id ('' when the title is empty). */
+  createList(title: string, placeId?: string): string {
+    const s = state;
+    const t = cleanTitle(title);
+    if (!t) return '';
+    const list: PlaceList = { id: uid('l'), title: t, slug: slugFrom(getRandomBytes(6)), placeIds: placeId ? [placeId] : [], createdAt: new Date().toISOString() };
+    commit({ ...s, lists: [list, ...(s.lists ?? [])] });
+    if (LIVE) {
+      remote.saveList({ id: list.id, title: list.title, slug: list.slug });
+      if (placeId) remote.listItem({ listId: list.id, placeId, add: true, position: 0 });
+    }
+    return list.id;
+  },
+
+  renameList(id: string, title: string) {
+    const s = state;
+    const t = cleanTitle(title);
+    const list = s.lists?.find((l) => l.id === id);
+    if (!t || !list || list.title === t) return;
+    commit({ ...s, lists: (s.lists ?? []).map((l) => (l.id === id ? { ...l, title: t } : l)) });
+    if (LIVE) remote.saveList({ id, title: t, slug: list.slug });
+  },
+
+  deleteList(id: string) {
+    const s = state;
+    commit({ ...s, lists: (s.lists ?? []).filter((l) => l.id !== id) });
+    if (LIVE) remote.deleteList(id);
+  },
+
+  /** Put the place on the list (at the end), or take it off. */
+  toggleInList(listId: string, placeId: string) {
+    const s = state;
+    const list = s.lists?.find((l) => l.id === listId);
+    if (!list) return;
+    const next = toggled(list, placeId);
+    commit({ ...s, lists: (s.lists ?? []).map((l) => (l.id === listId ? next : l)) });
+    if (LIVE) remote.listItem({ listId, placeId, add: next.placeIds.includes(placeId), position: next.placeIds.indexOf(placeId) });
+  },
+
   resetDemo() {
     if (LIVE) return;
     storage.set(KEY, '');
-    commit({ ...initial(), visits: SEED_VISITS, thoughts: SEED_THOUGHTS, sends: SEED_SENDS, places: new Map(PLACES.map((p) => [p.id, p])) });
+    commit({ ...initial(), visits: SEED_VISITS, thoughts: SEED_THOUGHTS, sends: SEED_SENDS, lists: SEED_LISTS, places: new Map(PLACES.map((p) => [p.id, p])) });
   },
 };
 

@@ -37,6 +37,7 @@ import { categoryLabel, fonts, radius, usePalette } from '@/theme';
 import { SectionLabel } from '../sheet/ui';
 import { PhotoStrip } from './PhotoStrip';
 import { SendPlace } from './SendPlace';
+import { ListPicker } from '../lists/ListPicker';
 
 const success = () => {
   if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -110,6 +111,8 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
   const [checkedOff, setCheckedOff] = useState<{ score: number; left: number } | null>(null);
   // Send it to a friend: the panel under the actions.
   const [sending, setSending] = useState(false);
+  // Your own lists: the picker under the actions.
+  const [listing, setListing] = useState(false);
   const place = s.places.get(placeId);
   // What the place is, its hours and a few facts (free: Foursquare's directory and OpenStreetMap).
   const details = usePlaceDetails(place ? [{ key: place.id, name: place.name, coord: place.coord, category: place.category }] : []).get(placeId);
@@ -362,11 +365,30 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             onPress={() => (mine?.status === 'want' ? removeWithUndo(placeId, place.name) : api.wantToGo(placeId))}
           />
         )}
-        <Action icon="send-outline" label="Send" onPress={() => setSending((v) => !v)} active={sending} />
+        <Action
+          icon="send-outline"
+          label="Send"
+          onPress={() => {
+            setSending((v) => !v);
+            setListing(false);
+          }}
+          active={sending}
+        />
         <Action icon="directions" label="Directions" onPress={directions} />
+        <Action
+          icon={(s.lists ?? []).some((l) => l.placeIds.includes(placeId)) ? 'playlist-check' : 'playlist-plus'}
+          label="Lists"
+          onPress={() => {
+            setListing((v) => !v);
+            setSending(false);
+          }}
+          active={listing}
+          iconOnly
+        />
         <Action icon="export-variant" label="Share" onPress={share} iconOnly />
       </View>
       {sending && <SendPlace s={s} placeId={placeId} />}
+      {listing && <ListPicker s={s} placeId={placeId} />}
       {sentOut.length > 0 && (
         <Text style={[styles.sentOut, { color: p.ink3 }]} numberOfLines={2}>
           You sent it to {names(sentOut.map((x) => x.other.name))}

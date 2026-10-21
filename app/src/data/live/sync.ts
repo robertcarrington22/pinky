@@ -6,7 +6,7 @@ import { AppState } from 'react-native';
 
 import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
 import { neighborhoodAt } from '@/lib/neighborhoods';
-import type { Category, Person, Place, Send, Thought, Visit } from '@/lib/types';
+import type { Category, Person, Place, PlaceList, Send, Thought, Visit } from '@/lib/types';
 
 import { EMPTY, getState, replaceState } from '../store';
 import { supabase } from './client';
@@ -94,19 +94,25 @@ export async function refresh(): Promise<SyncResult> {
 
   // Visits and notes come through sync_visits / sync_thoughts: the same row rules, and other
   // people's dates only to the week (their exact dates aren't readable; docs/SECURITY.md S-06).
-  const [profs, visitRows, thoughtRows, sendRows] = await Promise.all([
+  const [profs, visitRows, thoughtRows, sendRows, listRows, itemRows] = await Promise.all([
     others.length ? supabase.from('profiles').select(PROFILE_COLUMNS).in('id', others) : Promise.resolve({ data: [] as ProfileRow[], error: null }),
     supabase.rpc('sync_visits', { p_users: ids }),
     supabase.rpc('sync_thoughts', { p_users: ids }),
     supabase.rpc('my_sends'),
+    // Your lists (row rules: only yours).
+    supabase.from('lists').select('id, title, slug, created_at').eq('user_id', me).order('created_at', { ascending: false }),
+    supabase.from('list_items').select('list_id, place_id, position, added_at').order('position').order('added_at'),
   ]);
   if (profs.error || visitRows.error || thoughtRows.error) return 'offline';
   // Sends are new (Oct 20, 2026): if the server doesn't have them yet, the rest still syncs.
   const srows = (sendRows.error ? [] : (sendRows.data ?? [])) as SendRow[];
   const vrows = (visitRows.data ?? []) as VisitRow[];
   const trows = (thoughtRows.data ?? []) as ThoughtRow[];
+  // Lists are new (Oct 21, 2026): if the server doesn't have them yet, the rest still syncs.
+  const lrows = (listRows.error ? [] : (listRows.data ?? [])) as { id: string; title: string; slug: string; created_at: string }[];
+  const irows = (itemRows.error ? [] : (itemRows.data ?? [])) as { list_id: string; place_id: string }[];
 
-  const placeIds = [...new Set([...vrows.map((v) => v.place_id), ...trows.map((t) => t.place_id)])];
+  const placeIds = [...new Set([...vrows.map((v) => v.place_id), ...trows.map((t) => t.place_id), ...irows.map((i) => i.place_id)])];
   const info = placeIds.length ? await supabase.rpc('places_info', { p_ids: placeIds }) : { data: [], error: null };
   if (info.error) return 'offline';
 
@@ -170,7 +176,14 @@ export async function refresh(): Promise<SyncResult> {
   // Friends' faces where we have them (their photo); the send's own row otherwise.
   const known = new Map([...people, ...requests].map((x) => [x.id, x]));
   for (const x of sends) x.other = known.get(x.other.id) ?? x.other;
-  replaceState({ ...EMPTY, meId: me, people, places, visits, thoughts, movedIn: prof.data.moved_in_on ?? null, requests, requested, sends });
+  const lists: PlaceList[] = lrows.map((l) => ({
+    id: l.id,
+    title: l.title,
+    slug: l.slug,
+    placeIds: irows.filter((i) => i.list_id === l.id && places.has(i.place_id)).map((i) => i.place_id),
+    createdAt: l.created_at,
+  }));
+  replaceState({ ...EMPTY, meId: me, people, places, visits, thoughts, movedIn: prof.data.moved_in_on ?? null, requests, requested, sends, lists });
   return 'ok';
 }
 

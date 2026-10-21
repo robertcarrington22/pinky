@@ -46,7 +46,11 @@ export type RemoveOp = { kind: 'remove'; placeId: string; after?: number };
 /** A place sent to a friend (send_place), and your answer to one sent to you (respond_send). */
 export type SendOp = { kind: 'send'; placeId: string; to: string; message: string | null };
 export type AnswerOp = { kind: 'answer'; id: string; yes: boolean };
-export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp;
+/** Your lists: make or rename one, delete one, and put a place on one or take it off. */
+export type ListOp = { kind: 'list'; id: string; title: string; slug: string };
+export type ListDeleteOp = { kind: 'listDelete'; id: string };
+export type ListItemOp = { kind: 'listItem'; listId: string; placeId: string; add: boolean; position: number };
+export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp | ListOp | ListDeleteOp | ListItemOp;
 
 const KEY = 'pinky.outbox.v1';
 
@@ -158,6 +162,23 @@ async function run(op: Op) {
       check(error);
       return;
     }
+    case 'list': {
+      const { error } = await supabase.from('lists').upsert({ id: op.id, user_id: uid, title: op.title, slug: op.slug, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+      check(error);
+      return;
+    }
+    case 'listDelete': {
+      const { error } = await supabase.from('lists').delete().eq('id', op.id).eq('user_id', uid);
+      check(error);
+      return;
+    }
+    case 'listItem': {
+      const { error } = op.add
+        ? await supabase.from('list_items').upsert({ list_id: op.listId, place_id: op.placeId, position: op.position }, { onConflict: 'list_id,place_id' })
+        : await supabase.from('list_items').delete().eq('list_id', op.listId).eq('place_id', op.placeId);
+      check(error);
+      return;
+    }
     case 'remove': {
       const t = await supabase.from('thoughts').delete().eq('user_id', uid).eq('place_id', op.placeId);
       check(t.error);
@@ -218,6 +239,9 @@ export const remote = {
   setThoughtShared: (id: string, shared: boolean) => enqueue({ kind: 'share', id, shared }),
   sendPlace: (op: Omit<SendOp, 'kind'>) => enqueue({ kind: 'send', ...op }),
   respondSend: (id: string, yes: boolean) => enqueue({ kind: 'answer', id, yes }),
+  saveList: (op: Omit<ListOp, 'kind'>) => enqueue({ kind: 'list', ...op }),
+  deleteList: (id: string) => enqueue({ kind: 'listDelete', id }),
+  listItem: (op: Omit<ListItemOp, 'kind'>) => enqueue({ kind: 'listItem', ...op }),
   /** `holdMs`: wait this long before sending, so `cancelRemove` can still take it back. */
   removePlace: (placeId: string, holdMs = 0) => enqueue({ kind: 'remove', placeId, ...(holdMs ? { after: Date.now() + holdMs } : {}) }),
   /** Undo: drop a removal that hasn't been sent yet. False once it's gone to the server. */

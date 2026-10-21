@@ -100,6 +100,19 @@ export type Send = {
   week: string;
 };
 
+/**
+ * One of your own lists ("Coffee to work from"): a title and places in order, shareable as a
+ * link (lib/lists). Only you see it in the app; the link's page never shows Just me places.
+ */
+export type PlaceList = {
+  id: string;
+  title: string;
+  /** 12 hex characters, the link's key: pinky.expo.app/l/?s=SLUG. */
+  slug: string;
+  placeIds: string[];
+  createdAt: string;
+};
+
 export type Lens =
   | { kind: 'me' }
   | { kind: 'friends' }

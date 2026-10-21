@@ -28,10 +28,11 @@ import { fitsType, parseQuery, withoutTag } from './query.ts';
 import { placeYoureAt } from './youreAt.ts';
 import { addSend, answerSend, cleanNote, completeSends, names, sentTo, sentToYou, theyWent } from './sends.ts';
 import { expertLine, whoKnows } from './experts.ts';
+import { cleanTitle, listShareText, listsWith, slugFrom, toggled } from './lists.ts';
 import { clock, hoursAt, hoursLine, openLate, openNowLabel, parseHours, whenIn } from './hours.ts';
 import { bestFirst, fromMapsLink, hoodMentioned, namesInCaption, parseShared, savedNote, sourceOf } from './shared.ts';
 import { count } from './words.ts';
-import type { Neighborhood, Place, Send, Thought, Visit } from './types.ts';
+import type { Neighborhood, Place, PlaceList, Send, Thought, Visit } from './types.ts';
 
 describe('score', () => {
   it('answers back with a word', () => {
@@ -1096,5 +1097,23 @@ describe('who knows it best', () => {
     assert.equal(expertLine({ personId: 's', count: 8, loved: 6 }, 'places here'), '8 places here, 6 of them 8+');
     assert.equal(expertLine({ personId: 's', count: 3, loved: 3 }, 'ramen places'), '3 ramen places, all 8+');
     assert.equal(expertLine({ personId: 's', count: 4, loved: 0 }, 'places here'), '4 places here');
+  });
+});
+
+describe('your lists', () => {
+  const list: PlaceList = { id: 'l1', title: 'Coffee to work from', slug: 'a1b2c3d4e5f6', placeIds: ['sey', 'abraco'], createdAt: '' };
+  it('keeps titles tidy', () => {
+    assert.equal(cleanTitle('  Date   spots \n'), 'Date spots');
+    assert.equal(cleanTitle('x'.repeat(80)).length, 60);
+    assert.equal(cleanTitle('   '), '');
+  });
+  it('adds at the end and takes out again', () => {
+    assert.deepEqual(toggled(list, 'devocion').placeIds, ['sey', 'abraco', 'devocion']);
+    assert.deepEqual(toggled(list, 'sey').placeIds, ['abraco']);
+    assert.deepEqual(listsWith([list], 'abraco').map((l) => l.id), ['l1']);
+  });
+  it('shares a plain link', () => {
+    assert.equal(listShareText(list), 'Coffee to work from, my list on Pinky: https://pinky.expo.app/l/?s=a1b2c3d4e5f6');
+    assert.equal(slugFrom(new Uint8Array([0, 15, 16, 255, 1, 2, 9])), '000f10ff0102');
   });
 });

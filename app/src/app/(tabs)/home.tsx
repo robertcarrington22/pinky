@@ -32,7 +32,7 @@ import { kindLabel } from '@/lib/kinds';
 import { formatMiles } from '@/lib/list';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { formatScore } from '@/lib/score';
-import type { LatLng, Place } from '@/lib/types';
+import type { LatLng, Place, PlaceList } from '@/lib/types';
 import { count } from '@/lib/words';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
@@ -160,6 +160,62 @@ function FeedRow({ item, now }: { item: FeedItem; now: Date }) {
 }
 
 /**
+ * Your own lists (proposal 1, Oct 21, 2026): a card each, with the first places' icons, the
+ * title and how many; then "New list". Tap one to open it, rename it or share its link.
+ */
+function ListsRow({ lists, places }: { lists: PlaceList[]; places: Map<string, Place> }) {
+  const p = usePalette();
+  return (
+    <>
+      <Text style={[styles.label, { color: p.ink3 }]}>Your lists</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tryRow}>
+        {lists.map((l) => {
+          const firsts = l.placeIds.map((id) => places.get(id)).filter((pl): pl is Place => !!pl).slice(0, 4);
+          return (
+            <Pressable
+              key={l.id}
+              onPress={() => router.push({ pathname: '/list/[id]', params: { id: l.id } })}
+              style={({ pressed }) => [styles.tryCard, { backgroundColor: p.fill, opacity: pressed ? 0.75 : 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel={`${l.title}, ${count(l.placeIds.length, 'place')}`}
+            >
+              <View style={styles.listGlyphs}>
+                {firsts.length === 0 && <Icon name="playlist-plus" size={20} color={p.ink3} />}
+                {firsts.map((pl, i) => {
+                  const c = categoryColor[pl.category];
+                  return (
+                    <View key={pl.id} style={[styles.listGlyph, { backgroundColor: p.fill, marginLeft: i ? -8 : 0 }]}>
+                      <View style={[styles.listGlyphIn, { backgroundColor: c + '1F' }]}>
+                        <CategoryGlyph category={pl.category} kind={pl.kind} size={13} color={c} />
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+              <Text style={[styles.tryName, { color: p.ink }]} numberOfLines={3}>
+                {l.title}
+              </Text>
+              <View style={styles.tryFoot}>
+                <Text style={[styles.tryFootText, { color: p.ink3 }]}>{count(l.placeIds.length, 'place')}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+        <Pressable
+          onPress={() => router.push({ pathname: '/list/[id]', params: { id: 'new' } })}
+          style={({ pressed }) => [styles.tryCard, styles.tryMore, { borderColor: p.hairline, borderStyle: 'dashed', opacity: pressed ? 0.75 : 1 }]}
+          accessibilityRole="button"
+        >
+          <Icon name="plus" size={20} color={p.ink2} />
+          <Text style={[styles.tryName, { color: p.ink }]}>{lists.length ? 'New list' : 'Start a list'}</Text>
+          {lists.length === 0 && <Text style={[styles.tryMeta, { color: p.ink2 }]}>Coffee to work from, date spots, when your parents visit. Share it as a link.</Text>}
+        </Pressable>
+      </ScrollView>
+    </>
+  );
+}
+
+/**
  * Your list, given a real place on Home (Robert, Oct 13, 2026): a row of cards, nearest first
  * when we know where you are, each with the friend who loved it most, then "See all".
  * Empty, it says how to start one.
@@ -246,6 +302,7 @@ export default function Home() {
   const places = useStore((s) => s.places);
   const visits = useStore((s) => s.visits);
   const thoughts = useStore((s) => s.thoughts);
+  const lists = useStore((s) => s.lists);
   const here = useLastKnownHere();
   const [now] = useState(() => new Date());
   const [filter, setFilter] = useState<DiaryFilter>({ hood: null, category: null });
@@ -387,6 +444,8 @@ export default function Home() {
       )}
 
       <ToTryRow items={tryList} total={view.want.length} />
+
+      <ListsRow lists={lists ?? []} places={places} />
 
       {view.feed.length > 3 && (
         <>
@@ -579,6 +638,9 @@ const styles = StyleSheet.create({
   tryMeta: { fontSize: 13, marginTop: 4 },
   tryFoot: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 'auto', paddingTop: 10 },
   tryFootText: { fontSize: 13, flexShrink: 1 },
+  listGlyphs: { flexDirection: 'row', alignItems: 'center', height: 34, marginBottom: 10 },
+  listGlyph: { width: 30, height: 30, borderRadius: 15, padding: 2 },
+  listGlyphIn: { flex: 1, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   tryEmpty: { paddingHorizontal: 20, fontSize: 14.5, lineHeight: 20 },
   faces: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
   face: { borderWidth: 1.5, borderRadius: 12 },
