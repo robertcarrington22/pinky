@@ -24,11 +24,10 @@ import { api, useStore } from '@/data/store';
 import { SentToYou } from '@/features/home/SentToYou';
 import { YoureAt } from '@/features/home/YoureAt';
 import { openOnMap } from '@/features/map/openOnMap';
-import { FriendsWent } from '@/features/place/FriendsWent';
 import { Paywall } from '@/features/plus/Paywall';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { monthName, shortDate, weekLabel } from '@/lib/dates';
-import { edgesOfMap, filterOptions, friendsAt, friendsFeed, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore, type DiaryFilter, type FeedItem, type FriendTake, type TryItem } from '@/lib/home';
+import { edgesOfMap, filterOptions, friendsAt, friendsFeed, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore, type DiaryFilter, type FeedItem, type TryItem } from '@/lib/home';
 import { kindLabel } from '@/lib/kinds';
 import { formatMiles } from '@/lib/list';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
@@ -129,7 +128,7 @@ function FeedRow({ item, now }: { item: FeedItem; now: Date }) {
   return (
     <View style={[styles.feedRow, { borderBottomColor: p.hairline }]}>
       <Avatar person={person} size={34} />
-      <Pressable onPress={() => openOnMap({ place: place.id })} style={({ pressed }) => [styles.feedBody, pressed && { opacity: 0.7 }]} accessibilityRole="button">
+      <Pressable onPress={() => openOnMap({ place: place.id, back: 'home' })} style={({ pressed }) => [styles.feedBody, pressed && { opacity: 0.7 }]} accessibilityRole="button">
         <Text style={[styles.feedWho, { color: p.ink2 }]}>
           <Text style={{ color: p.ink }}>{person.name}</Text> · {weekLabel(visit.firstVisitedOn!, now)}
         </Text>
@@ -161,24 +160,6 @@ function FeedRow({ item, now }: { item: FeedItem; now: Date }) {
 }
 
 /**
- * A feed entry, tapped open: each friend who went, their score, and the notes and photos they
- * shared (dated by the week, never the day), then the way to the place on the map.
- */
-function FriendsHere({ takes, placeId, now }: { takes: FriendTake[]; placeId: string; now: Date }) {
-  const p = usePalette();
-  return (
-    <View style={styles.here}>
-      {takes.length === 0 && <Text style={[styles.hereNone, { color: p.ink2 }]}>No friends have been yet.</Text>}
-      <FriendsWent takes={takes} now={now} />
-      <Pressable onPress={() => openOnMap({ place: placeId })} hitSlop={8} style={styles.hereOpen} accessibilityRole="button">
-        <Text style={[styles.rowLink, { color: p.ink }]}>Open on map</Text>
-        <Icon name="chevron-right" size={18} color={p.ink3} />
-      </Pressable>
-    </View>
-  );
-}
-
-/**
  * Your list, given a real place on Home (Robert, Oct 13, 2026): a row of cards, nearest first
  * when we know where you are, each with the friend who loved it most, then "See all".
  * Empty, it says how to start one.
@@ -205,7 +186,7 @@ function ToTryRow({ items, total }: { items: TryItem[]; total: number }) {
             return (
               <Pressable
                 key={t.place.id}
-                onPress={() => openOnMap({ place: t.place.id })}
+                onPress={() => openOnMap({ place: t.place.id, back: 'home' })}
                 style={({ pressed }) => [styles.tryCard, { backgroundColor: p.fill, opacity: pressed ? 0.75 : 1 }]}
                 accessibilityRole="button"
                 accessibilityLabel={`${t.place.name}${hood ? `, ${hood}` : ''}`}
@@ -300,8 +281,6 @@ export default function Home() {
 
   const hood = (here && neighborhoodAt(here)?.name) || view.latestHood;
   const tryList = useMemo(() => toTry(meId, visits, places, people, here ?? null), [meId, visits, places, people, here]);
-  // Tap a feed entry open: the friends who went, with what they shared (FriendsHere).
-  const [openEntry, setOpenEntry] = useState<string | null>(null);
   const [allFeed, setAllFeed] = useState(false);
   const meHandle = people.find((x) => x.id === meId)?.handle;
 
@@ -379,7 +358,7 @@ export default function Home() {
             const v = visits.find((x) => x.userId === meId && x.placeId === place.id);
             return (
               <View key={place.id} style={[styles.card, { backgroundColor: p.fill }]}>
-                <Pressable onPress={() => openOnMap({ place: place.id })}>
+                <Pressable onPress={() => openOnMap({ place: place.id, back: 'home' })}>
                   <Text style={[styles.cardTitle, { color: p.ink }]}>{place.name}</Text>
                   <Text style={[styles.cardBody, { color: p.ink2 }]}>
                     You were here{v?.firstVisitedOn ? ` ${shortDate(v.firstVisitedOn)}` : ''}. How was it?
@@ -429,7 +408,7 @@ export default function Home() {
             <>
               <Label>Remember this</Label>
               <Pressable
-                onPress={() => openOnMap({ place: view.memory!.thought.placeId })}
+                onPress={() => openOnMap({ place: view.memory!.thought.placeId, back: 'home' })}
                 style={({ pressed }) => [styles.memory, { opacity: pressed ? 0.8 : 1 }]}
               >
                 {view.memory.thought.photo && <Photo uri={view.memory.thought.photo} size={92} />}
@@ -472,15 +451,15 @@ export default function Home() {
               <Text style={[styles.month, { color: p.ink3 }]}>{m.name}</Text>
               {m.entries.map((e) => {
                 const takes = friendsAt(e.place.id, meId, visits, thoughts, people);
-                const open = openEntry === e.key;
+                // One tap opens the place itself: your notes, its hours and links, and what
+                // friends who went shared. Closing the card comes back here.
                 return (
                 <View key={e.key} style={[styles.entry, { borderBottomColor: p.hairline }]}>
                 <Pressable
-                  onPress={() => setOpenEntry(open ? null : e.key)}
-                  style={({ pressed }) => [pressed && !open && { opacity: 0.7 }]}
+                  onPress={() => openOnMap({ place: e.place.id, back: 'home' })}
+                  style={({ pressed }) => [pressed && { opacity: 0.7 }]}
                   accessibilityRole="button"
-                  accessibilityState={{ expanded: open }}
-                  accessibilityHint={takes.length ? `${takes.length} ${takes.length === 1 ? 'friend' : 'friends'} went. Shows what they shared.` : 'Shows friends who went.'}
+                  accessibilityHint="Opens the place: your notes, its hours, and the friends who went."
                 >
                   <View style={styles.entryRow}>
                     <View style={{ flex: 1 }}>
@@ -501,7 +480,7 @@ export default function Home() {
                     </View>
                     {e.photo && <Photo uri={e.photo} size={56} />}
                   </View>
-                  {!open && takes.length > 0 && (
+                  {takes.length > 0 && (
                     <View style={styles.faces}>
                       {takes.slice(0, 3).map((t, i) => (
                         <View key={t.person.id} style={[styles.face, { marginLeft: i ? -6 : 0, borderColor: p.bg }]}>
@@ -514,7 +493,6 @@ export default function Home() {
                     </View>
                   )}
                 </Pressable>
-                {open && <FriendsHere takes={takes} placeId={e.place.id} now={now} />}
                 </View>
                 );
               })}
@@ -605,9 +583,6 @@ const styles = StyleSheet.create({
   faces: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
   face: { borderWidth: 1.5, borderRadius: 12 },
   facesText: { fontSize: 12.5, marginLeft: 8 },
-  here: { marginTop: 12, gap: 14 },
-  hereNone: { fontSize: 14 },
-  hereOpen: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   version: { textAlign: 'center', fontSize: 12, marginTop: 36 },
   empty: { paddingHorizontal: 20 },
   emptyTitle: { ...fonts.display, fontSize: 36, lineHeight: 40, letterSpacing: -1.2, marginTop: -2 },

@@ -1,7 +1,7 @@
 // The app is one screen: the map, floating chrome, and one sheet.
 import BottomSheet, { BottomSheetFooter, BottomSheetScrollView, type BottomSheetFooterProps } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -196,10 +196,22 @@ export default function MapScreen() {
     })().catch(() => undefined);
   }, [locStatus, locFix, locGlance]);
 
+  // A card opened from Home closes back to Home (openOnMap's `back`); anything else you do
+  // on the map, or leaving it, forgets that.
+  const backTo = useRef<string | null>(null);
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        backTo.current = null;
+      },
+      [],
+    ),
+  );
   const select = useCallback(
     (placeId: string) => {
       const place = places.get(placeId);
       if (!place) return;
+      backTo.current = null;
       tookOver.current = true;
       startDraft(null);
       setSelectedId(placeId);
@@ -285,8 +297,12 @@ export default function MapScreen() {
     setSelectedId(null);
     startDraft(null);
     sheet.current?.snapToIndex(0);
-    if (is3d) return;
-    map.current?.setPitch(0);
+    if (!is3d) map.current?.setPitch(0);
+    if (backTo.current) {
+      const to = backTo.current;
+      backTo.current = null;
+      router.navigate(to as '/home');
+    }
   }, [is3d, startDraft]);
 
   const changeLens = (l: Lens) => {
@@ -480,8 +496,10 @@ export default function MapScreen() {
   // list, ask, or fly to a neighborhood.
   useMapRequests((r) => {
     if (r.person) showPerson(r.person, !r.place);
-    if (r.place) select(r.place);
-    else if (r.list) {
+    if (r.place) {
+      select(r.place);
+      if (r.back) backTo.current = '/home';
+    } else if (r.list) {
       setListFrom(cameraCenter.current);
       sheet.current?.snapToIndex(1);
     } else if (r.ask) openAsk(typeof r.ask === 'string' ? r.ask : undefined);

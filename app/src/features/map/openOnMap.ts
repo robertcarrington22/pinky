@@ -5,7 +5,17 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
-export type MapRequest = { place?: string; person?: string; list?: true; ask?: true | string; hood?: string; /** Start adding a place here (press and hold at this spot). */ add?: { latitude: number; longitude: number } };
+export type MapRequest = {
+  place?: string;
+  person?: string;
+  list?: true;
+  ask?: true | string;
+  hood?: string;
+  /** Start adding a place here (press and hold at this spot). */
+  add?: { latitude: number; longitude: number };
+  /** Opened from Home: closing the place card goes back there. */
+  back?: 'home';
+};
 
 const listeners = new Set<(r: MapRequest) => void>();
 // A request sent before the Map tab has mounted waits here for it.
