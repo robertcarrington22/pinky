@@ -72,7 +72,8 @@ export default function MapScreen() {
   const visits = useStore((s) => s.visits);
   const thoughts = useStore((s) => s.thoughts);
   const sends = useStore((s) => s.sends);
-  const s: State = useMemo(() => ({ meId, people, places, visits, thoughts, sends }), [meId, people, places, visits, thoughts, sends]);
+  const lists = useStore((s) => s.lists);
+  const s: State = useMemo(() => ({ meId, people, places, visits, thoughts, sends, lists }), [meId, people, places, visits, thoughts, sends, lists]);
 
   const [lens, setLens] = useState<Lens>({ kind: 'me' });
   const [selectedId, setSelectedId] = useState<string | null>(null);
