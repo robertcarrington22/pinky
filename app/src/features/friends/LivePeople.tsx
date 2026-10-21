@@ -4,13 +4,14 @@
 // sign out and delete your account (App Store 5.1.1(v)). ··· on a person reports or blocks them.
 // Following someone shows their map once they say yes; they see yours only if they follow you.
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { choose } from '@/components/choose';
 import { Icon } from '@/components/Glyph';
 import { ColorSwatches } from '@/components/ColorSwatches';
 import { Text } from '@/components/Text';
+import { allowPush, getNotifyPrefs, setNotifyPrefs, type NotifyPrefs } from '@/data/live/push';
 import { account } from '@/data/live/session';
 import { LINKS } from '@/data/links';
 import { useStore } from '@/data/store';
@@ -30,6 +31,8 @@ export function LivePeople({ q }: { q: string }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<{ id: string; handle: string; name: string }[]>([]);
+  // Notifications (data/live/push): the two switches, read when you open Edit.
+  const [prefs, setPrefs] = useState<NotifyPrefs | null>(null);
   const [deleting, setDeleting] = useState(false);
   const term = q.trim();
   const active = term.length >= 2;
@@ -48,6 +51,7 @@ export function LivePeople({ q }: { q: string }) {
   // Who you blocked, while your account is open for editing.
   useEffect(() => {
     if (editing) account.blocked().then(setBlocked).catch(() => setBlocked([]));
+    if (editing) getNotifyPrefs().then(setPrefs).catch(() => setPrefs({ sends: true, weekly: true }));
   }, [editing]);
   const results = active ? (found?.term === term ? found.people : []) : null;
   const searching = active && found?.term !== term;
@@ -184,6 +188,37 @@ export function LivePeople({ q }: { q: string }) {
               </Pressable>
               <Text style={[styles.label, { color: p.ink2 }]}>Your color on friends’ maps</Text>
               <ColorSwatches value={me.color} onChange={(c) => void account.setColor(c)} />
+              {prefs && (
+                <>
+                  <Text style={[styles.label, { color: p.ink2 }]}>Notifications</Text>
+                  {(
+                    [
+                      ['sends', 'When a friend sends you a place', 'Right away, with their note.'],
+                      ['weekly', 'Your week on Pinky', 'Sunday morning, one line. Friends’ visits are never sent as they happen.'],
+                    ] as const
+                  ).map(([key, title, sub]) => (
+                    <View key={key} style={styles.notifyRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.notifyTitle, { color: p.ink }]}>{title}</Text>
+                        <Text style={[styles.fine, { color: p.ink2 }]}>{sub}</Text>
+                      </View>
+                      <Switch
+                        value={prefs[key]}
+                        onValueChange={async (on) => {
+                          const next = { ...prefs, [key]: on };
+                          setPrefs(next);
+                          if (on) await allowPush();
+                          await setNotifyPrefs(next);
+                        }}
+                        trackColor={{ true: p.ink, false: p.hairline }}
+                        thumbColor="#FFFFFF"
+                        ios_backgroundColor={p.hairline}
+                        accessibilityLabel={title}
+                      />
+                    </View>
+                  ))}
+                </>
+              )}
               {blocked.length > 0 && (
                 <>
                   <Text style={[styles.label, { color: p.ink2 }]}>Blocked</Text>
@@ -248,6 +283,8 @@ const styles = StyleSheet.create({
   label: { fontSize: 13.5, marginTop: 16, marginBottom: 8 },
   error: { fontSize: 14, marginTop: 10 },
   fine: { fontSize: 13.5 },
+  notifyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
+  notifyTitle: { fontSize: 15 },
   more: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center' },
   blockedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   links: { flexDirection: 'row', gap: 20, marginTop: 18 },

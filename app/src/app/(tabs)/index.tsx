@@ -247,9 +247,13 @@ export default function MapScreen() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const open = (r: Notifications.NotificationResponse | null) => {
-      const placeId = r?.notification.request.content.data?.placeId;
+      const data = r?.notification.request.content.data;
+      // Your week on Pinky (data/live/push): Home.
+      if (data?.type === 'weekly') return router.navigate('/home');
+      const placeId = data?.placeId;
       if (typeof placeId !== 'string') return;
-      api.arrive(placeId);
+      // A friend sent you a place: open it. Auto check-in's nudge also pins it.
+      if (data?.type !== 'send') api.arrive(placeId);
       select(placeId);
     };
     Notifications.getLastNotificationResponseAsync().then(open).catch(() => undefined);
