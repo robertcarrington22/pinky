@@ -155,18 +155,19 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
   return (
     <View>
       <View style={styles.head}>
+        {/* The name first; what it is and where, right under it (Robert, Oct 21, 2026). */}
         <View style={styles.headTop}>
-          <Text style={[styles.kind, { color: p.ink2 }]} numberOfLines={1}>
-            {details?.detail ?? kindLabel(place.kind, place.category, categoryLabel)}
-            {hood ? ` · ${hood.name}` : ''}
-          </Text>
+          <Animated.Text entering={FadeInDown.duration(300)} style={[styles.name, { color: p.ink }]} numberOfLines={3}>
+            {place.name}
+          </Animated.Text>
           <CloseButton onPress={onClose} />
         </View>
         <View style={styles.titleRow}>
           <View style={{ flex: 1 }}>
-            <Animated.Text entering={FadeInDown.duration(300)} style={[styles.name, { color: p.ink }]} numberOfLines={3}>
-              {place.name}
-            </Animated.Text>
+            <Text style={[styles.kind, { color: p.ink }]} numberOfLines={2}>
+              {details?.detail ?? kindLabel(place.kind, place.category, categoryLabel)}
+              {hood ? <Text style={{ color: p.ink2 }}>{` · ${hood.name}`}</Text> : null}
+            </Text>
             {place.address ? <Text style={[styles.address, { color: p.ink3 }]}>{place.address}</Text> : null}
           </View>
           {/* The score is the headline: large, light, in its temperature, with its word. */}
@@ -458,20 +459,19 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: 18, paddingTop: 2 },
   headTop: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    alignItems: 'flex-start',
     gap: 12,
   },
-  kind: { flex: 1, fontSize: 14, fontWeight: '500' },
+  kind: { fontSize: 17.5, lineHeight: 23 },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    marginTop: 6,
+    marginTop: 4,
   },
-  name: { ...fonts.display, fontSize: 36, lineHeight: 39, letterSpacing: -1.1 },
+  name: { ...fonts.display, flex: 1, fontSize: 36, lineHeight: 39, letterSpacing: -1.1 },
   address: { fontSize: 14, marginTop: 4 },
-  scoreCol: { alignItems: 'flex-end', marginTop: -6 },
+  scoreCol: { alignItems: 'flex-end', marginTop: -2 },
   bigScore: {
     ...fonts.display,
     fontSize: 70,
