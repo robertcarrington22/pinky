@@ -27,7 +27,8 @@ import { PICK_SCORE, friendsPicks } from './picks.ts';
 import { fitsType, parseQuery, withoutTag } from './query.ts';
 import { placeYoureAt } from './youreAt.ts';
 import { addSend, answerSend, cleanNote, completeSends, names, sentTo, sentToYou, theyWent } from './sends.ts';
-import { clock, hoursAt, hoursLine, openLate, parseHours, whenIn } from './hours.ts';
+import { expertLine, whoKnows } from './experts.ts';
+import { clock, hoursAt, hoursLine, openLate, openNowLabel, parseHours, whenIn } from './hours.ts';
 import { bestFirst, fromMapsLink, hoodMentioned, namesInCaption, parseShared, savedNote, sourceOf } from './shared.ts';
 import { count } from './words.ts';
 import type { Neighborhood, Place, Send, Thought, Visit } from './types.ts';
@@ -926,6 +927,13 @@ describe('opening hours (OpenStreetMap)', () => {
     assert.deepEqual(lilia[0], [[1050, 1380]]);
     assert.deepEqual(lilia[5], [[1020, 1380]]);
   });
+  it('labels a list row only when it is open now', () => {
+    assert.equal(openNowLabel('Mo-Su 18:00-04:00', at(5, 2)), 'open until 4 AM');
+    assert.equal(openNowLabel('Mo-Su 18:00-04:00', at(5, 12)), null);
+    assert.equal(openNowLabel('24/7', at(2, 3)), 'open 24 hours');
+    assert.equal(openNowLabel(undefined, at(2, 3)), null);
+    assert.equal(openNowLabel('sunrise-sunset', at(2, 12)), null);
+  });
   it('says when it opens next', () => {
     const w = parseHours('Mo off; Tu-Su 17:00-22:00')!;
     assert.equal(hoursLine(w, at(0, 12)), 'Closed · opens tomorrow 5 PM');
@@ -1063,5 +1071,30 @@ describe('send a place to a friend', () => {
     assert.equal(names(['Mo', 'Dani', 'Sam']), 'Mo, Dani and Sam');
     assert.equal(cleanNote('   '), null);
     assert.equal(cleanNote('x'.repeat(200))?.length, 140);
+  });
+});
+
+describe('who knows it best', () => {
+  const v = (userId: string, placeId: string, score: number | null, extra: Partial<Visit> = {}): Visit => ({
+    userId, placeId, status: 'been', score, visitCount: 1, firstVisitedOn: null, updatedAt: '', ...extra,
+  });
+  const flushing = new Set(['a', 'b', 'c', 'd']);
+  const fits = (id: string) => flushing.has(id);
+  it('picks the friend with the most loved places that fit', () => {
+    const visits = [
+      v('sam', 'a', 9), v('sam', 'b', 8.5), v('sam', 'c', 6),
+      v('mo', 'a', 7), v('mo', 'b', 7), v('mo', 'c', 7), v('mo', 'd', 8),
+      v('me', 'a', 10), v('me', 'b', 10), v('me', 'c', 10),
+    ];
+    assert.deepEqual(whoKnows(visits, 'me', fits), { personId: 'sam', count: 3, loved: 2 });
+  });
+  it('needs a few places, skips lists and Just me', () => {
+    const visits = [v('sam', 'a', 9), v('sam', 'b', 9), v('sam', 'c', 9, { onlyMe: true }), v('sam', 'd', null, { status: 'want' })];
+    assert.equal(whoKnows(visits, 'me', fits), null);
+  });
+  it('says it plainly', () => {
+    assert.equal(expertLine({ personId: 's', count: 8, loved: 6 }, 'places here'), '8 places here, 6 of them 8+');
+    assert.equal(expertLine({ personId: 's', count: 3, loved: 3 }, 'ramen places'), '3 ramen places, all 8+');
+    assert.equal(expertLine({ personId: 's', count: 4, loved: 0 }, 'places here'), '4 places here');
   });
 });

@@ -9,6 +9,7 @@ import { PlaceRow } from '@/components/PlaceRow';
 import type { State } from '@/data/store';
 import { monthName, shortDate } from '@/lib/dates';
 import type { MapItem } from '@/lib/lens';
+import { expertLine, whoKnows } from '@/lib/experts';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { highlight, searchPeople, searchPlaces } from '@/lib/search';
 import { useCitySearch, withoutMine } from '@/data/citySearch';
@@ -649,6 +650,17 @@ function UnderstoodResults({
   };
   const name = (id: string) => s.people.find((x) => x.id === id)?.name ?? '';
   const where = q.hood?.name ?? CITY.name;
+  // "Ask Sam about Flushing": the friend who knows this best (lib/experts). Tapping it adds
+  // them to the search, so the results become their places.
+  const expert =
+    !q.person && (q.hood || q.type)
+      ? whoKnows(s.visits, s.meId, (id) => {
+          const pl = s.places.get(id);
+          return !!pl && (!q.type || fitsType(q.type, pl, details.get(id)?.detail)) && inHood(pl);
+        })
+      : null;
+  const expertPerson = expert ? s.people.find((x) => x.id === expert.personId) : undefined;
+  const about = q.type && q.hood ? `${q.type.label.toLowerCase()} in ${q.hood.name}` : (q.hood?.name ?? q.type?.label.toLowerCase() ?? '');
 
   return (
     <View>
@@ -666,6 +678,24 @@ function UnderstoodResults({
           </Pressable>
         ))}
       </ScrollView>
+
+      {expert && expertPerson && (
+        <Pressable
+          onPress={() => onChangeQuery?.(`${raw.trim()} ${expertPerson.name}`)}
+          style={({ pressed }) => [styles.expert, { borderColor: p.hairline, opacity: pressed ? 0.7 : 1 }]}
+          accessibilityRole="button"
+          accessibilityHint={`Shows ${expertPerson.name}’s places`}
+        >
+          <Avatar person={expertPerson} size={34} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.expertTitle, { color: p.ink }]}>
+              Ask {expertPerson.name} about {about}
+            </Text>
+            <Text style={[styles.expertSub, { color: p.ink2 }]}>{expertLine(expert, q.type ? `${q.type.label.toLowerCase()} places` : 'places there')}</Text>
+          </View>
+          <Icon name="chevron-right" size={18} color={p.ink3} />
+        </Pressable>
+      )}
 
       {yours.length > 0 && <SectionLabel>Yours</SectionLabel>}
       {yours.slice(0, 8).map((pl) => {
@@ -729,6 +759,9 @@ function UnderstoodResults({
 }
 
 const styles = StyleSheet.create({
+  expert: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 10, marginBottom: 2, padding: 12, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  expertTitle: { fontSize: 15.5 },
+  expertSub: { fontSize: 13, marginTop: 1 },
   tags: { paddingHorizontal: 16, gap: 8, paddingTop: 4, paddingBottom: 4 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingLeft: 12, paddingRight: 9, borderRadius: radius.pill },
   tagText: { fontSize: 13.5 },
