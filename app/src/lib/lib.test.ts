@@ -28,6 +28,7 @@ import { fitsType, parseQuery, withoutTag } from './query.ts';
 import { placeYoureAt } from './youreAt.ts';
 import { addSend, answerSend, cleanNote, completeSends, names, sentTo, sentToYou, theyWent } from './sends.ts';
 import { expertLine, whoKnows } from './experts.ts';
+import { momentDay, pickPlace, toMoments, withoutRoutine } from './moments.ts';
 import { cleanTitle, listShareText, listsWith, slugFrom, toggled } from './lists.ts';
 import { clock, hoursAt, hoursLine, openLate, openNowLabel, parseHours, whenIn } from './hours.ts';
 import { bestFirst, fromMapsLink, hoodMentioned, namesInCaption, parseShared, savedNote, sourceOf } from './shared.ts';
@@ -1115,5 +1116,45 @@ describe('your lists', () => {
   it('shares a plain link', () => {
     assert.equal(listShareText(list), 'Coffee to work from, my list on Pinky: https://pinky.expo.app/l/?s=a1b2c3d4e5f6');
     assert.equal(slugFrom(new Uint8Array([0, 15, 16, 255, 1, 2, 9])), '000f10ff0102');
+  });
+});
+
+describe('places from your photos', () => {
+  const NY = 'America/New_York';
+  const at = (iso: string) => new Date(iso).getTime();
+  const lilia = { latitude: 40.7175, longitude: -73.9524 };
+  const near = (c: { latitude: number; longitude: number }, m: number) => ({ latitude: c.latitude + m / 111_000, longitude: c.longitude });
+  it('groups a day at one spot into one moment', () => {
+    const ms = toMoments(
+      [
+        { id: 'a', at: at('2026-10-18T23:10:00Z'), coord: lilia },
+        { id: 'b', at: at('2026-10-18T23:40:00Z'), coord: near(lilia, 20) },
+        { id: 'c', at: at('2026-10-19T15:00:00Z'), coord: lilia },
+        { id: 'd', at: at('2026-10-18T22:00:00Z'), coord: near(lilia, 400) },
+      ],
+      NY,
+    );
+    assert.equal(ms.length, 3);
+    assert.deepEqual(ms.find((m) => m.day === '2026-10-18' && m.shots.length === 2)?.shots, ['b', 'a']);
+  });
+  it('leaves out home and work', () => {
+    const home = { latitude: 40.76, longitude: -73.92 };
+    const days = ['10-12', '10-13', '10-14', '10-15'].map((d, i) => ({ id: `h${i}`, at: at(`2026-${d}T14:00:00Z`), coord: home }));
+    const ms = withoutRoutine(toMoments([...days, { id: 'l', at: at('2026-10-18T23:00:00Z'), coord: lilia }], NY));
+    assert.deepEqual(ms.map((m) => m.shots), [['l']]);
+  });
+  it('only suggests a close outing place', () => {
+    const pois = [
+      { name: 'Laundromat', category: 'shop' as const, distanceM: 5 },
+      { name: 'Lilia', category: 'food' as const, distanceM: 18 },
+      { name: 'Far bar', category: 'bar' as const, distanceM: 80 },
+    ];
+    assert.equal(pickPlace(pois)?.name, 'Lilia');
+    assert.equal(pickPlace(pois.filter((p) => p.name !== 'Lilia')), null);
+  });
+  it('says the day plainly', () => {
+    assert.equal(momentDay('2026-10-18', '2026-10-21'), 'Sunday');
+    assert.equal(momentDay('2026-10-20', '2026-10-21'), 'yesterday');
+    assert.equal(momentDay('2026-10-04', '2026-10-21'), 'Oct 4');
   });
 });

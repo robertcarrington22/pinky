@@ -21,6 +21,7 @@ import { Text } from '@/components/Text';
 import { shareInvite } from '@/data/invite';
 import { PAYWALL_ON, PLUS_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
+import { FromPhotos } from '@/features/home/FromPhotos';
 import { SentToYou } from '@/features/home/SentToYou';
 import { YoureAt } from '@/features/home/YoureAt';
 import { openOnMap } from '@/features/map/openOnMap';
@@ -386,6 +387,7 @@ export default function Home() {
 
       {/* Where you are right now, if location is on: score it in two taps. */}
       <YoureAt />
+      <FromPhotos />
 
       {/* Places friends sent you, and the ones you sent that they went to. */}
       <SentToYou />

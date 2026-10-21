@@ -93,6 +93,14 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "photosPermission": "Pinky looks at where your recent photos were taken to suggest the places you've been. Nothing about your photos is saved, only the places you add.",
+          "savePhotosPermission": false,
+          "isAccessMediaLocationEnabled": true
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Pinky centers the map on you. Your location is never saved; only the places you choose to add.",
