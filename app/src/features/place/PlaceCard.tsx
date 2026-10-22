@@ -20,7 +20,10 @@ import { api, type State } from '@/data/store';
 import { pickPhoto } from '@/features/photo/pickPhoto';
 import { FriendsWent } from '@/features/place/FriendsWent';
 import { JustMe } from '@/features/place/JustMe';
-import { appleCardOffered, openApplePlaceCard } from '@/features/place/applePlaceCard';
+import { appleCardOffered, openApplePlaceCard, useAppleLinks } from '@/features/place/applePlaceCard';
+import { usePlaceInsights } from '@/data/community';
+import { choose } from '@/components/choose';
+import { GOOD_FOR, GOOD_FOR_LABEL, insightLine, priceLabel } from '@/lib/insights';
 import { removeWithUndo } from '@/features/undo/UndoBar';
 import { shortDate } from '@/lib/dates';
 import { CITY } from '@/lib/city';
@@ -76,25 +79,121 @@ function Facts({ details }: { details?: PlaceDetails }) {
     details.takeaway === 'yes' || details.takeaway === 'only' ? (details.takeaway === 'only' ? 'Takeaway only' : 'Takeaway') : null,
     details.vegan === 'only' ? 'All vegan' : details.vegetarian === 'only' ? 'All vegetarian' : details.vegan === 'yes' ? 'Vegan options' : details.vegetarian === 'yes' ? 'Vegetarian options' : null,
   ].filter(Boolean);
-  const links: { label: string; url: string }[] = [];
-  if (details.website) links.push({ label: 'Website', url: /^https?:\/\//i.test(details.website) ? details.website : `https://${details.website}` });
-  if (details.tel) links.push({ label: 'Call', url: `tel:${details.tel.replace(/[^\d+]/g, '')}` });
-  if (details.instagram) links.push({ label: 'Instagram', url: `https://instagram.com/${details.instagram}` });
-  if (!week && tags.length === 0 && links.length === 0) return null;
+  if (!week && tags.length === 0) return null;
   return (
     <View style={styles.facts}>
       {week && <Text style={[styles.hours, { color: open ? p.ink : p.ink2 }]}>{hoursLine(week, now)}</Text>}
       {tags.length > 0 && <Text style={[styles.factText, { color: p.ink2 }]}>{tags.join(' · ')}</Text>}
-      {links.length > 0 && (
-        <View style={styles.links}>
-          {links.map((l) => (
-            <Pressable key={l.label} onPress={() => Linking.openURL(l.url).catch(() => undefined)} hitSlop={8} accessibilityRole="link">
-              <Text style={[styles.link, { color: p.ink2 }]}>{l.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
       {details.fromOsm && (week || tags.length > 0) && <Text style={[styles.credit, { color: p.ink3 }]}>Hours and facts © OpenStreetMap contributors</Text>}
+    </View>
+  );
+}
+
+/**
+ * Website · Call · Instagram as small pills right under the address (Robert, Oct 22, 2026: link
+ * the website on the card; "don't make it huge, but it's nice to have"). Pinky's own data first;
+ * Apple Maps fills the website and phone when that has none (iPhone).
+ */
+function Links({ place, details }: { place: { id: string; name: string; coord: { latitude: number; longitude: number } }; details?: PlaceDetails }) {
+  const p = usePalette();
+  const apple = useAppleLinks(place, !!details && !details.website && !details.tel);
+  const site = details?.website ?? apple.url;
+  const tel = details?.tel ?? apple.phone;
+  const links: { label: string; icon: IconName; url: string }[] = [];
+  if (site) links.push({ label: 'Website', icon: 'web', url: /^https?:\/\//i.test(site) ? site : `https://${site}` });
+  if (tel) links.push({ label: 'Call', icon: 'phone-outline', url: `tel:${tel.replace(/[^\d+]/g, '')}` });
+  if (details?.instagram) links.push({ label: 'Instagram', icon: 'instagram', url: `https://instagram.com/${details.instagram}` });
+  if (!links.length) return null;
+  return (
+    <View style={styles.linkPills}>
+      {links.map((l) => (
+        <Pressable
+          key={l.label}
+          onPress={() => Linking.openURL(l.url).catch(() => undefined)}
+          hitSlop={6}
+          accessibilityRole="link"
+          style={({ pressed }) => [styles.linkPill, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Icon name={l.icon} size={14} color={p.ink2} />
+          <Text style={[styles.linkPillText, { color: p.ink }]}>{l.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * What Pinky learned from everyone (lib/insights), one quiet line: "About $$ · good for dates ·
+ * 12 people on Pinky", Trending when it is, and a note when several people say it closed.
+ */
+function PinkySays({ placeId }: { placeId: string }) {
+  const p = usePalette();
+  const ins = usePlaceInsights(placeId);
+  const line = insightLine(ins ?? undefined);
+  if (!ins || (!line && !ins.trending && !ins.closedReports)) return null;
+  return (
+    <View style={styles.says}>
+      {ins.closedReports > 0 && <Text style={[styles.saysClosed, { color: p.ink }]}>Several people say it’s closed for good.</Text>}
+      {(line || ins.trending) && (
+        <Text style={[styles.saysText, { color: p.ink2 }]}>
+          {ins.trending ? <Text style={{ color: p.ink }}>Trending on Pinky{line ? ' · ' : ''}</Text> : null}
+          {line}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/**
+ * After you've been: what it costs and what it's good for, one tap each, for everyone. It shows
+ * on the place once three people agree, without names (lib/insights).
+ */
+function WhatsItLike({ placeId, price, goodFor }: { placeId: string; price: number | null; goodFor: string[] }) {
+  const p = usePalette();
+  const tick = () => Platform.OS !== 'web' && Haptics.selectionAsync();
+  return (
+    <View style={[styles.like, { backgroundColor: p.fill }]}>
+      <Text style={[styles.likeTitle, { color: p.ink }]}>What’s it like?</Text>
+      <Text style={[styles.likeSub, { color: p.ink2 }]}>For everyone on Pinky, without your name. Shown once three people agree.</Text>
+      <View style={styles.likeRow}>
+        {[1, 2, 3, 4].map((lvl) => {
+          const on = price === lvl;
+          return (
+            <Pressable
+              key={lvl}
+              onPress={() => {
+                tick();
+                api.setVisitFacts(placeId, on ? null : lvl, goodFor);
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`About ${priceLabel(lvl)} a person`}
+              style={[styles.likeChip, { backgroundColor: on ? p.ink : p.bg }]}
+            >
+              <Text style={[styles.likeChipText, { color: on ? p.bg : p.ink }]}>{priceLabel(lvl)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.likeRow}>
+        {GOOD_FOR.map((g) => {
+          const on = goodFor.includes(g);
+          return (
+            <Pressable
+              key={g}
+              onPress={() => {
+                tick();
+                api.setVisitFacts(placeId, price, on ? goodFor.filter((x) => x !== g) : [...goodFor, g]);
+              }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              style={[styles.likeChip, { backgroundColor: on ? p.ink : p.bg }]}
+            >
+              <Text style={[styles.likeChipText, { color: on ? p.bg : p.ink }]}>{GOOD_FOR_LABEL[g]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -172,6 +271,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
               {hood ? <Text style={{ color: p.ink2 }}>{` · ${hood.name}`}</Text> : null}
             </Text>
             {place.address ? <Text style={[styles.address, { color: p.ink3 }]}>{place.address}</Text> : null}
+            <Links place={place} details={details} />
           </View>
           {/* The score is the headline: large, light, in its temperature, with its word. */}
           <View style={styles.scoreCol}>
@@ -191,6 +291,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
           </View>
         </View>
         <Facts details={details} />
+        <PinkySays placeId={placeId} />
         {/* Apple's own card for what free data can't say: photos, price, menu (iOS 18+). */}
         {appleCardOffered && (
           <Pressable
@@ -397,6 +498,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
       )}
 
       {mine && <JustMe value={!!mine.onlyMe} onChange={(v) => api.setOnlyMe(placeId, v)} />}
+      {mine?.status === 'been' && !mine.onlyMe && <WhatsItLike placeId={placeId} price={mine.priceLevel ?? null} goodFor={mine.goodFor ?? []} />}
 
       <SectionLabel>{mine?.status === 'want' ? 'Why you want to go' : 'Your visits'}</SectionLabel>
       <View style={[styles.compose, { backgroundColor: p.fill }]}>
@@ -473,6 +575,22 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
           <FriendsWent takes={friendsAt(placeId, s.meId, s.visits, s.thoughts, s.people)} now={new Date()} inset={16} />
         </>
       )}
+      {/* Fixes from everyone keep the directory true (lib/insights): a few reports and it shows. */}
+      <Pressable
+        onPress={() =>
+          choose('Something wrong?', 'Thanks. Pinky checks it against what others say.', [
+            { label: 'Closed for good', onPress: () => api.flagPlace(placeId, 'closed') },
+            { label: 'Wrong hours', onPress: () => api.flagPlace(placeId, 'hours') },
+            { label: 'Wrong spot on the map', onPress: () => api.flagPlace(placeId, 'location') },
+            { label: 'Cancel', cancel: true },
+          ])
+        }
+        hitSlop={8}
+        style={styles.wrong}
+        accessibilityRole="button"
+      >
+        <Text style={[styles.wrongText, { color: p.ink3 }]}>Something wrong?</Text>
+      </Pressable>
     </View>
   );
 }
@@ -570,6 +688,20 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', gap: 16, marginTop: 4 },
   link: { fontSize: 13.5, textDecorationLine: 'underline' },
   credit: { fontSize: 11, marginTop: 2 },
+  linkPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  linkPill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  linkPillText: { fontSize: 13 },
+  says: { marginTop: 8, gap: 2 },
+  saysText: { fontSize: 13.5, lineHeight: 19 },
+  saysClosed: { fontSize: 13.5 },
+  like: { marginHorizontal: 16, marginTop: 14, padding: 14, borderRadius: radius.md, gap: 8 },
+  likeTitle: { ...fonts.display, fontSize: 19, lineHeight: 24 },
+  likeSub: { fontSize: 13, lineHeight: 18, marginTop: -4 },
+  likeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  likeChip: { height: 32, paddingHorizontal: 12, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  likeChipText: { fontSize: 14 },
+  wrong: { alignSelf: 'center', marginTop: 22, marginBottom: 6, paddingVertical: 8 },
+  wrongText: { fontSize: 13.5, textDecorationLine: 'underline' },
   apple: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, alignSelf: 'flex-start' },
   appleText: { fontSize: 13.5 },
   appleSource: { fontSize: 13.5 },

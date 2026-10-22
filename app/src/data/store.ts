@@ -418,6 +418,35 @@ export const api = {
     if (LIVE) remote.listItem({ listId, placeId, add: next.placeIds.includes(placeId), position: next.placeIds.indexOf(placeId) });
   },
 
+  /** What a place costs and what it's good for, on your visit, for everyone (lib/insights). */
+  setVisitFacts(placeId: string, price: number | null, goodFor: string[]) {
+    const s = state;
+    const prev = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
+    if (!prev) return;
+    commit({ ...s, visits: upsertVisit(s.visits, { ...prev, priceLevel: price, goodFor }) });
+    if (LIVE) remote.setFacts(placeId, price, goodFor);
+  },
+
+  /** Share a photo with everyone on Pinky (without your name), or take it back. Never on Just me. */
+  setPhotoPublic(thoughtId: string, on: boolean) {
+    const s = state;
+    const t = s.thoughts.find((x) => x.id === thoughtId && x.userId === s.meId && !!x.photo);
+    if (!t) return;
+    if (on && s.visits.some((v) => v.userId === s.meId && v.placeId === t.placeId && v.onlyMe)) return;
+    commit({ ...s, thoughts: s.thoughts.map((x) => (x.id === thoughtId ? { ...x, photoPublic: on } : x)) });
+    if (LIVE) remote.setPhotoPublic(thoughtId, on);
+  },
+
+  /** "Something wrong?": closed for good, wrong hours, wrong spot. Pinky checks with everyone's reports. */
+  flagPlace(placeId: string, flag: 'closed' | 'hours' | 'location') {
+    if (LIVE) remote.flagPlace(placeId, flag);
+  },
+
+  /** Report a photo someone shared with everyone. Two reports take it down. */
+  reportPhoto(path: string, reason: 'not_the_place' | 'offensive' | 'person' | 'other') {
+    if (LIVE) remote.reportPhoto(path, reason);
+  },
+
   /** A plan with friends: these places to vote on. Returns it (for its link). */
   createPlan(title: string, friendIds: string[], placeIds: string[]): Plan | null {
     const s = state;

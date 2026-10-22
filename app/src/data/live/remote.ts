@@ -54,7 +54,12 @@ export type ListItemOp = { kind: 'listItem'; listId: string; placeId: string; ad
 export type PlanOp = { kind: 'plan'; id: string; title: string; slug: string; friendIds: string[]; placeIds: string[] };
 export type PlanChooseOp = { kind: 'planChoose'; id: string; placeId: string };
 export type PlanDeleteOp = { kind: 'planDelete'; id: string };
-export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp | ListOp | ListDeleteOp | ListItemOp | PlanOp | PlanChooseOp | PlanDeleteOp;
+/** For everyone (migration *_community.sql): price and good-for on your visit, a photo for everyone, a fix. */
+export type FactsOp = { kind: 'facts'; placeId: string; price: number | null; goodFor: string[] };
+export type PhotoPublicOp = { kind: 'photoPublic'; id: string; on: boolean };
+export type FlagOp = { kind: 'flag'; placeId: string; flag: 'closed' | 'hours' | 'location' };
+export type ReportPhotoOp = { kind: 'reportPhoto'; path: string; reason: string };
+export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp | ListOp | ListDeleteOp | ListItemOp | PlanOp | PlanChooseOp | PlanDeleteOp | FactsOp | PhotoPublicOp | FlagOp | ReportPhotoOp;
 
 const KEY = 'pinky.outbox.v1';
 
@@ -203,6 +208,26 @@ async function run(op: Op) {
       check(error);
       return;
     }
+    case 'facts': {
+      const { error } = await supabase.rpc('set_visit_facts', { p_place: op.placeId, p_price: op.price, p_good_for: op.goodFor });
+      check(error);
+      return;
+    }
+    case 'photoPublic': {
+      const { error } = await supabase.rpc('set_photo_public', { p_thought: op.id, p_public: op.on });
+      check(error);
+      return;
+    }
+    case 'flag': {
+      const { error } = await supabase.rpc('flag_place', { p_place: op.placeId, p_kind: op.flag });
+      check(error);
+      return;
+    }
+    case 'reportPhoto': {
+      const { error } = await supabase.rpc('report_photo', { p_path: op.path, p_reason: op.reason });
+      check(error);
+      return;
+    }
     case 'remove': {
       const t = await supabase.from('thoughts').delete().eq('user_id', uid).eq('place_id', op.placeId);
       check(t.error);
@@ -269,6 +294,10 @@ export const remote = {
   savePlan: (op: Omit<PlanOp, 'kind'>) => enqueue({ kind: 'plan', ...op }),
   choosePlan: (id: string, placeId: string) => enqueue({ kind: 'planChoose', id, placeId }),
   deletePlan: (id: string) => enqueue({ kind: 'planDelete', id }),
+  setFacts: (placeId: string, price: number | null, goodFor: string[]) => enqueue({ kind: 'facts', placeId, price, goodFor }),
+  setPhotoPublic: (id: string, on: boolean) => enqueue({ kind: 'photoPublic', id, on }),
+  flagPlace: (placeId: string, flag: FlagOp['flag']) => enqueue({ kind: 'flag', placeId, flag }),
+  reportPhoto: (path: string, reason: string) => enqueue({ kind: 'reportPhoto', path, reason }),
   /** `holdMs`: wait this long before sending, so `cancelRemove` can still take it back. */
   removePlace: (placeId: string, holdMs = 0) => enqueue({ kind: 'remove', placeId, ...(holdMs ? { after: Date.now() + holdMs } : {}) }),
   /** Undo: drop a removal that hasn't been sent yet. False once it's gone to the server. */

@@ -94,7 +94,7 @@ export async function refresh(): Promise<SyncResult> {
 
   // Visits and notes come through sync_visits / sync_thoughts: the same row rules, and other
   // people's dates only to the week (their exact dates aren't readable; docs/SECURITY.md S-06).
-  const [profs, visitRows, thoughtRows, sendRows, listRows, itemRows, planRows, optionRows] = await Promise.all([
+  const [profs, visitRows, thoughtRows, sendRows, listRows, itemRows, planRows, optionRows, mineRows] = await Promise.all([
     others.length ? supabase.from('profiles').select(PROFILE_COLUMNS).in('id', others) : Promise.resolve({ data: [] as ProfileRow[], error: null }),
     supabase.rpc('sync_visits', { p_users: ids }),
     supabase.rpc('sync_thoughts', { p_users: ids }),
@@ -105,6 +105,8 @@ export async function refresh(): Promise<SyncResult> {
     // Plans you started (row rules: only yours).
     supabase.from('plans').select('id, title, slug, friend_ids, chosen_place_id, created_at').eq('user_id', me).order('created_at', { ascending: false }).limit(20),
     supabase.from('plan_options').select('plan_id, place_id, position').order('position'),
+    // What you gave everyone: price, good-for, photos shared with everyone (lib/insights).
+    supabase.rpc('my_contributions'),
   ]);
   if (profs.error || visitRows.error || thoughtRows.error) return 'offline';
   // Sends are new (Oct 20, 2026): if the server doesn't have them yet, the rest still syncs.
@@ -116,6 +118,9 @@ export async function refresh(): Promise<SyncResult> {
   const irows = (itemRows.error ? [] : (itemRows.data ?? [])) as { list_id: string; place_id: string }[];
   const prows = (planRows.error ? [] : (planRows.data ?? [])) as { id: string; title: string; slug: string; friend_ids: string[]; chosen_place_id: string | null; created_at: string }[];
   const orows = (optionRows.error ? [] : (optionRows.data ?? [])) as { plan_id: string; place_id: string }[];
+  const crows = (mineRows.error ? [] : (mineRows.data ?? [])) as { place_id: string; price_level: number | null; good_for: string[]; public_photo_ids: string[] }[];
+  const mineFacts = new Map(crows.map((c) => [c.place_id, c]));
+  const publicPhotos = new Set(crows.flatMap((c) => c.public_photo_ids ?? []));
 
   const placeIds = [...new Set([...vrows.map((v) => v.place_id), ...trows.map((t) => t.place_id), ...irows.map((i) => i.place_id), ...orows.map((o) => o.place_id)])];
   const info = placeIds.length ? await supabase.rpc('places_info', { p_ids: placeIds }) : { data: [], error: null };
@@ -156,6 +161,9 @@ export async function refresh(): Promise<SyncResult> {
       listedOn: v.listed_on,
       checkedOffOn: v.checked_off_on,
       onlyMe: !!v.only_me,
+      ...(v.user_id === me && mineFacts.has(v.place_id)
+        ? { priceLevel: mineFacts.get(v.place_id)!.price_level, goodFor: mineFacts.get(v.place_id)!.good_for ?? [] }
+        : {}),
     }));
 
   // Photos: keep the copy already on this phone; otherwise a private link that lasts a week.
@@ -170,7 +178,7 @@ export async function refresh(): Promise<SyncResult> {
     .filter((t) => places.has(t.place_id))
     .map((t) => {
       const photo = before.get(t.id) ?? (t.photo_path ? links.get(t.photo_path) : undefined);
-      return { id: t.id, userId: t.user_id, placeId: t.place_id, visitedOn: t.visited_on, body: t.body, shared: t.shared, ...(photo ? { photo } : {}) };
+      return { id: t.id, userId: t.user_id, placeId: t.place_id, visitedOn: t.visited_on, body: t.body, shared: t.shared, ...(photo ? { photo } : {}), ...(publicPhotos.has(t.id) ? { photoPublic: true } : {}) };
     });
 
   await signAvatars([prof.data as ProfileRow, ...((profs.data ?? []) as ProfileRow[])]);

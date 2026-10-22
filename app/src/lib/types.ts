@@ -66,6 +66,10 @@ export type Visit = {
    * server's row rules). Your notes on it stay private too.
    */
   onlyMe?: boolean;
+  /** Yours only, for everyone's benefit (lib/insights): what it costs, 1 ($) to 4 ($$$$). */
+  priceLevel?: number | null;
+  /** Yours only: what it's good for (GOOD_FOR in lib/insights). */
+  goodFor?: string[];
 };
 
 /** A dated line in someone's journal for a place. Private unless shared. */
@@ -79,6 +83,8 @@ export type Thought = {
   shared: boolean;
   /** A photo from the visit (your meal, the room): a local file URI. Private with the thought. */
   photo?: string;
+  /** The photo is shared with everyone on Pinky, without your name (lib/insights). */
+  photoPublic?: boolean;
 };
 
 /**

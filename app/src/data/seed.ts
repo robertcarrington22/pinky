@@ -171,6 +171,16 @@ function friendDay(userId: string, placeId: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+// Demo only: price ($ to $$$$) and good-for tags everyone who went gave a few places.
+const DEMO_FACTS: Record<string, [number, string[]]> = {
+  lilia: [3, ['dates', 'celebrating']],
+  sey: [1, ['working', 'solo']],
+  deathco: [3, ['dates', 'late']],
+  katz: [2, ['groups']],
+  nomwah: [1, ['groups']],
+  devocion: [1, ['working']],
+};
+
 export const SEED_VISITS: Visit[] = Object.entries(VISITS).flatMap(([userId, rows]) =>
   rows.map(([placeId, row2, count, rowFirst]): Visit => {
     const score = row2;
@@ -188,6 +198,8 @@ export const SEED_VISITS: Visit[] = Object.entries(VISITS).flatMap(([userId, row
       listedOn,
       // Been, and it was on the list first: checked off on the first visit.
       checkedOffOn: listedOn && score !== null ? (first ?? null) : null,
+      // What they said it costs and is good for (lib/insights), where they said it.
+      ...(DEMO_FACTS[placeId] && score !== null ? { priceLevel: DEMO_FACTS[placeId][0], goodFor: DEMO_FACTS[placeId][1] } : {}),
     };
   }),
 );

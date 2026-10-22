@@ -28,6 +28,7 @@ import { editDistance, fitsType, parseQuery, withoutTag } from './query.ts';
 import { placeYoureAt } from './youreAt.ts';
 import { addSend, answerSend, cleanNote, completeSends, names, sentTo, sentToYou, theyWent } from './sends.ts';
 import { expertLine, whoKnows } from './experts.ts';
+import { insightLine, mockInsights, mockTrending } from './insights.ts';
 import { lastMonth, monthRecap, showRecapCard } from './recap.ts';
 import { namesList, planCandidates, planShareText } from './plan.ts';
 import { momentDay, pickPlace, toMoments, withoutRoutine } from './moments.ts';
@@ -1251,5 +1252,33 @@ describe('your month', () => {
     const r = monthRecap('me', visits, thoughts, places, '2026-10', (id) => names[id]);
     assert.equal(showRecapCard('2026-11-02', r), true);
     assert.equal(showRecapCard('2026-11-12', r), false);
+  });
+});
+
+describe('what Pinky learns from everyone', () => {
+  const v = (userId: string, placeId: string, extra: Partial<Visit> = {}): Visit => ({
+    userId, placeId, status: 'been', score: 9, visitCount: 1, firstVisitedOn: '2026-10-15', updatedAt: '', ...extra,
+  });
+  it('needs three people for anything to show', () => {
+    const two = [v('a', 'p', { priceLevel: 2, goodFor: ['dates'] }), v('b', 'p', { priceLevel: 2, goodFor: ['dates'] })];
+    const i2 = mockInsights('p', two, [], '2026-10-22');
+    assert.equal(i2.priceLevel, null);
+    assert.deepEqual(i2.goodFor, []);
+    assert.equal(insightLine(i2), null);
+    const three = [...two, v('c', 'p', { priceLevel: 3, goodFor: ['dates', 'groups'] })];
+    const i3 = mockInsights('p', three, [], '2026-10-22');
+    assert.equal(i3.priceLevel, 2);
+    assert.deepEqual(i3.goodFor, ['dates']);
+    assert.equal(insightLine(i3), 'About $$ · good for dates · 3 people on Pinky');
+  });
+  it('leaves out Just me', () => {
+    const vs = [v('a', 'p', { priceLevel: 2 }), v('b', 'p', { priceLevel: 2 }), v('c', 'p', { priceLevel: 2, onlyMe: true })];
+    assert.equal(mockInsights('p', vs, [], '2026-10-22').priceLevel, null);
+  });
+  it('finds what is trending', () => {
+    const places = new Map([['p', { id: 'p', name: 'P', category: 'food' as const, coord: { latitude: 0, longitude: 0 }, neighborhoodId: 'x' }]]);
+    const vs = [v('a', 'p'), v('b', 'p', { status: 'want', listedOn: '2026-10-20', firstVisitedOn: null }), v('c', 'p')];
+    assert.deepEqual(mockTrending(vs, places, '2026-10-22').map((t) => [t.place.id, t.people]), [['p', 3]]);
+    assert.deepEqual(mockTrending(vs, places, '2026-11-30'), []);
   });
 });
