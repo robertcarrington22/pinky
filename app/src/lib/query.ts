@@ -5,10 +5,26 @@
 // and the directory RPC (search_directory) gets the type and the spot.
 //
 // There's no price yet (no free source has it), so "cheap" isn't read as a filter.
+//
+// Smarter (Oct 21, 2026): it forgives spelling ("ramne in willamsburg"), but never "corrects" a
+// word that's in the name of a place you know; it reads facts ("outdoor", "takeout", "vegan",
+// from OpenStreetMap), whose places ("friends loved", "new to me", "on my list"), "near me",
+// and boroughs ("tacos brooklyn").
 import type { Category } from './types.ts';
 
 export type QueryType = { label: string; details: string[]; words: string[]; category?: Category };
-export type QueryTag = { kind: 'type' | 'hood' | 'person' | 'when'; label: string; phrase: string };
+export type QueryTag = {
+  kind: 'type' | 'hood' | 'person' | 'when' | 'feature' | 'scope' | 'near' | 'borough';
+  label: string;
+  /** The words as understood (spelling fixed). */
+  phrase: string;
+  /** The words as you typed them, when they were fixed ("ramne"). */
+  said?: string;
+};
+/** Facts OpenStreetMap knows for some places (data/details). */
+export type QueryFeature = 'outdoor' | 'takeaway' | 'vegetarian';
+/** Whose places: friends' 8+ only, places you haven't been, or your list. */
+export type QueryScope = 'friends' | 'new' | 'list';
 
 export type Query<H, P> = {
   /** What's left: a name, or your own words. */
@@ -17,6 +33,11 @@ export type Query<H, P> = {
   hood?: H;
   person?: P;
   when?: 'now' | 'late';
+  features: QueryFeature[];
+  scope?: QueryScope;
+  /** "near me", "nearby": close to where you are, nearest first. */
+  nearMe?: boolean;
+  borough?: string;
   tags: QueryTag[];
 };
 
@@ -83,6 +104,20 @@ const WHEN: { says: string[]; when: 'now' | 'late'; label: string }[] = [
   { says: ['open now', 'right now', 'open'], when: 'now', label: 'Open now' },
 ];
 
+const FEATURES: { says: string[]; feature: QueryFeature; label: string }[] = [
+  { says: ['outdoor seating', 'outdoor', 'outdoors', 'outside', 'patio', 'garden', 'backyard', 'sidewalk'], feature: 'outdoor', label: 'Outdoor seating' },
+  { says: ['takeout', 'take out', 'takeaway', 'to go', 'pickup'], feature: 'takeaway', label: 'Takeout' },
+  { says: ['vegetarian friendly', 'veggie', 'plant based'], feature: 'vegetarian', label: 'Vegetarian options' },
+];
+
+const SCOPES: { says: string[]; scope: QueryScope; label: string }[] = [
+  { says: ['friends loved', 'my friends loved', 'friends love', 'friends like', 'friends liked', 'loved by friends', 'friend picks', 'friends picks'], scope: 'friends', label: 'Friends loved' },
+  { says: ["haven't been", 'havent been', 'never been', 'not been', 'new to me', "haven't tried", 'havent tried', 'somewhere new', 'new places', 'new spots'], scope: 'new', label: 'New to you' },
+  { says: ['on my list', 'my list', 'to try', 'want to go', 'saved'], scope: 'list', label: 'Your list' },
+];
+
+const NEAR = ['near me', 'nearby', 'around here', 'close by', 'close to me', 'walking distance', 'around me'];
+
 const FILLER = new Set(
   'a an the in at on near around by for of to with and or some any good great best spot spots place places food liked loved likes loves took recommended rec recs from that this my me i want find where is are was'.split(
     ' ',
@@ -107,24 +142,115 @@ function findPhrase(q: string, phrase: string): [number, number] | null {
   return m ? [m.index + m[1].length, m.index + m[0].length] : null;
 }
 
+/** Edit distance with swapped neighbors counting as one ("ramne" -> "ramen" is 1). */
+export function editDistance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/**
+ * Fix a misspelled word to the closest one Pinky reads (types, cuisines, neighborhoods, friends,
+ * facts): one letter off for 4 to 6 letters, two for longer words. Words in the names of places
+ * you know (`known`) are never touched, nor are short words or ones it already knows.
+ */
+function correct(q: string, vocab: Set<string>, known: Set<string>): { q: string; fixed: Map<string, string> } {
+  const fixed = new Map<string, string>();
+  const words = q.split(' ').map((w) => {
+    const bare = w.replace(/'s$/, '');
+    if (bare.length < 4 || vocab.has(bare) || known.has(bare) || FILLER.has(bare) || /\d/.test(bare)) return w;
+    const allowed = bare.length >= 7 ? 2 : 1;
+    let best: string | null = null;
+    let bestD = allowed + 1;
+    for (const v of vocab) {
+      if (Math.abs(v.length - bare.length) > allowed) continue;
+      const dist = editDistance(bare, v);
+      if (dist < bestD) {
+        best = v;
+        bestD = dist;
+      }
+    }
+    if (!best) return w;
+    fixed.set(best, bare);
+    return w.endsWith("'s") ? `${best}'s` : best;
+  });
+  return { q: words.join(' '), fixed };
+}
+
 /**
  * Read a search. `hoods` and `people` are what to look for by name (neighborhoods; your friends);
- * they come back as given. Longest phrases win ("east village" before "village").
+ * they come back as given. Longest phrases win ("east village" before "village"). `boroughs`:
+ * the city's boroughs by name; `known`: names of places you know, whose words are never
+ * spell-corrected (so "Raman's" stays a name).
  */
-export function parseQuery<H extends { name: string }, P extends { name: string }>(raw: string, opts: { hoods: H[]; people: P[] }): Query<H, P> {
-  let q = fold(raw);
-  const out: Query<H, P> = { text: '', tags: [] };
+export function parseQuery<H extends { name: string }, P extends { name: string }>(
+  raw: string,
+  opts: { hoods: H[]; people: P[]; boroughs?: string[]; known?: string[] },
+): Query<H, P> {
+  const vocab = new Set<string>();
+  const addWords = (phrase: string) => fold(phrase).split(' ').forEach((w) => w.length >= 4 && vocab.add(w.replace(/'s$/, '')));
+  for (const t of TYPES) t.says.forEach(addWords);
+  CUISINES.forEach(addWords);
+  for (const f of FEATURES) f.says.forEach(addWords);
+  // Words it reads for when, whose and where are known too, so they're never "fixed" ("late" isn't "latte").
+  for (const w of WHEN) w.says.forEach(addWords);
+  for (const sc of SCOPES) sc.says.forEach(addWords);
+  NEAR.forEach(addWords);
+  opts.hoods.forEach((h) => addWords(h.name));
+  opts.people.forEach((x) => addWords(x.name));
+  (opts.boroughs ?? []).forEach(addWords);
+  const known = new Set((opts.known ?? []).flatMap((n) => fold(n).split(' ')).map((w) => w.replace(/'s$/, '')));
+  const corrected = correct(fold(raw), vocab, known);
+  let q = corrected.q;
+  const out: Query<H, P> = { text: '', features: [], tags: [] };
   const take = (span: [number, number]) => {
     const phrase = q.slice(span[0], span[1]).trim();
     q = `${q.slice(0, span[0])} ${q.slice(span[1])}`.replace(/\s+/g, ' ').trim();
     return phrase;
   };
+  /** What you typed for a phrase, when any of its words were fixed. */
+  const said = (phrase: string) => {
+    const back = phrase.split(' ').map((w) => corrected.fixed.get(w.replace(/'s$/, '')) ?? w).join(' ');
+    return back !== phrase ? back : undefined;
+  };
+  const tag = (t: Omit<QueryTag, 'said'>) => {
+    const s2 = said(t.phrase);
+    out.tags.push(s2 ? { ...t, said: s2 } : t);
+  };
+
+  for (const sc of SCOPES) {
+    const hit = sc.says.map((s) => findPhrase(q, s)).find(Boolean);
+    if (hit) {
+      out.scope = sc.scope;
+      tag({ kind: 'scope', label: sc.label, phrase: take(hit) });
+      break;
+    }
+  }
+  const near = NEAR.map((s) => findPhrase(q, s)).find(Boolean);
+  if (near) {
+    out.nearMe = true;
+    tag({ kind: 'near', label: 'Near you', phrase: take(near) });
+  }
+  for (const f of FEATURES) {
+    const hit = f.says.map((s) => findPhrase(q, s)).find(Boolean);
+    if (hit) {
+      out.features.push(f.feature);
+      tag({ kind: 'feature', label: f.label, phrase: take(hit) });
+    }
+  }
 
   for (const w of WHEN) {
     const hit = w.says.map((s) => [s, findPhrase(q, s)] as const).find(([, sp]) => sp);
     if (hit && hit[1]) {
       out.when = w.when;
-      out.tags.push({ kind: 'when', label: w.label, phrase: take(hit[1]) });
+      tag({ kind: 'when', label: w.label, phrase: take(hit[1]) });
       break;
     }
   }
@@ -135,13 +261,19 @@ export function parseQuery<H extends { name: string }, P extends { name: string 
     .find(([h, sp]) => sp && fold(h.name).length >= 4);
   if (hood) {
     out.hood = hood[0];
-    out.tags.push({ kind: 'hood', label: hood[0].name, phrase: take(hood[1]!) });
+    tag({ kind: 'hood', label: hood[0].name, phrase: take(hood[1]!) });
+  } else {
+    const borough = (opts.boroughs ?? []).map((b) => [b, findPhrase(q, b)] as const).find(([, sp]) => sp);
+    if (borough) {
+      out.borough = borough[0];
+      tag({ kind: 'borough', label: borough[0], phrase: take(borough[1]!) });
+    }
   }
 
   const person = opts.people.map((p) => [p, findPhrase(q, p.name)] as const).find(([, sp]) => sp);
   if (person) {
     out.person = person[0];
-    out.tags.push({ kind: 'person', label: person[0].name, phrase: take(person[1]!) });
+    tag({ kind: 'person', label: person[0].name, phrase: take(person[1]!) });
   }
 
   const says = TYPES.flatMap((t) => t.says.map((s) => ({ s, t }))).sort((a, b) => b.s.length - a.s.length);
@@ -149,12 +281,12 @@ export function parseQuery<H extends { name: string }, P extends { name: string 
   if (typeHit) {
     const t = typeHit[0];
     out.type = { label: t.label, details: t.details ?? [], words: t.words ?? t.says.filter((w) => !w.includes(' ')), category: t.category };
-    out.tags.push({ kind: 'type', label: t.label, phrase: take(typeHit[1]!) });
+    tag({ kind: 'type', label: t.label, phrase: take(typeHit[1]!) });
   } else {
     const cuisine = [...CUISINES].sort((a, b) => b.length - a.length).map((c) => [c, findPhrase(q, c)] as const).find(([, sp]) => sp);
     if (cuisine) {
       out.type = { label: cuisine[0], details: [cuisine[0]], words: [cuisine[0].toLowerCase()] };
-      out.tags.push({ kind: 'type', label: cuisine[0], phrase: take(cuisine[1]!) });
+      tag({ kind: 'type', label: cuisine[0], phrase: take(cuisine[1]!) });
     }
   }
 
@@ -181,6 +313,6 @@ export function fitsType(type: QueryType, place: { name: string; category: Categ
 /** The query with one understood piece taken back out (tapping a tag off). */
 export function withoutTag(raw: string, tag: QueryTag): string {
   const q = fold(raw);
-  const span = findPhrase(q, tag.phrase);
+  const span = (tag.said && findPhrase(q, tag.said)) || findPhrase(q, tag.phrase);
   return span ? `${q.slice(0, span[0])} ${q.slice(span[1])}`.replace(/\s+/g, ' ').trim() : q;
 }

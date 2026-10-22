@@ -24,7 +24,7 @@ import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
 import { putBack, takePlace } from './undo.ts';
 import { PICK_SCORE, friendsPicks } from './picks.ts';
-import { fitsType, parseQuery, withoutTag } from './query.ts';
+import { editDistance, fitsType, parseQuery, withoutTag } from './query.ts';
 import { placeYoureAt } from './youreAt.ts';
 import { addSend, answerSend, cleanNote, completeSends, names, sentTo, sentToYou, theyWent } from './sends.ts';
 import { expertLine, whoKnows } from './experts.ts';
@@ -1010,6 +1010,34 @@ describe('a search that understands how you ask', () => {
     const thai = read('thai').type!;
     assert.equal(fitsType(thai, { name: 'Thai Diner', category: 'food' }), true);
     assert.equal(fitsType(read('bars').type!, { name: 'Attaboy', category: 'bar' }), true);
+  });
+  it('forgives spelling, but not in a name you know', () => {
+    const q = read('ramne in willamsburg');
+    assert.equal(q.type?.label, 'Ramen');
+    assert.equal(q.hood?.name, 'Williamsburg');
+    assert.equal(q.text, '');
+    assert.equal(read('itallian').type?.label, 'Italian');
+    assert.equal(editDistance('ramne', 'ramen'), 1);
+    const named = parseQuery("raman's", { hoods, people, known: ["Raman's Deli"] });
+    assert.equal(named.type, undefined);
+    assert.equal(named.text, "raman's");
+    const typo = read('ramne east village');
+    assert.equal(withoutTag('ramne east village', typo.tags.find((t) => t.kind === 'type')!), 'east village');
+  });
+  it('reads facts, whose places, near me and boroughs', () => {
+    const boroughs = ['Brooklyn', 'Queens', 'Manhattan'];
+    const a = parseQuery('outdoor pizza friends loved', { hoods, people, boroughs });
+    assert.deepEqual(a.features, ['outdoor']);
+    assert.equal(a.scope, 'friends');
+    assert.equal(a.type?.label, 'Pizza');
+    const b = parseQuery("bars i haven't been near me", { hoods, people, boroughs });
+    assert.equal(b.scope, 'new');
+    assert.equal(b.nearMe, true);
+    assert.equal(b.type?.label, 'Bars');
+    const c = parseQuery('tacos brooklyn', { hoods, people, boroughs });
+    assert.equal(c.borough, 'Brooklyn');
+    assert.equal(parseQuery('new york pizza', { hoods, people, boroughs }).scope, undefined);
+    assert.equal(parseQuery('coffee on my list', { hoods, people, boroughs }).scope, 'list');
   });
   it('takes a tag back off', () => {
     const q = read('ramen east village open late');

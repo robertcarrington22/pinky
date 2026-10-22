@@ -34,6 +34,7 @@ import { MapControls, NeighborhoodTitle, PicksChip, TopFade } from '@/features/m
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
 import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, PicksPanel, SearchResults } from '@/features/sheet/panels';
+import { SearchStarters, rememberSearch } from '@/features/sheet/SearchStarters';
 import { SwipeBack } from '@/features/sheet/SwipeBack';
 import { nextTierZoom, type MergedBubble } from '@/lib/bubbles';
 import { BUBBLE_ZOOM, boundsCenter, distanceM, longitudeDeltaForZoom, zoomToFit } from '@/lib/geo';
@@ -115,6 +116,8 @@ export default function MapScreen() {
   const [addBar, setAddBar] = useState<AddBar | null>(null);
   // Where the map was looking when you started typing, for nearest-first search results.
   const [searchFrom, setSearchFrom] = useState<LatLng>(FALLBACK.center);
+  // In the search box with nothing typed: recent searches and ways in (SearchStarters).
+  const [searching, setSearching] = useState(false);
 
   const ranking = useMemo(() => mockRanking(s), [s]);
   // Friends' picks: what friends gave 8+ that you haven't been to, nearest to where the map looks.
@@ -628,7 +631,13 @@ export default function MapScreen() {
                 placeholder="Search"
                 placeholderTextColor={p.ink3}
                 style={[styles.searchInput, { color: p.ink }]}
-                onFocus={() => sheet.current?.snapToIndex(2)}
+                onFocus={() => {
+                  setSearching(true);
+                  sheet.current?.snapToIndex(2);
+                }}
+                // A beat later, so tapping a starter lands first.
+                onBlur={() => setTimeout(() => setSearching(false), 200)}
+                onSubmitEditing={() => rememberSearch(query)}
                 returnKeyType="search"
               />
               {query.length > 0 && (
@@ -637,6 +646,14 @@ export default function MapScreen() {
                 </Pressable>
               )}
             </View>
+            {searching && !query && mode === 'lens' && (
+              <SearchStarters
+                onPick={(q) => {
+                  setSearchFrom(cameraCenter.current);
+                  setQuery(q);
+                }}
+              />
+            )}
           </View>
         )}
         <BottomSheetScrollView contentContainerStyle={{ paddingBottom: mode === 'add' ? 120 : 40 }} keyboardShouldPersistTaps="handled">
@@ -761,7 +778,9 @@ export default function MapScreen() {
               s={s}
               query={query}
               near={searchFrom}
+              me={loc.status === 'granted' ? loc.here : null}
               onSelect={(id) => {
+                rememberSearch(query);
                 setQuery('');
                 select(id);
               }}
