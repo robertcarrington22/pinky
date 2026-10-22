@@ -239,7 +239,6 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
               {hood ? <Text style={{ color: p.ink2 }}>{` · ${hood.name}`}</Text> : null}
             </Text>
             {place.address ? <Text style={[styles.address, { color: p.ink3 }]}>{place.address}</Text> : null}
-            <Links place={place} details={details} />
           </View>
           {/* The score is the headline: large, light, in its temperature, with its word. */}
           <View style={styles.scoreCol}>
@@ -260,21 +259,29 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         </View>
         <Facts details={details} />
         <PinkySays placeId={placeId} />
-        {/* Apple's own card for what free data can't say: photos, price, menu (iOS 18+). */}
-        {appleCardOffered && (
-          <Pressable
-            onPress={() => void openApplePlaceCard(place)}
-            hitSlop={6}
-            style={({ pressed }) => [styles.apple, { opacity: pressed ? 0.6 : 1 }]}
-            accessibilityRole="button"
-            accessibilityLabel="Photos, menu and more on Apple Maps"
-          >
-            <Icon name="image-multiple-outline" size={16} color={p.ink2} />
-            <Text style={[styles.appleText, { color: p.ink2 }]}>Photos, menu and more</Text>
-            <Text style={[styles.appleSource, { color: p.ink3 }]}>Apple Maps</Text>
-            <Icon name="chevron-right" size={16} color={p.ink3} />
-          </Pressable>
-        )}
+        {/* Website, Instagram and phone where the Apple Maps row was (Robert, Oct 22, 2026); Apple's
+            own card (photos, price, menu) only for a place with none of them. */}
+        <Links
+          place={place}
+          details={details}
+          variant="rows"
+          empty={
+            appleCardOffered && (
+              <Pressable
+                onPress={() => void openApplePlaceCard(place)}
+                hitSlop={6}
+                style={({ pressed }) => [styles.apple, { opacity: pressed ? 0.6 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Photos, menu and more on Apple Maps"
+              >
+                <Icon name="image-multiple-outline" size={16} color={p.ink2} />
+                <Text style={[styles.appleText, { color: p.ink2 }]}>Photos, menu and more</Text>
+                <Text style={[styles.appleSource, { color: p.ink3 }]}>Apple Maps</Text>
+                <Icon name="chevron-right" size={16} color={p.ink3} />
+              </Pressable>
+            )
+          }
+        />
         <View style={styles.visits}>
           <Postmark>
             {mine?.status === 'been'
