@@ -53,6 +53,8 @@ So OSM knows about a fifth as many places as Foursquare (105,000), but for the o
 | 3d | Pinky (have it) | friends' scores and notes, community score | free | The personal layer; already on the server. |
 | 3e | Foursquare Places API, Premium fields | price tier, hours, tips, photos, by the same fsq id | ~$18.75 per 1,000 lookups, no free allowance | Only if 3b proves too slow or patchy. Check caching terms first. |
 
+**Added Oct 22, 2026: Overture Maps** (places theme, release 2026-10-21.0, CDLA-Permissive-2.0; credit "Overture Maps Foundation"). Fills a website or Instagram for directory places that had none, matched by name and spot (within 60 m) and kept only when the site's address shares a word with the name (`scripts/overture/`). Listing, review and delivery links are dropped everywhere (`private.real_website`). 10,027 places gained one; the directory now has a real website for 91,400 of 212,000 places. Apple Maps fills the rest on iPhone (build 17).
+
 **Ruled out:** Google Places (its terms bar its content next to a non-Google map, and storage is limited; our web map is MapLibre), Yelp (star ratings first, short caching; Pinky isn't a ranker), OpenStreetMap as a main source (sparse hours in NYC; ODbL share-alike if merged into our directory).
 
 ## How it shows (gentle)

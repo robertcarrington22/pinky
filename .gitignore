@@ -15,3 +15,6 @@ supabase/functions/assistant/eval/results/
 # App Review sign-in code (docs/APP_STORE.md)
 *.local.md
 scripts/osm/out/
+scripts/overture/out/
+scripts/overture/.loader_secret
+scripts/overture/extract.log
