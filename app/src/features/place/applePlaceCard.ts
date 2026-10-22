@@ -17,12 +17,14 @@ const native = Platform.OS === 'ios' ? requireOptionalNativeModule<Native>('Appl
 /** Offered on iPhone (the card, or Apple Maps on older iOS) and in the web preview. */
 export const appleCardOffered = Platform.OS === 'ios' || Platform.OS === 'web';
 
-export async function openApplePlaceCard(place: { name: string; coord: LatLng }): Promise<void> {
+export async function openApplePlaceCard(place: { name: string; coord: LatLng; address?: string }): Promise<void> {
   const { latitude, longitude } = place.coord;
   if (native?.isAvailable()) {
     const shown = await native.show(place.name, latitude, longitude).catch(() => 'notFound');
     if (shown === 'shown') return;
   }
-  const q = encodeURIComponent(place.name);
-  await Linking.openURL(`https://maps.apple.com/?q=${q}&ll=${latitude},${longitude}`).catch(() => undefined);
+  // A search near the spot (sll), so Apple opens the place's own page; `ll` would only drop a
+  // pin with the name on it.
+  const q = encodeURIComponent([place.name, place.address].filter(Boolean).join(' '));
+  await Linking.openURL(`https://maps.apple.com/?q=${q}&sll=${latitude},${longitude}`).catch(() => undefined);
 }
