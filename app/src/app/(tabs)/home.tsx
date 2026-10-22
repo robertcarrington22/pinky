@@ -32,6 +32,7 @@ import { CITY } from '@/lib/city';
 import { monthName, shortDate, weekLabel } from '@/lib/dates';
 import { edgesOfMap, filterOptions, friendsAt, friendsFeed, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore, type DiaryFilter, type FeedItem, type TryItem } from '@/lib/home';
 import { kindLabel } from '@/lib/kinds';
+import { usePlaceDetails } from '@/data/details';
 import { formatMiles } from '@/lib/list';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { lastMonth, monthRecap, showRecapCard } from '@/lib/recap';
@@ -370,6 +371,15 @@ export default function Home() {
     const best = [...placesShown.values()].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))[0];
     return { months, count: placesShown.size, best };
   }, [thoughts, places, meId, view.score, view.been, filter]);
+  // The cuisine or type in a word or two ("Ukrainian", "Wine bar"), as on the place card.
+  const diaryDetails = usePlaceDetails(
+    [...new Map(diary.months.flatMap((m) => m.entries).map((e) => [e.place.id, e.place])).values()].map((pl) => ({
+      key: pl.id,
+      name: pl.name,
+      coord: pl.coord,
+      category: pl.category,
+    })),
+  );
 
   const months = monthsSince(movedIn ?? new Date().toISOString().slice(0, 10));
   // The month that just ended, in the first week of the next (lib/recap).
@@ -575,7 +585,9 @@ export default function Home() {
                       </View>
                       {/* What it is and where, always; your note under it (Robert, Oct 22, 2026). */}
                       <Text style={[styles.entryMeta, { color: p.ink2 }]}>
-                        {[kindLabel(e.place.kind, e.place.category, categoryLabel), neighborhoodById(e.place.neighborhoodId)?.name].filter(Boolean).join(' · ')}
+                        {[diaryDetails.get(e.place.id)?.detail ?? kindLabel(e.place.kind, e.place.category, categoryLabel), neighborhoodById(e.place.neighborhoodId)?.name]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </Text>
                       {e.said ? <Quote style={styles.entryQuote}>{e.said}</Quote> : null}
                     </View>
