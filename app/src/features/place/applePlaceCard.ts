@@ -37,7 +37,7 @@ export async function openApplePlaceCard(place: { name: string; coord: LatLng; a
 export type AppleLinks = { url?: string; phone?: string };
 const linkCache = new Map<string, AppleLinks>();
 
-/** Apple Maps' website and phone for a place, asked only when `need` (Pinky has neither). */
+/** Apple Maps' website and phone for a place, asked only when `need` (Pinky has no website). */
 export function useAppleLinks(place: { id: string; name: string; coord: LatLng } | undefined, need: boolean): AppleLinks {
   const [, bump] = useState(0);
   const key = place?.id ?? '';

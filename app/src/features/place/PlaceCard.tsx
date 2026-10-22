@@ -20,7 +20,8 @@ import { api, type State } from '@/data/store';
 import { pickPhoto } from '@/features/photo/pickPhoto';
 import { FriendsWent } from '@/features/place/FriendsWent';
 import { JustMe } from '@/features/place/JustMe';
-import { appleCardOffered, openApplePlaceCard, useAppleLinks } from '@/features/place/applePlaceCard';
+import { appleCardOffered, openApplePlaceCard } from '@/features/place/applePlaceCard';
+import { Links } from '@/features/place/Links';
 import { usePlaceInsights } from '@/data/community';
 import { choose } from '@/components/choose';
 import { GOOD_FOR, GOOD_FOR_LABEL, insightLine, priceLabel } from '@/lib/insights';
@@ -85,39 +86,6 @@ function Facts({ details }: { details?: PlaceDetails }) {
       {week && <Text style={[styles.hours, { color: open ? p.ink : p.ink2 }]}>{hoursLine(week, now)}</Text>}
       {tags.length > 0 && <Text style={[styles.factText, { color: p.ink2 }]}>{tags.join(' · ')}</Text>}
       {details.fromOsm && (week || tags.length > 0) && <Text style={[styles.credit, { color: p.ink3 }]}>Hours and facts © OpenStreetMap contributors</Text>}
-    </View>
-  );
-}
-
-/**
- * Website · Call · Instagram as small pills right under the address (Robert, Oct 22, 2026: link
- * the website on the card; "don't make it huge, but it's nice to have"). Pinky's own data first;
- * Apple Maps fills the website and phone when that has none (iPhone).
- */
-function Links({ place, details }: { place: { id: string; name: string; coord: { latitude: number; longitude: number } }; details?: PlaceDetails }) {
-  const p = usePalette();
-  const apple = useAppleLinks(place, !!details && !details.website && !details.tel);
-  const site = details?.website ?? apple.url;
-  const tel = details?.tel ?? apple.phone;
-  const links: { label: string; icon: IconName; url: string }[] = [];
-  if (site) links.push({ label: 'Website', icon: 'web', url: /^https?:\/\//i.test(site) ? site : `https://${site}` });
-  if (tel) links.push({ label: 'Call', icon: 'phone-outline', url: `tel:${tel.replace(/[^\d+]/g, '')}` });
-  if (details?.instagram) links.push({ label: 'Instagram', icon: 'instagram', url: `https://instagram.com/${details.instagram}` });
-  if (!links.length) return null;
-  return (
-    <View style={styles.linkPills}>
-      {links.map((l) => (
-        <Pressable
-          key={l.label}
-          onPress={() => Linking.openURL(l.url).catch(() => undefined)}
-          hitSlop={6}
-          accessibilityRole="link"
-          style={({ pressed }) => [styles.linkPill, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Icon name={l.icon} size={14} color={p.ink2} />
-          <Text style={[styles.linkPillText, { color: p.ink }]}>{l.label}</Text>
-        </Pressable>
-      ))}
     </View>
   );
 }
@@ -685,12 +653,7 @@ const styles = StyleSheet.create({
   facts: { marginTop: 10, gap: 3 },
   hours: { fontSize: 14.5 },
   factText: { fontSize: 13.5 },
-  links: { flexDirection: 'row', gap: 16, marginTop: 4 },
-  link: { fontSize: 13.5, textDecorationLine: 'underline' },
   credit: { fontSize: 11, marginTop: 2 },
-  linkPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  linkPill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
-  linkPillText: { fontSize: 13 },
   says: { marginTop: 8, gap: 2 },
   saysText: { fontSize: 13.5, lineHeight: 19 },
   saysClosed: { fontSize: 13.5 },

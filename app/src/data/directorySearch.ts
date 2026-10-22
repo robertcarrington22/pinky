@@ -43,13 +43,23 @@ export function useDirectorySearch(ask: DirectoryAsk | null): { results: Directo
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setLoading(true);
-      fetch(`${URL}/rest/v1/rpc/search_directory`, {
-        method: 'POST',
-        headers: { apikey: KEY!, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-        .then((r) => (r.ok ? (r.json() as Promise<Row[]>) : []))
+      // One more try when it fails (a cold database can run out of time once), and a failure is
+      // never kept as "nothing here", so the same search asks again later.
+      const ask = () =>
+        fetch(`${URL}/rest/v1/rpc/search_directory`, {
+          method: 'POST',
+          headers: { apikey: KEY!, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        }).then((r) => {
+          if (!r.ok) throw new Error(`search ${r.status}`);
+          return r.json() as Promise<Row[]>;
+        });
+      ask()
+        .catch((e: unknown) => {
+          if (controller.signal.aborted) throw e;
+          return ask();
+        })
         .then((rows) => {
           const hits = rows.map((r) => ({
             id: `fsq:${r.id}`,
