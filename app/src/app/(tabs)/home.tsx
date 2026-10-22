@@ -573,13 +573,11 @@ export default function Home() {
                         </Text>
                         <Postmark>{shortDate(e.on)}</Postmark>
                       </View>
-                      {e.said ? (
-                        <Quote style={styles.entryQuote}>{e.said}</Quote>
-                      ) : (
-                        <Text style={[styles.entryMeta, { color: p.ink2 }]}>
-                          {[kindLabel(e.place.kind, e.place.category, categoryLabel), neighborhoodById(e.place.neighborhoodId)?.name].filter(Boolean).join(' · ')}
-                        </Text>
-                      )}
+                      {/* What it is and where, always; your note under it (Robert, Oct 22, 2026). */}
+                      <Text style={[styles.entryMeta, { color: p.ink2 }]}>
+                        {[kindLabel(e.place.kind, e.place.category, categoryLabel), neighborhoodById(e.place.neighborhoodId)?.name].filter(Boolean).join(' · ')}
+                      </Text>
+                      {e.said ? <Quote style={styles.entryQuote}>{e.said}</Quote> : null}
                     </View>
                     {e.photo && <Photo uri={e.photo} size={56} />}
                   </View>
