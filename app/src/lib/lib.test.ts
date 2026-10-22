@@ -15,7 +15,7 @@ import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
 import { bubbleGroup, neighborhoodAt, scopeFor } from './neighborhoods.ts';
-import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi.ts';
+import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby, samePlace } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
@@ -1308,5 +1308,24 @@ describe('find friends from contacts', () => {
     ]);
     assert.deepEqual(keys.sort(), ['+12122289682', '+442079460018', 'jess@example.com']);
     assert.deepEqual(batches([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  });
+});
+
+describe('the same place under two spellings', () => {
+  const at = { latitude: 40.7265, longitude: -73.9786 };
+  const near = { latitude: 40.7267, longitude: -73.9787 };
+  const far = { latitude: 40.74, longitude: -73.99 };
+  it('matches apostrophes, "the", & and a longer name', () => {
+    assert.ok(samePlace({ name: "Pop's Pizza", coord: at }, { name: 'Pop’s Pizza', coord: near }));
+    assert.ok(samePlace({ name: 'Pops Pizza', coord: at }, { name: "Pop's Pizza", coord: near }));
+    assert.ok(samePlace({ name: 'The Met', coord: at }, { name: 'Met', coord: near }));
+    assert.ok(samePlace({ name: 'The Strand', coord: at }, { name: 'Strand', coord: near }));
+    assert.ok(samePlace({ name: 'Fanelli', coord: at }, { name: 'Fanelli Cafe', coord: near }));
+    assert.ok(samePlace({ name: 'Barnes & Noble', coord: at }, { name: 'Barnes and Noble', coord: near }));
+  });
+  it('keeps different places apart', () => {
+    assert.equal(samePlace({ name: "Pop's Pizza", coord: at }, { name: "Pop's Pizza", coord: far }), false);
+    assert.equal(samePlace({ name: 'Joe', coord: at }, { name: "Joe's Pizza", coord: near }), false);
+    assert.equal(samePlace({ name: 'Mokyo', coord: at }, { name: 'Sunny & Annie', coord: near }), false);
   });
 });

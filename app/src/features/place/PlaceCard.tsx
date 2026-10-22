@@ -70,7 +70,7 @@ function Action({ icon, label, onPress, active, iconOnly }: { icon: IconName; la
 }
 
 /** "Ramen" is in the top line; this is the rest, quietly: hours, a few facts, and how to reach it. */
-function Facts({ details }: { details?: PlaceDetails }) {
+export function Facts({ details }: { details?: PlaceDetails }) {
   const p = usePalette();
   if (!details) return null;
   const week = parseHours(details.hours);

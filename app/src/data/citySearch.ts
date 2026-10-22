@@ -2,9 +2,8 @@
 // typo-tolerant, nearest first, from three letters. Results update as you type.
 import { useEffect, useState } from 'react';
 
-import { distanceM } from '@/lib/geo';
 import { isKind } from '@/lib/kinds';
-import type { Poi } from '@/lib/poi';
+import { samePlace, type Poi } from '@/lib/poi';
 import type { Category, LatLng } from '@/lib/types';
 
 const URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -67,8 +66,7 @@ export function useCitySearch(query: string, near: LatLng): { results: Poi[]; lo
   return { results: enabled ? results : [], loading: enabled && loading };
 }
 
-/** Drop city results that are already one of your places (same name, same spot). */
+/** Drop city results that are already one of your places (lib/poi samePlace). */
 export function withoutMine<T extends Poi>(results: T[], mine: { name: string; coord: LatLng }[]): T[] {
-  const lower = (s: string) => s.toLowerCase();
-  return results.filter((r) => !mine.some((m) => lower(m.name) === lower(r.name) && distanceM(m.coord, r.coord) < 60));
+  return results.filter((r) => !mine.some((m) => samePlace(m, r)));
 }

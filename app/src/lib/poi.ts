@@ -96,6 +96,23 @@ const key = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
 
+const nameKey = (s: string) => key(s.replace(/&/g, ' and ').replace(/^\s*the\s+/i, ''));
+
+/**
+ * The same place under two spellings, close together: "Pop's Pizza" and "Pop’s Pizza",
+ * "The Met" and "Met", "Fanelli" and "Fanelli Cafe" (Robert, Oct 22, 2026: search offered a place
+ * he'd already scored as a new place).
+ */
+export function samePlace(a: { name: string; coord: LatLng }, b: { name: string; coord: LatLng }, maxM = 80): boolean {
+  if (distanceM(a.coord, b.coord) > maxM) return false;
+  const ka = nameKey(a.name);
+  const kb = nameKey(b.name);
+  if (!ka || !kb) return false;
+  if (ka === kb) return true;
+  const [short, long] = ka.length <= kb.length ? [ka, kb] : [kb, ka];
+  return short.length >= 5 && long.startsWith(short);
+}
+
 /** "Within about 100 ft": the first ring searched. */
 export const NEAR_M = 30;
 /** Widened ring when fewer than three places are within NEAR_M (quiet blocks, parks). */

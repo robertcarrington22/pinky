@@ -33,6 +33,7 @@ import { useGlide } from '@/features/map/useGlide';
 import { MapControls, NeighborhoodTitle, PicksChip, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
+import { PlacePreview } from '@/features/place/PlacePreview';
 import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, PicksPanel, SearchResults } from '@/features/sheet/panels';
 import { SearchStarters, rememberSearch } from '@/features/sheet/SearchStarters';
 import { SwipeBack } from '@/features/sheet/SwipeBack';
@@ -42,7 +43,7 @@ import { itemsForLens } from '@/lib/lens';
 import { neighborhoodAt, neighborhoodById, scopeFor, scopeOfNeighborhood } from '@/lib/neighborhoods';
 import { friendsPicks } from '@/lib/picks';
 import { sourceLabel, sourceOf } from '@/lib/shared';
-import { mergeNearby, type Poi } from '@/lib/poi';
+import { mergeNearby, samePlace, type Poi } from '@/lib/poi';
 import type { LatLng, Lens } from '@/lib/types';
 import { count } from '@/lib/words';
 import { fonts, radius, usePalette } from '@/theme';
@@ -114,6 +115,8 @@ export default function MapScreen() {
   const [paywall, setPaywall] = useState<{ query?: string } | null>(null);
   // The add sheet's Save, pinned to the bottom of the sheet so it's always in reach.
   const [addBar, setAddBar] = useState<AddBar | null>(null);
+  // A place from search that isn't on your map yet (features/place/PlacePreview).
+  const [preview, setPreview] = useState<Poi | null>(null);
   // Where the map was looking when you started typing, for nearest-first search results.
   const [searchFrom, setSearchFrom] = useState<LatLng>(FALLBACK.center);
   // In the search box with nothing typed: recent searches and ways in (SearchStarters).
@@ -152,6 +155,7 @@ export default function MapScreen() {
   }, [draft, lookTry]);
 
   const startDraft = useCallback((coord: LatLng | null, preset: Poi | null = null) => {
+    setPreview(null);
     setDraft(coord);
     setNearby(null);
     setPicked(preset);
@@ -380,7 +384,7 @@ export default function MapScreen() {
   const hoodCount = items.filter((i) => i.role !== 'context' && scope.has(i.place.neighborhoodId)).length;
   const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : hoodCount === 1 ? 'place' : 'places';
 
-  const mode = draft ? 'add' : selectedId ? 'place' : paywall ? 'plus' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : openBubble ? 'bubble' : 'lens';
+  const mode = draft ? 'add' : preview ? 'preview' : selectedId ? 'place' : paywall ? 'plus' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : openBubble ? 'bubble' : 'lens';
 
   // Your places in view right now (what the pulled-up sheet lists).
   const inView = useMemo(() => {
@@ -467,14 +471,14 @@ export default function MapScreen() {
   // What the open sheet's X does; the left-edge swipe does the same (SwipeBack).
   // Searching goes back to the map; a friend's map (or the NYC or friends view) goes back to yours.
   const canGoBack =
-    mode === 'add' || mode === 'place' || mode === 'plus' || mode === 'ask' || mode === 'list' || mode === 'bubble' || mode === 'search' || (mode === 'lens' && lens.kind !== 'me');
+    mode === 'add' || mode === 'preview' || mode === 'place' || mode === 'plus' || mode === 'ask' || mode === 'list' || mode === 'bubble' || mode === 'search' || (mode === 'lens' && lens.kind !== 'me');
   const goBack = () => {
     if (mode === 'search') {
       Keyboard.dismiss();
       setQuery('');
       sheet.current?.snapToIndex(0);
     } else if (mode === 'lens') changeLens({ kind: 'me' });
-    else if (mode === 'add' || mode === 'place') closeCard();
+    else if (mode === 'add' || mode === 'preview' || mode === 'place') closeCard();
     else if (mode === 'plus') closePaywall();
     else if (mode === 'ask') closeAsk();
     else if (mode === 'list') closeList();
@@ -552,13 +556,15 @@ export default function MapScreen() {
         draftPin={draftShown}
         // Places already on your map have their own marker; don't name them twice.
         ghosts={
-          draft
+          preview
+            ? [preview]
+            : draft
             ? (nearby ?? []).filter((g) => !g.placeId || !visits.some((v) => v.userId === meId && v.placeId === g.placeId))
             : mode === 'ask'
               ? askGhosts
               : []
         }
-        pickedGhostId={picked?.id ?? null}
+        pickedGhostId={preview?.id ?? picked?.id ?? null}
         onPressGhost={(poi) => {
           if (draft) return pick(picked?.id === poi.id ? null : poi);
           // An assistant pick: open it if it's yours, otherwise start adding it.
@@ -695,6 +701,19 @@ export default function MapScreen() {
               }}
             />
           )}
+          {mode === 'preview' && preview && (
+            <PlacePreview
+              key={preview.id}
+              poi={preview}
+              onClose={closeCard}
+              onPinned={(id) => {
+                setPreview(null);
+                setLens({ kind: 'me' });
+                setSelectedId(id);
+                sheet.current?.snapToIndex(1);
+              }}
+            />
+          )}
           {mode === 'place' && selectedId && <PlaceCard key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
           {/* A pasted link (a TikTok, an Instagram post, a maps link): save the place it's about
               (app/save.tsx). Works until the share sheet's "Save to Pinky" ships. */}
@@ -801,12 +820,17 @@ export default function MapScreen() {
               onSelectPerson={(id) => showPerson(id)}
               onChangeQuery={setQuery}
               onPickCity={(poi) => {
-                // A place from the city search: open the add sheet with it already picked.
                 Keyboard.dismiss();
                 setQuery('');
+                // Already on your map (or a friend's) under another spelling: open that card.
+                const mine = new Set(visits.filter((v) => v.userId === meId).map((v) => v.placeId));
+                const known = [...places.values()].filter((pl) => samePlace(pl, poi)).sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)));
+                if (known[0]) return select(known[0].id);
+                // New to you: a card like the place card, with "Been?" and "Add to your list".
+                tookOver.current = true;
                 setSelectedId(null);
-                startDraft(poi.coord, { ...poi, distanceM: 0 });
-                setSession((n) => n + 1);
+                startDraft(null);
+                setPreview({ ...poi, distanceM: 0 });
                 sheet.current?.snapToIndex(1);
                 map.current?.flyTo(poi.coord, { zoom: 17.2, offsetY: halfOffset });
               }}
