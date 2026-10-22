@@ -1,0 +1,61 @@
+# iPhone build on GitHub's Macs, sent to TestFlight (Robert, Oct 22, 2026: Expo's free plan was
+# out of iOS builds until Nov 1). Same result as `eas build -p ios --profile production
+# --auto-submit`: EAS keeps the signing certificate, provisioning profiles, build number and App
+# Store Connect key; this machine only compiles.
+#
+# Start it: push a tag (`git tag ios-17 && git push origin ios-17`), or Actions > iOS build >
+# Run workflow. Needs one repository secret, EXPO_TOKEN (expo.dev > Account settings > Access
+# tokens). Never put the Supabase service key or any App Store credentials here.
+name: iOS build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['ios-*']
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install
+        run: |
+          npm ci
+          npm install -g eas-cli@latest
+
+      - name: Build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas build --platform ios --profile production --local --non-interactive --output "$RUNNER_TEMP/pinky.ipa"
+
+      - name: Send to TestFlight
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas submit --platform ios --profile production --path "$RUNNER_TEMP/pinky.ipa" --non-interactive
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pinky-ios
+          path: ${{ runner.temp }}/pinky.ipa
+          if-no-files-found: ignore
+          retention-days: 7
