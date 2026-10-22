@@ -1,7 +1,7 @@
 // The app is one screen: the map, floating chrome, and one sheet.
 import BottomSheet, { BottomSheetFooter, BottomSheetScrollView, type BottomSheetFooterProps } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -357,6 +357,20 @@ export default function MapScreen() {
     const f = await loc.fix();
     if (f) map.current?.flyTo(f.coord, { zoom: Math.max(zoom, HOME_ZOOM), pitch: is3d ? 55 : 0 });
   };
+
+  // Tap the Map tab while you're on the map: back to where you are (Robert, Oct 22, 2026).
+  const navigation = useNavigation();
+  const locateRef = useRef(locate);
+  useEffect(() => {
+    locateRef.current = locate;
+  });
+  useEffect(
+    () =>
+      navigation.addListener('tabPress' as never, () => {
+        if (navigation.isFocused()) void locateRef.current();
+      }),
+    [navigation],
+  );
 
   const askable = loc.status === 'undetermined' || (loc.status === 'denied' && loc.canAskAgain);
   const needsIt = !snoozed && (loc.status === 'undetermined' || loc.status === 'denied');

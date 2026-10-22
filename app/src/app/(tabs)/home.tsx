@@ -7,8 +7,8 @@ import * as Application from 'expo-application';
 import { BlurView } from 'expo-blur';
 import Constants from 'expo-constants';
 import * as Location from 'expo-location';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, useScrollToTop } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -22,6 +22,7 @@ import { shareInvite } from '@/data/invite';
 import { PAYWALL_ON, PLUS_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
 import { FromPhotos } from '@/features/home/FromPhotos';
+import { PlaceSheet, showPlace } from '@/features/home/PlaceSheet';
 import { SentToYou } from '@/features/home/SentToYou';
 import { YoureAt } from '@/features/home/YoureAt';
 import { openOnMap } from '@/features/map/openOnMap';
@@ -131,7 +132,7 @@ function FeedRow({ item, now }: { item: FeedItem; now: Date }) {
   return (
     <View style={[styles.feedRow, { borderBottomColor: p.hairline }]}>
       <Avatar person={person} size={34} />
-      <Pressable onPress={() => openOnMap({ place: place.id, back: 'home' })} style={({ pressed }) => [styles.feedBody, pressed && { opacity: 0.7 }]} accessibilityRole="button">
+      <Pressable onPress={() => showPlace(place.id)} style={({ pressed }) => [styles.feedBody, pressed && { opacity: 0.7 }]} accessibilityRole="button">
         <Text style={[styles.feedWho, { color: p.ink2 }]}>
           <Text style={{ color: p.ink }}>{person.name}</Text> · {weekLabel(visit.firstVisitedOn!, now)}
         </Text>
@@ -245,7 +246,7 @@ function ToTryRow({ items, total }: { items: TryItem[]; total: number }) {
             return (
               <Pressable
                 key={t.place.id}
-                onPress={() => openOnMap({ place: t.place.id, back: 'home' })}
+                onPress={() => showPlace(t.place.id)}
                 style={({ pressed }) => [styles.tryCard, { backgroundColor: p.fill, opacity: pressed ? 0.75 : 1 }]}
                 accessibilityRole="button"
                 accessibilityLabel={`${t.place.name}${hood ? `, ${hood}` : ''}`}
@@ -295,6 +296,8 @@ function Label({ children }: { children: string }) {
 
 export default function Home() {
   const p = usePalette();
+  const scrollRef = useRef<ScrollView>(null);
+  useScrollToTop(scrollRef);
   const { active: plusActive } = usePlus();
   const insets = useSafeAreaInsets();
   const bottom = useTabBarHeight();
@@ -383,7 +386,10 @@ export default function Home() {
     .join(' ');
 
   return (
-    <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: insets.top + 18, paddingBottom: bottom + 36 }}>
+    <>
+    <PlaceSheet />
+    {/* Tap Home again to come back to the top (useScrollToTop). */}
+    <ScrollView ref={scrollRef} style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: insets.top + 18, paddingBottom: bottom + 36 }}>
       <View style={styles.head}>
         <Text style={[styles.title, { color: p.ink }]}>{empty ? 'Your New York' : greeting(now, hood ?? null)}</Text>
         {!empty && (
@@ -441,7 +447,7 @@ export default function Home() {
             const v = visits.find((x) => x.userId === meId && x.placeId === place.id);
             return (
               <View key={place.id} style={[styles.card, { backgroundColor: p.fill }]}>
-                <Pressable onPress={() => openOnMap({ place: place.id, back: 'home' })}>
+                <Pressable onPress={() => showPlace(place.id)}>
                   <Text style={[styles.cardTitle, { color: p.ink }]}>{place.name}</Text>
                   <Text style={[styles.cardBody, { color: p.ink2 }]}>
                     You were here{v?.firstVisitedOn ? ` ${shortDate(v.firstVisitedOn)}` : ''}. How was it?
@@ -493,7 +499,7 @@ export default function Home() {
             <>
               <Label>Remember this</Label>
               <Pressable
-                onPress={() => openOnMap({ place: view.memory!.thought.placeId, back: 'home' })}
+                onPress={() => showPlace(view.memory!.thought.placeId)}
                 style={({ pressed }) => [styles.memory, { opacity: pressed ? 0.8 : 1 }]}
               >
                 {view.memory.thought.photo && <Photo uri={view.memory.thought.photo} size={92} />}
@@ -553,7 +559,7 @@ export default function Home() {
                 return (
                 <View key={e.key} style={[styles.entry, { borderBottomColor: p.hairline }]}>
                 <Pressable
-                  onPress={() => openOnMap({ place: e.place.id, back: 'home' })}
+                  onPress={() => showPlace(e.place.id)}
                   style={({ pressed }) => [pressed && { opacity: 0.7 }]}
                   accessibilityRole="button"
                   accessibilityHint="Opens the place: your notes, its hours, and the friends who went."
@@ -636,6 +642,7 @@ export default function Home() {
       {/* Which build this is, so a TestFlight install can be told from the last one. */}
       <Text style={[styles.version, { color: p.ink3 }]}>{appVersion()}</Text>
     </ScrollView>
+    </>
   );
 }
 
