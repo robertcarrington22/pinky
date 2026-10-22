@@ -257,6 +257,18 @@ export const api = {
   },
 
   /**
+   * Undo a check-off (Robert, Oct 22, 2026: scored a list place by accident): the place goes
+   * back on your list exactly as `prev` had it. Friends' sends it closed stay closed.
+   */
+  undoCheckOff(prev: Visit) {
+    const s = state;
+    const now = s.visits.find((v) => v.userId === s.meId && v.placeId === prev.placeId);
+    if (!now || now.status !== 'been' || prev.status !== 'want') return;
+    commit({ ...s, visits: upsertVisit(s.visits, { ...prev, updatedAt: new Date().toISOString() }) });
+    if (LIVE) remote.undoCheckOff(prev.placeId, prev.visitCount, prev.firstVisitedOn ?? null);
+  },
+
+  /**
    * You turned up at a place on your list and stayed (auto check-in). It's pinned and
    * checked off now; the score waits for you. No-op unless it's on your list.
    */

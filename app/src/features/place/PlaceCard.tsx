@@ -13,6 +13,7 @@ import { CloseButton } from '@/components/CloseButton';
 import { Icon, type IconName } from '@/components/Glyph';
 import { Photo } from '@/components/Photo';
 import { Postmark, Quote } from '@/components/Signature';
+import type { Visit } from '@/lib/types';
 import { SheetInput } from '@/components/SheetInput';
 import { ScoreRow } from '@/components/ScoreRow';
 import { usePlaceDetails, type PlaceDetails } from '@/data/details';
@@ -25,7 +26,7 @@ import { Links } from '@/features/place/Links';
 import { usePlaceInsights } from '@/data/community';
 import { choose } from '@/components/choose';
 import { GOOD_FOR, GOOD_FOR_LABEL, insightLine, priceLabel } from '@/lib/insights';
-import { removeWithUndo } from '@/features/undo/UndoBar';
+import { offerUndo, removeWithUndo } from '@/features/undo/UndoBar';
 import { shortDate } from '@/lib/dates';
 import { CITY } from '@/lib/city';
 import { heatText } from '@/lib/heat';
@@ -175,7 +176,8 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
   // A score is never locked in: after you change it, "Was 9 · Undo" until you leave.
   const [was, setWas] = useState<number | null>(null);
   // Just checked off from your list: the score, and how many are left to try.
-  const [checkedOff, setCheckedOff] = useState<{ score: number; left: number } | null>(null);
+  // Just checked off: what it was before, for Undo (Robert, Oct 22, 2026: scored one by accident).
+  const [checkedOff, setCheckedOff] = useState<{ score: number; left: number; prev: Visit } | null>(null);
   // Send it to a friend: the panel under the actions.
   const [sending, setSending] = useState(false);
   // Your own lists: the picker under the actions.
@@ -339,6 +341,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
           compact
           value={mine?.status === 'been' ? (mine.score ?? undefined) : mine?.status === 'want' ? null : undefined}
           allowNotYet={mine?.status !== 'been'}
+          tapToScore={mine?.status !== 'want'}
           onChange={(v) => {
             if (v !== null) setPreview(v);
           }}
@@ -348,7 +351,12 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
             if (saved !== null && v !== saved) setWas((w) => w ?? saved);
             if (mine?.status === 'want') {
               const left = s.visits.filter((x) => x.userId === s.meId && x.status === 'want' && x.placeId !== placeId).length;
-              setCheckedOff({ score: v, left });
+              const prev = mine;
+              setCheckedOff({ score: v, left, prev });
+              offerUndo(`${place.name} is checked off.`, () => {
+                api.undoCheckOff(prev);
+                setCheckedOff(null);
+              });
             }
             api.rescore(placeId, v);
           }}
@@ -372,9 +380,22 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         {/* The check-off moment: a list place just got its first score (the pin warms on the map). */}
         {checkedOff && (
           <Animated.View entering={FadeInDown.duration(260)} style={[styles.checked, { backgroundColor: p.fill }]}>
-            <Text style={[styles.checkedText, { color: p.ink }]}>
-              Checked off. {checkedOff.left === 0 ? 'Your list is clear.' : `${checkedOff.left} left on your list.`}
-            </Text>
+            <View style={styles.checkedHead}>
+              <Text style={[styles.checkedText, { color: p.ink, flex: 1 }]}>
+                Checked off. {checkedOff.left === 0 ? 'Your list is clear.' : `${checkedOff.left} left on your list.`}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  api.undoCheckOff(checkedOff.prev);
+                  setCheckedOff(null);
+                }}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={`Undo, put ${place.name} back on your list`}
+              >
+                <Text style={[styles.checkedText, { color: p.ink, textDecorationLine: 'underline' }]}>Undo</Text>
+              </Pressable>
+            </View>
             {lover && (
               <View style={styles.checkedRow}>
                 <Avatar person={lover} size={22} glow={false} />
@@ -676,6 +697,7 @@ const styles = StyleSheet.create({
   appleText: { fontSize: 13.5 },
   appleSource: { fontSize: 13.5 },
   checked: { marginTop: 10, padding: 12, borderRadius: radius.md, gap: 8 },
+  checkedHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   checkedText: { fontSize: 15.5 },
   checkedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   checkedSub: { flex: 1, fontSize: 14 },

@@ -59,7 +59,8 @@ export type FactsOp = { kind: 'facts'; placeId: string; price: number | null; go
 export type PhotoPublicOp = { kind: 'photoPublic'; id: string; on: boolean };
 export type FlagOp = { kind: 'flag'; placeId: string; flag: 'closed' | 'hours' | 'location' };
 export type ReportPhotoOp = { kind: 'reportPhoto'; path: string; reason: string };
-export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp | ListOp | ListDeleteOp | ListItemOp | PlanOp | PlanChooseOp | PlanDeleteOp | FactsOp | PhotoPublicOp | FlagOp | ReportPhotoOp;
+export type UncheckOp = { kind: 'uncheck'; placeId: string; visitCount: number; firstVisitedOn: string | null };
+export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp | ListOp | ListDeleteOp | ListItemOp | PlanOp | PlanChooseOp | PlanDeleteOp | FactsOp | PhotoPublicOp | FlagOp | ReportPhotoOp | UncheckOp;
 
 const KEY = 'pinky.outbox.v1';
 
@@ -208,6 +209,11 @@ async function run(op: Op) {
       check(error);
       return;
     }
+    case 'uncheck': {
+      const { error } = await supabase.rpc('undo_check_off', { p_place: op.placeId, p_visit_count: op.visitCount, p_first_visited_on: op.firstVisitedOn });
+      check(error);
+      return;
+    }
     case 'facts': {
       const { error } = await supabase.rpc('set_visit_facts', { p_place: op.placeId, p_price: op.price, p_good_for: op.goodFor });
       check(error);
@@ -298,6 +304,7 @@ export const remote = {
   setPhotoPublic: (id: string, on: boolean) => enqueue({ kind: 'photoPublic', id, on }),
   flagPlace: (placeId: string, flag: FlagOp['flag']) => enqueue({ kind: 'flag', placeId, flag }),
   reportPhoto: (path: string, reason: string) => enqueue({ kind: 'reportPhoto', path, reason }),
+  undoCheckOff: (placeId: string, visitCount: number, firstVisitedOn: string | null) => enqueue({ kind: 'uncheck', placeId, visitCount, firstVisitedOn }),
   /** `holdMs`: wait this long before sending, so `cancelRemove` can still take it back. */
   removePlace: (placeId: string, holdMs = 0) => enqueue({ kind: 'remove', placeId, ...(holdMs ? { after: Date.now() + holdMs } : {}) }),
   /** Undo: drop a removal that hasn't been sent yet. False once it's gone to the server. */
