@@ -3,6 +3,8 @@
 // color (tap Edit to change them), who you blocked, the privacy policy, terms and support,
 // sign out and delete your account (App Store 5.1.1(v)). ··· on a person reports or blocks them.
 // Following someone shows their map once they say yes; they see yours only if they follow you.
+// Find friends from your contacts (data/live/contacts, build 17+), and under Edit: your phone so
+// friends can find you, and whether they can.
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 
@@ -10,13 +12,15 @@ import { Avatar } from '@/components/Avatar';
 import { choose } from '@/components/choose';
 import { Icon } from '@/components/Glyph';
 import { ColorSwatches } from '@/components/ColorSwatches';
-import { Text } from '@/components/Text';
+import { Text, TextInput } from '@/components/Text';
+import { contactSettings, contactsOffered, findFromContacts, setFindable, setMyPhone, type ContactSettings, type ContactsResult } from '@/data/live/contacts';
 import { allowPush, getNotifyPrefs, setNotifyPrefs, type NotifyPrefs } from '@/data/live/push';
 import { account } from '@/data/live/session';
 import { LINKS } from '@/data/links';
 import { useStore } from '@/data/store';
 import { personMenu } from '@/features/friends/personMenu';
 import { pickPhoto } from '@/features/photo/pickPhoto';
+import { normalizePhone } from '@/lib/contacts';
 import type { Person } from '@/lib/types';
 import { fonts, radius, usePalette } from '@/theme';
 
@@ -34,6 +38,9 @@ export function LivePeople({ q }: { q: string }) {
   // Notifications (data/live/push): the two switches, read when you open Edit.
   const [prefs, setPrefs] = useState<NotifyPrefs | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [fromContacts, setFromContacts] = useState<ContactsResult | 'loading' | null>(null);
+  const [contactPrefs, setContactPrefs] = useState<ContactSettings | null>(null);
+  const [phone, setPhone] = useState('');
   const term = q.trim();
   const active = term.length >= 2;
 
@@ -52,6 +59,7 @@ export function LivePeople({ q }: { q: string }) {
   useEffect(() => {
     if (editing) account.blocked().then(setBlocked).catch(() => setBlocked([]));
     if (editing) getNotifyPrefs().then(setPrefs).catch(() => setPrefs({ sends: true, weekly: true }));
+    if (editing) contactSettings().then(setContactPrefs).catch(() => setContactPrefs(null));
   }, [editing]);
   const results = active ? (found?.term === term ? found.people : []) : null;
   const searching = active && found?.term !== term;
@@ -60,6 +68,29 @@ export function LivePeople({ q }: { q: string }) {
   const asked = new Set(requested ?? []);
   const me = people.find((x) => x.id === meId);
   const others = (results ?? []).filter((x) => !following.has(x.id));
+
+  const checkContacts = async () => {
+    setFromContacts('loading');
+    setFromContacts(await findFromContacts().catch(() => ({ error: 'Couldn’t check your contacts just now. Try again.' })));
+  };
+
+  const savePhone = async () => {
+    const e164 = normalizePhone(phone);
+    if (!e164) return setError('That phone number doesn’t look right.');
+    setError(null);
+    const msg = await setMyPhone(e164);
+    if (msg) return setError(msg);
+    setPhone('');
+    setContactPrefs((c) => (c ? { ...c, phoneHint: e164.slice(-2) } : c));
+  };
+
+  const removePhone = async () => {
+    const msg = await setMyPhone(null);
+    if (msg) return setError(msg);
+    setContactPrefs((c) => (c ? { ...c, phoneHint: null } : c));
+  };
+
+  const contactMatches = fromContacts && fromContacts !== 'loading' && 'people' in fromContacts ? fromContacts.people.filter((x) => !following.has(x.id)) : null;
 
   const changePhoto = async () => {
     const picked = await pickPhoto({ square: true }).catch(() => null);
@@ -166,6 +197,62 @@ export function LivePeople({ q }: { q: string }) {
         </>
       )}
 
+      {contactsOffered && results === null && (
+        <>
+          {fromContacts === null || fromContacts === 'loading' ? (
+            <Pressable
+              onPress={checkContacts}
+              disabled={fromContacts === 'loading'}
+              style={({ pressed }) => [styles.contactsRow, { borderBottomColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}
+              accessibilityRole="button"
+            >
+              <Icon name="account-multiple-outline" size={22} color={p.ink} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.notifyTitle, { color: p.ink }]}>Find friends from your contacts</Text>
+                <Text style={[styles.fine, { color: p.ink2 }]}>Your contacts stay on your phone.</Text>
+              </View>
+              {fromContacts === 'loading' ? <ActivityIndicator color={p.ink2} /> : <Icon name="chevron-right" size={18} color={p.ink3} />}
+            </Pressable>
+          ) : (
+            <>
+              <Text style={[styles.section, { color: p.ink3 }]}>From your contacts</Text>
+              {'denied' in fromContacts && (
+                <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="button">
+                  <Text style={[styles.none, { color: p.ink2 }]}>
+                    Pinky needs your contacts for this. <Text style={{ color: p.ink, textDecorationLine: 'underline' }}>Open Settings</Text>
+                  </Text>
+                </Pressable>
+              )}
+              {'error' in fromContacts && <Text style={[styles.none, { color: p.ink2 }]}>{fromContacts.error}</Text>}
+              {contactMatches && contactMatches.length === 0 && (
+                <Text style={[styles.none, { color: p.ink2 }]}>None of your contacts are on Pinky yet. Invite them below.</Text>
+              )}
+              {(contactMatches ?? []).map((person) => {
+                const isAsked = asked.has(person.id);
+                return (
+                  <View key={person.id} style={[styles.row, { borderBottomColor: p.hairline }]}>
+                    <Avatar person={person} size={40} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.name, { color: p.ink }]}>{person.name}</Text>
+                      <Text style={[styles.sub, { color: p.ink2 }]}>@{person.handle}</Text>
+                    </View>
+                    {more(person)}
+                    <Pressable
+                      onPress={() => !isAsked && account.follow(person.id)}
+                      disabled={isAsked}
+                      style={[styles.btn, { backgroundColor: isAsked ? p.fill : p.accent }]}
+                      accessibilityRole="button"
+                    >
+                      <Text style={[styles.btnText, { color: isAsked ? p.ink2 : p.accentInk }]}>{isAsked ? 'Asked' : 'Follow'}</Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </>
+          )}
+        </>
+      )}
+
       {me && results === null && (
         <View style={[styles.you, { borderBottomColor: p.hairline }]}>
           <View style={styles.youRow}>
@@ -188,6 +275,55 @@ export function LivePeople({ q }: { q: string }) {
               </Pressable>
               <Text style={[styles.label, { color: p.ink2 }]}>Your color on friends’ maps</Text>
               <ColorSwatches value={me.color} onChange={(c) => void account.setColor(c)} />
+              {contactPrefs && (
+                <>
+                  <Text style={[styles.label, { color: p.ink2 }]}>Your phone</Text>
+                  {contactPrefs.phoneHint ? (
+                    <View style={styles.blockedRow}>
+                      <Text style={[styles.fine, { color: p.ink, flex: 1 }]}>Number ending in {contactPrefs.phoneHint}</Text>
+                      <Pressable onPress={removePhone} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove your phone number">
+                        <Text style={[styles.fine, { color: p.ink, textDecorationLine: 'underline' }]}>Remove</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View style={styles.phoneRow}>
+                      <TextInput
+                        value={phone}
+                        onChangeText={(t) => setPhone(t.slice(0, 24))}
+                        placeholder="(212) 555-0123"
+                        placeholderTextColor={p.ink3}
+                        keyboardType="phone-pad"
+                        autoComplete="tel"
+                        textContentType="telephoneNumber"
+                        style={[styles.phoneInput, { color: p.ink, backgroundColor: p.fill }]}
+                        accessibilityLabel="Your phone number"
+                      />
+                      <Pressable onPress={savePhone} disabled={!phone.trim()} style={[styles.btn, { backgroundColor: p.fill, opacity: phone.trim() ? 1 : 0.5 }]} accessibilityRole="button">
+                        <Text style={[styles.btnText, { color: p.ink }]}>Save</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                  <Text style={[styles.fine, { color: p.ink3, marginTop: 4 }]}>So friends who have your number can find you. Never shown to anyone.</Text>
+                  <View style={styles.notifyRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.notifyTitle, { color: p.ink }]}>Let friends find me from their contacts</Text>
+                      <Text style={[styles.fine, { color: p.ink2 }]}>By your email{contactPrefs.phoneHint ? ' or phone' : ''}. They still need your yes to see your map.</Text>
+                    </View>
+                    <Switch
+                      value={contactPrefs.findable}
+                      onValueChange={async (on) => {
+                        setContactPrefs({ ...contactPrefs, findable: on });
+                        const msg = await setFindable(on);
+                        if (msg) setError(msg);
+                      }}
+                      trackColor={{ true: p.ink, false: p.hairline }}
+                      thumbColor="#FFFFFF"
+                      ios_backgroundColor={p.hairline}
+                      accessibilityLabel="Let friends find me from their contacts"
+                    />
+                  </View>
+                </>
+              )}
               {prefs && (
                 <>
                   <Text style={[styles.label, { color: p.ink2 }]}>Notifications</Text>
@@ -288,4 +424,7 @@ const styles = StyleSheet.create({
   more: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center' },
   blockedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   links: { flexDirection: 'row', gap: 20, marginTop: 18 },
+  contactsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  phoneInput: { flex: 1, height: 40, borderRadius: radius.md, paddingHorizontal: 12, fontSize: 15 },
 });

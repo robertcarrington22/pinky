@@ -13,6 +13,8 @@ import { Avatar } from '@/components/Avatar';
 import { ColorSwatches } from '@/components/ColorSwatches';
 import { Text, TextInput } from '@/components/Text';
 import { ACCOUNT_EXISTS, MIN_PASSWORD, account, useSession } from '@/data/live/session';
+import { setMyPhone } from '@/data/live/contacts';
+import { normalizePhone } from '@/lib/contacts';
 import { LINKS } from '@/data/links';
 import { pickPhoto } from '@/features/photo/pickPhoto';
 import { fonts, radius, usePalette } from '@/theme';
@@ -70,6 +72,8 @@ export default function SignIn() {
   const [color, setColor] = useState(3);
   const [moved, setMoved] = useState<number | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  // Optional: so friends who have your number find you from their contacts (data/live/contacts).
+  const [phone, setPhone] = useState('');
 
   // Ready -> into the app. Signed in without a profile -> the profile step.
   useEffect(() => {
@@ -119,9 +123,14 @@ export default function SignIn() {
   const saveProfile = async () => {
     if (!nameShown.trim()) return setError('Add your name so friends know it’s you.');
     if (!validHandle(handleShown)) return setError('Handles use 2 to 24 lowercase letters, numbers, dots or underscores.');
+    const e164 = phone.trim() ? normalizePhone(phone) : null;
+    if (phone.trim() && !e164) return setError('That phone number doesn’t look right. Check it, or leave it empty.');
     await run(async () => {
       if (await account.handleTaken(handleShown)) return 'That handle is taken. Try another.';
-      return account.createProfile({ name: nameShown, handle: handleShown, color, movedIn: moved === null ? null : monthsAgo(moved), photo });
+      const msg = await account.createProfile({ name: nameShown, handle: handleShown, color, movedIn: moved === null ? null : monthsAgo(moved), photo });
+      // The number is a nice-to-have: a failure here never blocks your map.
+      if (!msg && e164) await setMyPhone(e164).catch(() => undefined);
+      return msg;
     });
   };
 
@@ -333,6 +342,22 @@ export default function SignIn() {
                   accessibilityLabel="Handle"
                 />
               </View>
+              <Text style={[styles.label, { color: p.ink2 }]}>Phone (optional)</Text>
+              <TextInput
+                value={phone}
+                onChangeText={(t) => {
+                  setPhone(t.slice(0, 24));
+                  setError(null);
+                }}
+                placeholder="(212) 555-0123"
+                placeholderTextColor={p.ink3}
+                keyboardType="phone-pad"
+                autoComplete="tel"
+                textContentType="telephoneNumber"
+                style={[styles.input, { color: p.ink, backgroundColor: p.fill }]}
+                accessibilityLabel="Phone, optional"
+              />
+              <Text style={[styles.photoHint, { color: p.ink3, marginTop: 6 }]}>So friends who have your number can find you. Never shown to anyone.</Text>
               <Text style={[styles.label, { color: p.ink2 }]}>Your color on friends’ maps</Text>
               <ColorSwatches value={color} onChange={setColor} />
               <Text style={[styles.label, { color: p.ink2 }]}>When did you move to New York?</Text>

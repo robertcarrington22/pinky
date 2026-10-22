@@ -36,6 +36,8 @@ import { cleanTitle, listShareText, listsWith, slugFrom, toggled } from './lists
 import { clock, hoursAt, hoursLine, openLate, openNowLabel, parseHours, whenIn } from './hours.ts';
 import { bestFirst, fromMapsLink, hoodMentioned, namesInCaption, parseShared, savedNote, sourceOf } from './shared.ts';
 import { count } from './words.ts';
+import { HASH_PREFIX, batches, contactKeys, normalizeEmail, normalizePhone } from './contacts.ts';
+import { createHash } from 'node:crypto';
 import type { Neighborhood, Place, PlaceList, Send, Thought, Visit } from './types.ts';
 
 describe('score', () => {
@@ -1280,5 +1282,31 @@ describe('what Pinky learns from everyone', () => {
     const vs = [v('a', 'p'), v('b', 'p', { status: 'want', listedOn: '2026-10-20', firstVisitedOn: null }), v('c', 'p')];
     assert.deepEqual(mockTrending(vs, places, '2026-10-22').map((t) => [t.place.id, t.people]), [['p', 3]]);
     assert.deepEqual(mockTrending(vs, places, '2026-11-30'), []);
+  });
+});
+
+describe('find friends from contacts', () => {
+  it('writes emails and phones the way the server does', () => {
+    assert.equal(normalizeEmail('  Jess@Example.COM '), 'jess@example.com');
+    assert.equal(normalizeEmail('not an email'), null);
+    assert.equal(normalizePhone('(212) 228-9682'), '+12122289682');
+    assert.equal(normalizePhone('+1 212 228 9682'), '+12122289682');
+    assert.equal(normalizePhone('020 7946 0018', 'GB'), '+442079460018');
+    assert.equal(normalizePhone('12'), null);
+  });
+  it('hashes to the same value as the database', () => {
+    // private.contact_hash('+12122289682') and ('jess@example.com') on the live database.
+    const h = (k: string) => createHash('sha256').update(HASH_PREFIX + k).digest('hex');
+    assert.equal(h('+12122289682'), '2692b0fd8e551a12b9ba9e25ed72e09643ea7db502fe17eb57ceef9c449ead33');
+    assert.equal(h('jess@example.com'), 'f9813466d0131e252ff54ba953600977f89837b05abbae340bb819b573ca8c02');
+  });
+  it('collects each key once and splits big address books', () => {
+    const keys = contactKeys([
+      { emails: ['Jess@example.com', 'jess@example.com '], phones: ['212-228-9682', undefined] },
+      { phones: ['+1 (212) 228-9682', 'nope'] },
+      { phones: [{ number: '020 7946 0018', country: 'gb' }, { number: undefined }] },
+    ]);
+    assert.deepEqual(keys.sort(), ['+12122289682', '+442079460018', 'jess@example.com']);
+    assert.deepEqual(batches([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
   });
 });

@@ -121,6 +121,12 @@
           "photosPermission": "Pick a photo from your visit to keep with your notes. Photos stay private unless you share them.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Pinky checks which of your contacts are already on Pinky so you can follow them. Your contacts stay on your phone and are never saved."
+        }
       ]
     ],
     "extra": {
