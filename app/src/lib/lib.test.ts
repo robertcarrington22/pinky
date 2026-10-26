@@ -14,7 +14,7 @@ import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
-import { bubbleGroup, neighborhoodAt, scopeFor } from './neighborhoods.ts';
+import { bubbleGroup, neighborhoodAt, scopeFor, scopeForView } from './neighborhoods.ts';
 import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby, samePlace } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
@@ -1327,5 +1327,27 @@ describe('the same place under two spellings', () => {
     assert.equal(samePlace({ name: "Pop's Pizza", coord: at }, { name: "Pop's Pizza", coord: far }), false);
     assert.equal(samePlace({ name: 'Joe', coord: at }, { name: "Joe's Pizza", coord: near }), false);
     assert.equal(samePlace({ name: 'Mokyo', coord: at }, { name: 'Sunny & Annie', coord: near }), false);
+  });
+});
+
+describe('the title names what is on screen', () => {
+  it('says Manhattan when all of Manhattan fits', () => {
+    const t = scopeForView({ latitude: 40.7831, longitude: -73.9712 }, 10_000, 25_000);
+    assert.equal(t.kind, 'borough');
+    assert.equal(t.name, 'Manhattan');
+  });
+  it('says Brooklyn for all of Brooklyn, New York City for all five boroughs', () => {
+    assert.equal(scopeForView({ latitude: 40.65, longitude: -73.95 }, 16_000, 30_000).name, 'Brooklyn');
+    assert.equal(scopeForView({ latitude: 40.7, longitude: -73.93 }, 45_000, 95_000).kind, 'city');
+  });
+  it('names the neighborhood up close', () => {
+    const t = scopeForView({ latitude: 40.7265, longitude: -73.9815 }, 400, 800);
+    assert.equal(t.kind, 'hood');
+    assert.equal(t.name, neighborhoodAt({ latitude: 40.7265, longitude: -73.9815 })?.name);
+  });
+  it('over the river, names the land you can see', () => {
+    // The middle of the East River off Midtown, Manhattan and Queens on either side.
+    const t = scopeForView({ latitude: 40.752, longitude: -73.962 }, 2_000, 4_000);
+    assert.notEqual(t.kind, 'city');
   });
 });

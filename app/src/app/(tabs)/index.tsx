@@ -38,9 +38,9 @@ import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, PicksPanel
 import { SearchStarters, rememberSearch } from '@/features/sheet/SearchStarters';
 import { SwipeBack } from '@/features/sheet/SwipeBack';
 import { nextTierZoom, type MergedBubble } from '@/lib/bubbles';
-import { BUBBLE_ZOOM, boundsCenter, distanceM, longitudeDeltaForZoom, zoomToFit } from '@/lib/geo';
+import { BUBBLE_ZOOM, boundsCenter, distanceM, longitudeDeltaForZoom, metersPerPoint, zoomToFit } from '@/lib/geo';
 import { itemsForLens } from '@/lib/lens';
-import { neighborhoodAt, neighborhoodById, scopeFor, scopeOfNeighborhood } from '@/lib/neighborhoods';
+import { neighborhoodAt, neighborhoodById, scopeForView, scopeOfNeighborhood } from '@/lib/neighborhoods';
 import { friendsPicks } from '@/lib/picks';
 import { sourceLabel, sourceOf } from '@/lib/shared';
 import { mergeNearby, samePlace, type Poi } from '@/lib/poi';
@@ -132,13 +132,18 @@ export default function MapScreen() {
   const lensItems = useMemo(() => itemsForLens(lens, { meId, places, visits, ranking }), [lens, meId, places, visits, ranking]);
   // While your list is open, the map shows only what's on it.
   const items = useMemo(() => (listFrom ? lensItems.filter((i) => i.role === 'want') : lensItems), [lensItems, listFrom]);
-  // The title names what holds the view, one level above the bubbles: New York City,
-  // then the borough, then the neighborhood, then the micro-neighborhood. While adding or
-  // viewing a place, it names that place's neighborhood.
-  const focusHoodId = draft ? neighborhoodAt(draft)?.id : selectedId ? places.get(selectedId)?.neighborhoodId : undefined;
-  const scope = (focusHoodId && scopeOfNeighborhood(focusHoodId)) || scopeFor(zoom, viewCenter);
-  const { layer, tier } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
+  // The title names what's on screen (lib/neighborhoods scopeForView): the neighborhood, the
+  // area, the borough when most of the land you see is in it (all of Manhattan says Manhattan),
+  // New York City otherwise. While adding or viewing a place, it names that place's neighborhood.
   const screen = useWindowDimensions();
+  const focusHoodId = draft ? neighborhoodAt(draft)?.id : selectedId ? places.get(selectedId)?.neighborhoodId : undefined;
+  const viewScope = useMemo(() => {
+    const m = metersPerPoint(zoom, viewCenter.latitude);
+    // The map you see sits above the resting sheet and tab bar (about 190 pt).
+    return scopeForView(viewCenter, m * screen.width, m * Math.max(200, screen.height - 190));
+  }, [zoom, viewCenter, screen.width, screen.height]);
+  const scope = (focusHoodId && scopeOfNeighborhood(focusHoodId)) || viewScope;
+  const { layer, tier } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
 
   // "What's here?": name the real places around the press so you can pick one.
   useEffect(() => {

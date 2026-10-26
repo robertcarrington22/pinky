@@ -28,6 +28,11 @@ export function longitudeDeltaForZoom(zoom: number, widthPx = 390): number {
  */
 export const BUBBLE_ZOOM = 14.3;
 
+/** Meters per screen point at this zoom (256-point tiles) and latitude. */
+export function metersPerPoint(zoom: number, latitude: number): number {
+  return (156543.03392 * Math.cos((latitude * Math.PI) / 180)) / 2 ** zoom;
+}
+
 /** Zoomed all the way out, the whole city still fills a phone: no further. */
 export const MIN_ZOOM = 9.6;
 /** How far the map pans: the five boroughs plus the water and the towns around them. */

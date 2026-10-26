@@ -183,6 +183,49 @@ export function scopeFor(zoom: number, center: LatLng): Scope {
   return scopeOfNeighborhood(n.id) ?? CITY;
 }
 
+/** What share of the land on screen a place needs to be the title. */
+export const TITLE_SHARE = 0.5;
+
+/**
+ * The title by what's actually on screen (Robert, Oct 26, 2026: "if I can see all of Manhattan,
+ * it should say Manhattan"). A grid of points over the visible map, land in the city only (the
+ * rivers and New Jersey don't count), names the smallest place most of it belongs to, starting
+ * from the one under the center: its neighborhood, its area, its borough (when that borough has
+ * the most land on screen), the whole city otherwise.
+ */
+export function scopeForView(center: LatLng, widthM: number, heightM: number, cols = 9, rows = 13): Scope {
+  const dLat = heightM / 111_320;
+  const dLng = widthM / (111_320 * Math.cos((center.latitude * Math.PI) / 180));
+  const land: Neighborhood[] = [];
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < cols; j++) {
+      const p = { latitude: center.latitude + dLat * ((i + 0.5) / rows - 0.5), longitude: center.longitude + dLng * ((j + 0.5) / cols - 0.5) };
+      const n = neighborhoodAt(p, 0);
+      if (n) land.push(n);
+    }
+  }
+  if (!land.length) return CITY;
+  // The center's place; over water, the one with the most land on screen.
+  const mid = neighborhoodAt(center, 0)?.id ?? mostCommon(land, (n) => n.id);
+  const here = land.find((n) => n.id === mid) ?? BY_ID.get(mid);
+  if (!here) return CITY;
+  const share = (fits: (n: Neighborhood) => boolean) => land.filter(fits).length / land.length;
+  if (share((n) => n.id === here.id) >= TITLE_SHARE) return scopeOfNeighborhood(here.id) ?? CITY;
+  if (share((n) => n.borough === here.borough && n.area === here.area) >= TITLE_SHARE) {
+    return { kind: 'area', name: here.area, borough: here.borough, has: (id) => BY_ID.get(id)?.borough === here.borough && BY_ID.get(id)?.area === here.area };
+  }
+  if (mostCommon(land, (n) => n.borough) === here.borough) {
+    return { kind: 'borough', name: here.borough, has: (id) => BY_ID.get(id)?.borough === here.borough };
+  }
+  return CITY;
+}
+
+function mostCommon<T>(items: T[], key: (t: T) => string): string {
+  const counts = new Map<string, number>();
+  for (const t of items) counts.set(key(t), (counts.get(key(t)) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+}
+
 /** A single neighborhood's scope: the title while you add or look at a place there. */
 export function scopeOfNeighborhood(id: string): Scope | undefined {
   const n = BY_ID.get(id);

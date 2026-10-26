@@ -3,6 +3,7 @@
 // style. Bubbles carry counts and icons only and float over each neighborhood.
 import { forwardRef, memo, useImperativeHandle, useRef } from 'react';
 import { Dimensions, Platform, StyleSheet, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import MapView, { Marker, type Region } from 'react-native-maps';
 
 import { applePriority } from '@/lib/score';
@@ -22,6 +23,9 @@ const RAD = Math.PI / 180;
 const CENTER = { x: 0.5, y: 0.5 };
 /** Room above the point for the biggest bubble (count ~400); bigger ones just overflow upward. */
 const BUBBLE_CANVAS = bubbleBox(400).height;
+/** How long a press-and-hold takes, and how far the finger may drift (pt) before it's a pan. */
+const HOLD_MS = 450;
+const HOLD_SLOP = 10;
 
 function regionFor(center: { latitude: number; longitude: number }, zoom: number): Region {
   const lngDelta = longitudeDeltaForZoom(zoom, SCREEN_W);
@@ -115,66 +119,88 @@ export const PlacesMap = forwardRef<PlacesMapHandle, PlacesMapProps>(function Pl
       .catch(() => report(r, fromRegion));
   };
 
+  // Press and hold anywhere, at any zoom (Robert, Oct 26, 2026: it didn't work zoomed out). Zoomed
+  // out, bubbles and pins cover the map, and a press on a marker's box never reached the map's own
+  // long press. This one sits over the whole map, markers included. While a pin is down, its own
+  // drag (also a hold) wins, and the map's long press moves it as before.
+  const hasDraft = !!draftPin;
+  const onHold = (x: number, y: number) => {
+    map.current
+      ?.coordinateForPoint({ x, y })
+      .then((c) => c && props.onLongPress(c))
+      .catch(() => undefined);
+  };
+  const hold = Gesture.LongPress()
+    .enabled(!hasDraft)
+    .minDuration(HOLD_MS)
+    .maxDistance(HOLD_SLOP)
+    .runOnJS(true)
+    // A gesture handler, run on the touch, not during render (the linter can't tell).
+    // eslint-disable-next-line react-hooks/refs
+    .onStart((e) => onHold(e.x, e.y));
+
   return (
-    <View style={StyleSheet.absoluteFill}>
-      <MapView
-        ref={map}
-        style={StyleSheet.absoluteFill}
-        initialRegion={regionFor(initialCamera.center, initialCamera.zoom)}
-        onMapReady={() => {
-          ready.current = true;
-          const run = pending.current;
-          pending.current = null;
-          run?.();
-        }}
-        mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
-        customMapStyle={Platform.OS === 'android' ? androidMutedStyle(palette.scheme) : undefined}
-        userInterfaceStyle={palette.scheme}
-        showsPointsOfInterests={false}
-        showsUserLocation={props.myLocation != null}
-        showsMyLocationButton={false}
-        showsCompass={false}
-        showsScale={false}
-        showsBuildings
-        pitchEnabled
-        rotateEnabled
-        toolbarEnabled={false}
-        onRegionChange={onRegion}
-        onRegionChangeComplete={onRegionDone}
-        onLongPress={(e) => props.onLongPress(e.nativeEvent.coordinate)}
-        onPress={(e) => {
-          if (e.nativeEvent.action !== 'marker-press') props.onPressMap();
-        }}
-      >
-        {layer.map((entry) => (
-          <LayerMarker key={entry.key} entry={entry} palette={palette} onPressPlace={props.onPressPlace} onPressBubble={props.onPressBubble} />
-        ))}
-        {props.ghosts.map((g, i) => (
-          <Marker
-            key={`g:${g.id}`}
-            coordinate={g.coord}
-            anchor={CENTER}
-            onPress={() => props.onPressGhost(g)}
-            displayPriority={i < 2 || g.id === props.pickedGhostId ? 'required' : 'high'}
-            zIndex={g.id === props.pickedGhostId ? 1500 : 900 - i}
-          >
-            <GhostMarker poi={g} palette={palette} picked={g.id === props.pickedGhostId} centered />
-          </Marker>
-        ))}
-        {draftPin && (
-          <Marker
-            coordinate={draftPin}
-            draggable
-            onDragEnd={(e) => props.onDraftMoved(e.nativeEvent.coordinate)}
-            anchor={CENTER}
-            displayPriority="required"
-            zIndex={2000}
-          >
-            <DraftPin palette={palette} />
-          </Marker>
-        )}
-      </MapView>
-    </View>
+    <GestureDetector gesture={hold}>
+      <View style={StyleSheet.absoluteFill} collapsable={false}>
+        <MapView
+          ref={map}
+          style={StyleSheet.absoluteFill}
+          initialRegion={regionFor(initialCamera.center, initialCamera.zoom)}
+          onMapReady={() => {
+            ready.current = true;
+            const run = pending.current;
+            pending.current = null;
+            run?.();
+          }}
+          mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
+          customMapStyle={Platform.OS === 'android' ? androidMutedStyle(palette.scheme) : undefined}
+          userInterfaceStyle={palette.scheme}
+          showsPointsOfInterests={false}
+          showsUserLocation={props.myLocation != null}
+          showsMyLocationButton={false}
+          showsCompass={false}
+          showsScale={false}
+          showsBuildings
+          pitchEnabled
+          rotateEnabled
+          toolbarEnabled={false}
+          onRegionChange={onRegion}
+          onRegionChangeComplete={onRegionDone}
+          onLongPress={hasDraft ? (e) => props.onLongPress(e.nativeEvent.coordinate) : undefined}
+          onPress={(e) => {
+            if (e.nativeEvent.action !== 'marker-press') props.onPressMap();
+          }}
+        >
+          {layer.map((entry) => (
+            <LayerMarker key={entry.key} entry={entry} palette={palette} onPressPlace={props.onPressPlace} onPressBubble={props.onPressBubble} />
+          ))}
+          {props.ghosts.map((g, i) => (
+            <Marker
+              key={`g:${g.id}`}
+              coordinate={g.coord}
+              anchor={CENTER}
+              onPress={() => props.onPressGhost(g)}
+              displayPriority={i < 2 || g.id === props.pickedGhostId ? 'required' : 'high'}
+              zIndex={g.id === props.pickedGhostId ? 1500 : 900 - i}
+            >
+              <GhostMarker poi={g} palette={palette} picked={g.id === props.pickedGhostId} centered />
+            </Marker>
+          ))}
+          {draftPin && (
+            <Marker
+              coordinate={draftPin}
+              draggable
+              onDragEnd={(e) => props.onDraftMoved(e.nativeEvent.coordinate)}
+              anchor={CENTER}
+              displayPriority="required"
+              zIndex={2000}
+            >
+              <DraftPin palette={palette} />
+            </Marker>
+          )}
+        </MapView>
+      </View>
+    </GestureDetector>
   );
 });
 
