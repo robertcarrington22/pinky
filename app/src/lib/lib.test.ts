@@ -1345,6 +1345,14 @@ describe('the title names what is on screen', () => {
     assert.equal(t.kind, 'hood');
     assert.equal(t.name, neighborhoodAt({ latitude: 40.7265, longitude: -73.9815 })?.name);
   });
+  it('says Manhattan when all of it is on screen, even centered over the river', () => {
+    // The demo's view: Manhattan whole, with Brooklyn, Queens and the Bronx around it.
+    assert.equal(scopeForView({ latitude: 40.745, longitude: -73.955 }, 18_000, 29_000).name, 'Manhattan');
+  });
+  it('says Queens or the Bronx when most of what you see is there', () => {
+    assert.equal(scopeForView({ latitude: 40.72, longitude: -73.82 }, 18_000, 30_000).name, 'Queens');
+    assert.equal(scopeForView({ latitude: 40.845, longitude: -73.87 }, 12_000, 20_000).name, 'Bronx');
+  });
   it('over the river, names the land you can see', () => {
     // The middle of the East River off Midtown, Manhattan and Queens on either side.
     const t = scopeForView({ latitude: 40.752, longitude: -73.962 }, 2_000, 4_000);

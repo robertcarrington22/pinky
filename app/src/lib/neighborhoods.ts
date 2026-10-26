@@ -183,40 +183,69 @@ export function scopeFor(zoom: number, center: LatLng): Scope {
   return scopeOfNeighborhood(n.id) ?? CITY;
 }
 
-/** What share of the land on screen a place needs to be the title. */
+/** What share of the land on screen a neighborhood or area needs to be the title. */
 export const TITLE_SHARE = 0.5;
+/** A borough is the title when this much of it is on screen and it fills this much of the view. */
+const BOROUGH_IN_VIEW = 0.85;
+const BOROUGH_FILLS = 0.2;
+/** Or when it's this much of the land you see (zoomed into a big borough like Queens). */
+const BOROUGH_SHARE = 0.6;
+
+type Box = { minX: number; minY: number; maxX: number; maxY: number };
+/** Each borough's extent, from its neighborhoods (land only). */
+const BOROUGH_BOXES = (() => {
+  const boxes = new Map<string, Box>();
+  for (const c of CELLS) {
+    const [minX, minY, maxX, maxY] = c.bbox;
+    const b = boxes.get(c.borough);
+    boxes.set(
+      c.borough,
+      b ? { minX: Math.min(b.minX, minX), minY: Math.min(b.minY, minY), maxX: Math.max(b.maxX, maxX), maxY: Math.max(b.maxY, maxY) } : { minX, minY, maxX, maxY },
+    );
+  }
+  return boxes;
+})();
+const boxArea = (b: Box) => Math.max(0, b.maxX - b.minX) * Math.max(0, b.maxY - b.minY);
 
 /**
  * The title by what's actually on screen (Robert, Oct 26, 2026: "if I can see all of Manhattan,
- * it should say Manhattan"). A grid of points over the visible map, land in the city only (the
- * rivers and New Jersey don't count), names the smallest place most of it belongs to, starting
- * from the one under the center: its neighborhood, its area, its borough (when that borough has
- * the most land on screen), the whole city otherwise.
+ * it should say Manhattan"). Up close, a grid of points over the visible map (land in the city
+ * only; the rivers and New Jersey don't count) names the neighborhood or area most of it is in,
+ * starting from the one under the center. Further out, a borough is the title when nearly all
+ * of it is on screen and it fills a good part of the view (Manhattan is narrow: whole, it's still
+ * only a fifth of the land you see), or when it's most of the land on screen. New York City
+ * otherwise, and when two whole boroughs fit.
  */
 export function scopeForView(center: LatLng, widthM: number, heightM: number, cols = 9, rows = 13): Scope {
   const dLat = heightM / 111_320;
   const dLng = widthM / (111_320 * Math.cos((center.latitude * Math.PI) / 180));
+  const view: Box = { minX: center.longitude - dLng / 2, maxX: center.longitude + dLng / 2, minY: center.latitude - dLat / 2, maxY: center.latitude + dLat / 2 };
   const land: Neighborhood[] = [];
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < cols; j++) {
-      const p = { latitude: center.latitude + dLat * ((i + 0.5) / rows - 0.5), longitude: center.longitude + dLng * ((j + 0.5) / cols - 0.5) };
+      const p = { latitude: view.minY + dLat * ((i + 0.5) / rows), longitude: view.minX + dLng * ((j + 0.5) / cols) };
       const n = neighborhoodAt(p, 0);
       if (n) land.push(n);
     }
   }
   if (!land.length) return CITY;
+  const boroughScope = (name: string): Scope => ({ kind: 'borough', name, has: (id) => BY_ID.get(id)?.borough === name });
   // The center's place; over water, the one with the most land on screen.
   const mid = neighborhoodAt(center, 0)?.id ?? mostCommon(land, (n) => n.id);
   const here = land.find((n) => n.id === mid) ?? BY_ID.get(mid);
-  if (!here) return CITY;
   const share = (fits: (n: Neighborhood) => boolean) => land.filter(fits).length / land.length;
-  if (share((n) => n.id === here.id) >= TITLE_SHARE) return scopeOfNeighborhood(here.id) ?? CITY;
-  if (share((n) => n.borough === here.borough && n.area === here.area) >= TITLE_SHARE) {
+  if (here && share((n) => n.id === here.id) >= TITLE_SHARE) return scopeOfNeighborhood(here.id) ?? CITY;
+  if (here && share((n) => n.borough === here.borough && n.area === here.area) >= TITLE_SHARE) {
     return { kind: 'area', name: here.area, borough: here.borough, has: (id) => BY_ID.get(id)?.borough === here.borough && BY_ID.get(id)?.area === here.area };
   }
-  if (mostCommon(land, (n) => n.borough) === here.borough) {
-    return { kind: 'borough', name: here.borough, has: (id) => BY_ID.get(id)?.borough === here.borough };
-  }
+  const whole = [...BOROUGH_BOXES.entries()].filter(([, b]) => {
+    const inside: Box = { minX: Math.max(b.minX, view.minX), maxX: Math.min(b.maxX, view.maxX), minY: Math.max(b.minY, view.minY), maxY: Math.min(b.maxY, view.maxY) };
+    return boxArea(inside) >= BOROUGH_IN_VIEW * boxArea(b) && boxArea(b) >= BOROUGH_FILLS * boxArea(view);
+  });
+  if (whole.length === 1) return boroughScope(whole[0][0]);
+  if (whole.length > 1) return CITY;
+  const top = mostCommon(land, (n) => n.borough);
+  if (share((n) => n.borough === top) >= BOROUGH_SHARE) return boroughScope(top);
   return CITY;
 }
 
