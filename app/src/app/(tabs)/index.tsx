@@ -139,8 +139,11 @@ export default function MapScreen() {
   const focusHoodId = draft ? neighborhoodAt(draft)?.id : selectedId ? places.get(selectedId)?.neighborhoodId : undefined;
   const viewScope = useMemo(() => {
     const m = metersPerPoint(zoom, viewCenter.latitude);
-    // The map you see sits above the resting sheet and tab bar (about 190 pt).
-    return scopeForView(viewCenter, m * screen.width, m * Math.max(200, screen.height - 190));
+    // The map you see sits above the resting sheet and tab bar (about 190 pt), so its middle is
+    // above the camera's center, which hides behind the sheet.
+    const seen = Math.max(200, screen.height - 190);
+    const middle = { latitude: viewCenter.latitude + ((screen.height - seen) / 2) * (m / 111_320), longitude: viewCenter.longitude };
+    return scopeForView(middle, m * screen.width, m * seen);
   }, [zoom, viewCenter, screen.width, screen.height]);
   const scope = (focusHoodId && scopeOfNeighborhood(focusHoodId)) || viewScope;
   const { layer, tier } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
