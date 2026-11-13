@@ -29,8 +29,9 @@
   <h2>What we keep</h2>
   <h3>Your account</h3>
   <ul>
-    <li><b>How you sign in:</b> your email address, or, with Sign in with Apple, the address Apple gives us (which can be a private relay address) and the name you choose to share.</li>
+    <li><b>How you sign in:</b> your email address and a password (stored only as a secure hash), or, with Sign in with Apple, the address Apple gives us (which can be a private relay address) and the name you choose to share.</li>
     <li><b>Your profile:</b> your name, handle, profile picture, the color you pick, and roughly when you moved to the city (a month, if you tell us).</li>
+    <li><b>Your phone number,</b> only if you add it, so friends who have it in their contacts can find you. We never show it to anyone and never text you.</li>
     <li>An account ID we create, so your things stay yours.</li>
   </ul>
   <h3>What you add</h3>
@@ -40,6 +41,11 @@
     <li><b>Notes and photos:</b> what you write about a place and the photos you attach.</li>
     <li><b>Your list:</b> places you want to try, and when you checked them off.</li>
     <li><b>Friends:</b> who you follow, who follows you, follow requests, the people you block, and any report you make about another account.</li>
+  </ul>
+  <h3>Finding friends from your contacts</h3>
+  <ul>
+    <li>Only when you tap <b>Find friends from your contacts</b> and allow access. Your phone turns each email address and phone number in your contacts into a one-way code (a SHA-256 hash) and sends only those codes, never names or the numbers themselves. We compare them with the codes for people on Pinky and send back the matches. We don’t keep your contacts or the codes you sent, only the time you looked, so we can limit how often it runs.</li>
+    <li>To be found this way, we keep the same kind of code for your email and, if you add one, your phone number. Turn off <b>Let friends find me from their contacts</b> in Friends, Edit, and nobody can find you from their contacts.</li>
   </ul>
   <h3>Location</h3>
   <ul>
@@ -64,7 +70,7 @@
     <li><b>Supabase</b> stores your account and everything you add, in the United States.</li>
     <li><b>Apple</b> provides Sign in with Apple, maps on iPhone, notifications and App Store payments.</li>
     <li><b>Expo</b> delivers app updates; your phone checks for updates with its app version.</li>
-    <li><b>Our email provider</b> sends your sign-in codes.</li>
+    <li><b>Our email provider</b> sends password-reset codes.</li>
     <li><b>Anthropic</b> writes Ask Pinky’s answers, only when you use it, as described above.</li>
   </ul>
   <p>We may also disclose information if the law requires it, to protect someone’s safety, or as part of a sale of Pinky, in which case this policy keeps applying to your information.</p>
