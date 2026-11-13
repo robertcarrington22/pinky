@@ -159,15 +159,17 @@ From the code and schema (`supabase/migrations`, `app/src/data/live`), v1 with P
 
 | Category > type | Collected? | What it is |
 |---|---|---|
-| Contact Info > Email Address | Yes | Sign-in (email code or Apple's relay address) |
+| Contact Info > Email Address | Yes | Sign-in (email and password, or Apple's relay address) |
 | Contact Info > Name | Yes | Your display name and handle |
+| Contact Info > Phone Number | Yes | Only if you add it (Friends > Edit), so friends can find you from their contacts; stored as a hash, never shown |
 | Identifiers > User ID | Yes | Your account id |
 | User Content > Photos or Videos | Yes | Photos on notes, profile picture |
 | User Content > Other User Content | Yes | Places you add, scores, notes, your list, follows, blocks and reports |
 | Location > Precise Location | Yes | The places you save, and visits auto check-in records, with their coordinates. The phone's own location isn't stored |
 | Location > Coarse Location | No | Search uses the map's position for that request only |
 | Search History | No | Searches aren't stored |
-| Contacts, Health, Financial, Browsing, Purchases, Diagnostics, Usage Data, Sensitive Info, Other | No | |
+| Contacts | No | "Find friends from your contacts" sends one-way hashes, matches them and keeps nothing (only the time, for the rate limit), so not collected under Apple's definition. The policy discloses it |
+| Health, Financial, Browsing, Purchases, Diagnostics, Usage Data, Sensitive Info, Other | No | |
 
 **For 1.1 (Pinky+):** add **Purchases > Purchase History** (App Functionality) and the AI's memory (short facts you tell it) under **Other User Content**. Questions and the map summary go to Anthropic only to answer and aren't stored, so they're not "collected" under Apple's definition, but the consent screen and policy disclose them (5.1.2(i)).
 
