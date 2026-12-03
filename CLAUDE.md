@@ -59,6 +59,18 @@ Database (needs Docker + Supabase CLI): `supabase start`, `supabase db reset`, `
 - Type is Hedvig Letters (one weight): the serif (`fonts.display`) for place and neighborhood names, big scores and your own words; the sans for everything else. Import `Text`/`TextInput` from `@/components/Text`, never from react-native; hierarchy is size and ink, never bold.
 - Scores are 0.0–10.0 in tenths (you slide to 8.7). Show them with `formatScore`, color them with `heat`/`heatText`; no pink anywhere in the brand or UI, the logo's period included (it's ink); the one exception is Pink as a profile color people pick for themselves. The accent is the ink.
 
+## Branches stay in sync (always)
+
+Robert, Dec 3, 2026: "keep them up to date and synced. that should always be the case."
+
+- `claude/live-backend` is the hub: App Store builds and updates come from it.
+- Every working branch merges the hub in when its work starts and again before it reports done.
+- Finished work goes into the hub the same day, then every other active branch merges the hub again. Finished means approved by Robert if it's a visible design change, and safe against the live database.
+- Work that isn't ready yet stays on its own branch but still takes the hub in. That covers migrations not applied live, code that needs them, and designs Robert hasn't approved. No branch falls behind the hub.
+- Merge, don't rebase. Resolve conflicts so both sides survive, then run `npm run check` before committing the merge.
+- Never commit or stash another session's uncommitted files to get a merge through.
+- Syncing never ships anything. Pushing, an update (OTA), a build, or applying a migration each still needs Robert's OK.
+
 ## Dev board (keep it live)
 
 Robert's dev board is the Artifact https://claude.ai/artifact/QHDXsT7fDheJkcTU6vwXDD: status, what needs him, the live demo, every app flow as phone screens, backend, branches, fixes. Keep it current (Robert, Oct 12, 2026): whenever a change lands that he would see in the app (a screen, copy, a flow) or that moves the status (backend, branches, TestFlight, his to-do list), update the board in the same piece of work, without being asked.
