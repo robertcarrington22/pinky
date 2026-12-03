@@ -5,17 +5,22 @@ Rules (non-negotiable):
   * User-Agent PinkyPlacesBot/0.1 (+https://pinky.expo.app/support/).
   * At most one request at a time per host, >= 1 s apart; 12-24 global workers; 10 s timeouts;
     2 MB size cap; http/https only (redirects elsewhere are refused).
-  * The homepage plus at most 2 same-site pages: a menu page and an about page, when linked.
+  * The homepage plus up to 6 same-site pages when linked (3 menu pages, about, contact/hours,
+    events/private dining), up to 2 menu PDFs and one cover image (Robert, Dec 3, 2026: "should be
+    scraping and storing as much as possible").
   * Never fetched: Google Maps, Yelp, Instagram, TikTok, Facebook, Resy/OpenTable/Tock and other
     platforms (their links and IDs are recorded only), login/cart/account pages.
-  * No personal data about individuals: no staff names, personal emails or reviews are kept.
-    Business phone and email are fine. Raw HTML is never stored.
+  * Extracted fields hold no personal data about individuals (no staff names, personal emails or
+    reviews); business phone and email are fine. Every fetched page, PDF and cover image is also
+    kept as-is (zlib) in a raw store outside OneDrive (RAW_DB), so new fields can be pulled later
+    without visiting the site again.
 
 Extracted: schema.org JSON-LD (Restaurant, LocalBusiness, BarOrPub, CafeOrCoffeeShop, Store,
 Museum...): hours, priceRange, servesCuisine, menu, acceptsReservations, telephone, sameAs,
 image, description, address, geo, foundingDate; OpenGraph and meta description; title; links to
 booking, ordering, menus (PDFs: URL only), social, gift cards and events; "since 1914" phrases;
-a cleaned visible-text snippet of the homepage (<= 8 KB). Dead, parked and redirected-away
+the cleaned visible text of every page (60 KB home, 30 KB others); every image on the page with
+its alt text; the full JSON-LD (menus with items and prices, events). Dead, parked and redirected-away
 sites are flagged in site_status.
 """
 
@@ -23,9 +28,11 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 import random
 import re
 import socket
+import sqlite3
 import ssl
 import threading
 import time
@@ -33,16 +40,22 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
+import zlib
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from html.parser import HTMLParser
+from pathlib import Path
 
 from core import STOP, UA, Progress, Run, connect, done_keys, fold, host_of, jdump, log, mark, now_iso
 
 TIMEOUT = 10
 MAX_BYTES = 2_000_000
 GAP = 1.0
-TEXT_CAP = 8000
-PAGE_TEXT_CAP = 4000
+TEXT_CAP = 60_000
+PAGE_TEXT_CAP = 30_000
+MAX_BIN = 8_000_000      # PDFs and images
+LD_ALL_CAP = 400_000     # the full JSON-LD, all types
+IMG_CAP = 60             # image URLs kept per page
+CAPTURE = 2              # extract version: 1 = Dec 2 (3 pages, 8 KB); 2 = Dec 3 (everything)
 
 # Sites we never fetch (links and IDs only).
 NO_FETCH = re.compile(r"(^|\.)(google\.[a-z.]+|goo\.gl|g\.page|yelp\.[a-z.]+|instagram\.com|tiktok\.com|facebook\.com|fb\.com|"
@@ -162,7 +175,7 @@ class HostGate:
 GATE = HostGate()
 
 
-def _raw_get(url: str, lax: bool = False) -> Fetch:
+def _raw_get(url: str, lax: bool = False, binary: bool = False) -> Fetch:
     f = Fetch(url)
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml,*/*;q=0.5",
                                                "Accept-Language": "en-US,en;q=0.8"})
@@ -170,7 +183,9 @@ def _raw_get(url: str, lax: bool = False) -> Fetch:
         with (OPENER_LAX if lax else OPENER).open(req, timeout=TIMEOUT) as r:
             f.final_url, f.status = r.geturl(), r.status
             f.ctype = (r.headers.get("Content-Type") or "").lower()
-            if "html" in f.ctype or "xml" in f.ctype or not f.ctype or "text/plain" in f.ctype:
+            if binary and ("pdf" in f.ctype or f.ctype.startswith("image/") or "octet-stream" in f.ctype):
+                f.body = r.read(MAX_BIN)
+            elif "html" in f.ctype or "xml" in f.ctype or not f.ctype or "text/plain" in f.ctype:
                 f.body = r.read(MAX_BYTES)
     except urllib.error.HTTPError as e:
         f.status, f.final_url, f.error = e.code, e.geturl() if hasattr(e, "geturl") else url, f"http {e.code}"
@@ -195,11 +210,11 @@ def _raw_get(url: str, lax: bool = False) -> Fetch:
     return f
 
 
-def polite_get(url: str) -> Fetch:
+def polite_get(url: str, binary: bool = False) -> Fetch:
     host = host_of(url)
-    f = GATE.run(host, lambda: _raw_get(url))
+    f = GATE.run(host, lambda: _raw_get(url, binary=binary))
     if f.error == "ssl":  # small restaurant sites often have broken chains; the content is public
-        f2 = GATE.run(host, lambda: _raw_get(url, lax=True))
+        f2 = GATE.run(host, lambda: _raw_get(url, lax=True, binary=binary))
         if not f2.error or f2.status:
             f2.error = (f2.error or "") + " (cert not verified)" if f2.error else None
             f2.kind = "ssl_lax"
@@ -267,6 +282,7 @@ class PageParser(HTMLParser):
         self.links: list[tuple[str, str]] = []
         self.text: list[str] = []
         self.canonical = None
+        self.images: list[dict] = []
         self._skip = 0
         self._in_title = self._in_ld = False
         self._ld_buf: list[str] = []
@@ -291,6 +307,26 @@ class PageParser(HTMLParser):
             self._in_title = True
         elif tag == "a":
             self._a_href, self._a_text = a.get("href"), [a.get("aria-label", ""), a.get("title", "")]
+        elif tag in ("img", "source") and len(self.images) < IMG_CAP * 2:
+            src = a.get("src") or a.get("data-src") or a.get("data-lazy-src") or a.get("data-image") or ""
+            srcset = a.get("srcset") or a.get("data-srcset") or ""
+            if srcset:  # the widest candidate
+                best, bw = None, -1
+                for part in srcset.split(","):
+                    bits = part.strip().split()
+                    if not bits:
+                        continue
+                    w = bits[1] if len(bits) > 1 else "1w"
+                    try:
+                        n = float(w.rstrip("wx"))
+                    except ValueError:
+                        n = 0
+                    if n > bw:
+                        best, bw = bits[0], n
+                src = best or src
+            if src and not src.startswith("data:"):
+                self.images.append({"src": src[:600], "alt": (a.get("alt") or "")[:200],
+                                    "w": a.get("width") or None, "h": a.get("height") or None})
         if tag in self.SKIP:
             self._skip += 1
         if tag in self.BLOCK:
@@ -354,6 +390,28 @@ def decode(body: bytes, ctype: str) -> str:
         return body.decode("utf-8", "replace")
 
 
+def ld_all(blobs: list[str]) -> list:
+    """Every JSON-LD blob on the page, parsed, any type (menus, events, offers), capped in size."""
+    out, size = [], 0
+    for b in blobs:
+        b = b.strip().strip(";")
+        if not b:
+            continue
+        try:
+            o = json.loads(b)
+        except json.JSONDecodeError:
+            try:
+                o = json.loads(re.sub(r",\s*([}\]])", r"\1", b.replace("\n", " ").replace("\r", " ")))
+            except json.JSONDecodeError:
+                continue
+        n = len(jdump(o))
+        if size + n > LD_ALL_CAP:
+            break
+        out.append(o)
+        size += n
+    return out
+
+
 def ld_nodes(blobs: list[str]) -> list[dict]:
     out = []
 
@@ -408,7 +466,8 @@ def ld_pick(nodes: list[dict]) -> dict:
 def classify_links(links: list[tuple[str, str]], base: str) -> dict:
     site = host_of(base)
     res: dict = {"booking": [], "order": [], "menu": [], "menu_pdf": [], "social": {}, "gift": [], "events": [],
-                 "about": [], "emails": [], "phones": [], "internal_menu": [], "internal_about": []}
+                 "about": [], "emails": [], "phones": [], "internal_menu": [], "internal_about": [],
+                 "internal_contact": [], "internal_events": []}
     seen = set()
     for href, text in links:
         href = (href or "").strip()
@@ -457,13 +516,18 @@ def classify_links(links: list[tuple[str, str]], base: str) -> dict:
         if same and (re.search(r"\b(about|our story|story|history|who we are)\b", tl) or re.search(r"/(about|about-us|our-story|story|history)(/|$|\.)", low)):
             if not PRIVATE_PATH.search(low):
                 res["internal_about"].append(url[:400])
+        if same and not is_pdf and not PRIVATE_PATH.search(low):
+            if re.search(r"\b(contact|location|locations|hours|visit|find us|directions)\b", tl) or re.search(r"/(contact|contact-us|locations?|hours|visit|find-us|directions)(/|$|\.)", low):
+                res["internal_contact"].append(url[:400])
+            if re.search(r"\b(events?|private (dining|events?)|parties|catering|happenings|calendar)\b", tl) or re.search(r"/(private-)?(events?|parties|private-dining|catering|calendar|happenings)(/|$|\.)", low):
+                res["internal_events"].append(url[:400])
     for k in ("booking", "order"):
         uniq, s = [], set()
         for x in res[k]:
             if x["url"] not in s:
                 s.add(x["url"]); uniq.append(x)
         res[k] = uniq[:5]
-    for k in ("menu", "menu_pdf", "gift", "events", "internal_menu", "internal_about", "emails", "phones"):
+    for k in ("menu", "menu_pdf", "gift", "events", "internal_menu", "internal_about", "internal_contact", "internal_events", "emails", "phones"):
         res[k] = list(dict.fromkeys(res[k]))[:5]
     return res
 
@@ -486,7 +550,26 @@ def parse_page(body: bytes, ctype: str, base: str) -> dict:
     return {"title": re.sub(r"\s+", " ", p.title).strip()[:300], "meta": {k: v[:600] for k, v in p.meta.items()},
             "og": {k: v[:600] for k, v in p.og.items()}, "canonical": p.canonical, "jsonld": ld_pick(nodes) if nodes else {},
             "jsonld_types": sorted({str(n.get("@type")) for n in nodes})[:10], "links": classify_links(p.links, base),
-            "since": since[:5], "closed_text": [m.group(0) for m in CLOSED_TEXT.finditer(text)][:3], "text": text}
+            "since": since[:5], "closed_text": [m.group(0) for m in CLOSED_TEXT.finditer(text)][:3], "text": text,
+            "images": _images(p, base), "jsonld_all": ld_all(p.ld)}
+
+
+def _images(p: "PageParser", base: str) -> list[dict]:
+    out, seen = [], set()
+    for k in ("og:image", "og:image:url", "og:image:secure_url", "twitter:image"):
+        if p.og.get(k):
+            u = urllib.parse.urljoin(base, p.og[k].strip())
+            if u not in seen:
+                seen.add(u); out.append({"src": u[:600], "alt": "", "from": k})
+    for im in p.images:
+        u = urllib.parse.urljoin(base, im["src"].strip())
+        if u in seen or not u.startswith("http") or re.search(r"(pixel|spacer|blank|1x1|tracking|logo-?small)\.(gif|png)", u, re.I):
+            continue
+        seen.add(u)
+        out.append({**im, "src": u[:600]})
+        if len(out) >= IMG_CAP:
+            break
+    return out
 
 
 # ---------------------------------------------------------------------------------------------- one site
@@ -544,15 +627,25 @@ def site_status(home: Fetch, page: dict | None, orig_host: str, names: list[str]
     return "ok"
 
 
+def _keep(res: dict, f: Fetch) -> None:
+    """Queue a fetched body for the raw store (written on the main thread in save())."""
+    if f.body:
+        res["raw"].append((f.final_url or f.url, f.kind, f.status, f.ctype, f.body))
+
+
+def _fetchable(u: str) -> bool:
+    return u.startswith("http") and not NO_FETCH.search(host_of(u)) and not PRIVATE_PATH.search(u.lower())
+
+
 def fetch_site(url: str, names: list[str]) -> dict:
-    res: dict = {"url": url, "pages": [], "site_status": None, "error": None, "extract": {}, "text": ""}
+    res: dict = {"url": url, "pages": [], "site_status": None, "error": None, "extract": {}, "text": "", "raw": []}
     if STOP.is_set():
         res["site_status"] = "stopped"
         return res
     host = host_of(url)
     if NO_FETCH.search(host):
         res["site_status"] = "platform"
-        res["extract"] = {"links": classify_links([(url, "")], url)}
+        res["extract"] = {"links": classify_links([(url, "")], url), "v": CAPTURE}
         return res
     ok, why = allowed(url)
     if not ok:
@@ -563,6 +656,7 @@ def fetch_site(url: str, names: list[str]) -> dict:
     home = polite_get(url)
     home.kind = (home.kind + " home").strip()
     res["pages"].append(home.as_dict())
+    _keep(res, home)
     page = None
     if home.body:
         base = home.final_url or url
@@ -573,31 +667,76 @@ def fetch_site(url: str, names: list[str]) -> dict:
         return res
     res["text"] = page.pop("text")[:TEXT_CAP]
     ex = page
+    ex["v"] = CAPTURE
     if res["site_status"] == "ok":
-        # At most two more same-site pages: a menu page and an about page.
-        extra = []
+        homeu = (home.final_url or url).split("#")[0].rstrip("/")
         links = ex["links"]
-        for kind in ("internal_menu", "internal_about"):
-            for u in links.get(kind, []):
-                if u.split("#")[0].rstrip("/") != (home.final_url or url).split("#")[0].rstrip("/") and u not in [e[1] for e in extra]:
-                    extra.append((kind.split("_")[1], u))
-                    break
+        # Up to 6 more same-site pages. The first menu and about keep their old keys ("menu", "about").
+        plan = [("internal_menu", "menu", 3), ("internal_about", "about", 1), ("internal_contact", "contact", 1), ("internal_events", "events", 1)]
+        extra, taken = [], {homeu}
+        for src, kind, n in plan:
+            got = 0
+            for u in links.get(src, []):
+                key = u.split("#")[0].rstrip("/")
+                if key in taken or got >= n:
+                    continue
+                taken.add(key)
+                extra.append((kind, u))
+                got += 1
         ex["subpages"] = {}
-        for kind, u in extra[:2]:
+        for base, u in extra:
             if STOP.is_set():
                 break
-            ok2, _ = allowed(u)
-            if not ok2:
-                ex["subpages"][kind] = {"url": u, "skipped": "robots"}
+            if not allowed(u)[0]:
                 continue
+            # Named in the order they worked: the first menu that loads is "menu", then "menu2"...
+            n = sum(1 for k in ex["subpages"] if k.rstrip("0123456789") == base)
+            kind = base if n == 0 else f"{base}{n + 1}"
             f = polite_get(u)
             f.kind = kind
             res["pages"].append(f.as_dict())
+            _keep(res, f)
             if f.body:
                 sub = parse_page(f.body, f.ctype, f.final_url or u)
                 ex["subpages"][kind] = {"url": f.final_url or u, "title": sub["title"], "jsonld": sub["jsonld"],
-                                        "links": {k: v for k, v in sub["links"].items() if v and k in ("booking", "order", "menu_pdf", "menu", "social")},
-                                        "since": sub["since"], "text": sub["text"][:PAGE_TEXT_CAP]}
+                                        "jsonld_all": sub["jsonld_all"], "images": sub["images"],
+                                        "links": {k: v for k, v in sub["links"].items() if v and k in ("booking", "order", "menu_pdf", "menu", "social", "gift", "emails", "phones")},
+                                        "og": sub["og"], "meta": sub["meta"], "since": sub["since"], "text": sub["text"][:PAGE_TEXT_CAP]}
+                for pdf in sub["links"].get("menu_pdf", []):
+                    if pdf not in links.get("menu_pdf", []):
+                        links.setdefault("menu_pdf", []).append(pdf)
+        # Menu PDFs: the files themselves (up to 2), kept in the raw store.
+        ex["pdfs"] = []
+        for u in list(dict.fromkeys(links.get("menu_pdf", [])))[:2]:
+            if STOP.is_set() or not _fetchable(u) or not allowed(u)[0]:
+                continue
+            f = polite_get(u, binary=True)
+            f.kind = "menu_pdf"
+            res["pages"].append(f.as_dict())
+            _keep(res, f)
+            ex["pdfs"].append({"url": f.final_url or u, "status": f.status, "bytes": len(f.body), "content_type": f.ctype})
+        # The cover: the site's own share image, else its schema.org image, else its first big image.
+        cands = [im["src"] for im in ex.get("images", []) if im.get("from")]
+        ldimg = ex.get("jsonld", {}).get("image")
+        if isinstance(ldimg, list) and ldimg:
+            ldimg = ldimg[0]
+        if isinstance(ldimg, dict):
+            ldimg = ldimg.get("url") or ldimg.get("contentUrl")
+        if isinstance(ldimg, str):
+            cands.append(urllib.parse.urljoin(home.final_url or url, ldimg))
+        cands += [im["src"] for im in ex.get("images", []) if not im.get("from")][:3]
+        for u in cands:
+            if STOP.is_set():
+                break
+            if not _fetchable(u) or not allowed(u)[0]:
+                continue
+            f = polite_get(u, binary=True)
+            f.kind = "cover"
+            res["pages"].append(f.as_dict())
+            if f.body and f.ctype.startswith("image/") and len(f.body) > 8_000:  # not an icon
+                _keep(res, f)
+                ex["cover"] = {"url": f.final_url or u, "bytes": len(f.body), "content_type": f.ctype}
+                break
     res["extract"] = ex
     return res
 
@@ -651,8 +790,12 @@ def run(args) -> None:
                 db.execute("insert or replace into web_place values (?,?)", (pid, u))
         db.execute("commit")
         done = done_keys(db, "web", args.refresh_days)
-        todo = [(u, ps) for u, ps in sites.items() if u not in done]
-        log(f"[web] {len(rows)} places, {len(sites)} distinct sites, {len(todo)} to fetch, {workers} workers")
+        # Sites read under the thinner Dec 2 rules (3 pages, 8 KB) that worked get read again in full.
+        thin = {u for (u,) in db.execute(
+            "select url from web_sites where site_status in ('ok','empty','redirected') "
+            "and coalesce(json_extract(extract, '$.v'), 1) < ?", (CAPTURE,))}
+        todo = [(u, ps) for u, ps in sites.items() if u not in done] + [(u, ps) for u, ps in sites.items() if u in done and u in thin]
+        log(f"[web] {len(rows)} places, {len(sites)} distinct sites, {len(todo)} to fetch ({len(thin & set(sites))} to read again in full), {workers} workers, raw store {RAW_DB}")
         prog = Progress("web", len(todo), every=30)
         it = iter(todo)
         inflight: dict = {}
@@ -682,7 +825,32 @@ def run(args) -> None:
         run_.note = jdump(prog.extra)
 
 
+RAW_DB = Path(os.environ.get("PINKY_RAW_DB") or (Path.home() / "pinky-enrich" / "raw.sqlite"))
+_raw = None
+
+
+def raw_db():
+    """Every fetched page, PDF and cover image, zlib-compressed. Outside OneDrive: it gets big."""
+    global _raw
+    if _raw is None:
+        RAW_DB.parent.mkdir(parents=True, exist_ok=True)
+        _raw = sqlite3.connect(RAW_DB, isolation_level=None)
+        _raw.execute("pragma journal_mode=wal")
+        _raw.execute("create table if not exists raw (url text primary key, site text, kind text, status int, "
+                     "content_type text, bytes int, fetched_at text, body blob)")
+        _raw.execute("create index if not exists raw_site on raw(site)")
+    return _raw
+
+
 def save(db, r: dict) -> None:
+    raws = r.pop("raw", [])
+    if raws:
+        rd = raw_db()
+        rd.execute("begin")
+        for u, kind, status, ctype, body in raws:
+            rd.execute("insert or replace into raw values (?,?,?,?,?,?,?,?)",
+                       (u, r["url"], kind, status, ctype, len(body), now_iso(), zlib.compress(body, 6)))
+        rd.execute("commit")
     st = r.get("site_status")
     status = "error" if st in ("error", "timeout") else "ok"  # errors and timeouts are retried on the next run
     db.execute("begin immediate")
