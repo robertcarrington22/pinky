@@ -8,7 +8,19 @@ import { usePalette } from '@/theme';
  * Frosted glass over the map. Everything floats; nothing is a solid bar. `strong` for cards
  * people read (the location ask, the map guide): nearly opaque, so pins never show through.
  */
-export function Glass({ children, style, intensity = 60, strong }: { children?: ReactNode; style?: StyleProp<ViewStyle>; intensity?: number; strong?: boolean }) {
+export function Glass({
+  children,
+  style,
+  intensity = 60,
+  strong,
+}: {
+  children?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  intensity?: number;
+  strong?: boolean;
+  /** Ignored here; lets Glass and LiquidGlass swap. */
+  interactive?: boolean;
+}) {
   const p = usePalette();
   return (
     <View style={[styles.clip, { borderColor: p.hairline }, style]}>

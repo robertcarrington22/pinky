@@ -11,6 +11,10 @@ export type Palette = {
   hairline: string;
   glass: string;
   glassStrong: string;
+  /** Liquid Glass (floating controls): a clearer fill, the bright rim light catches, its shadow. */
+  glassClear: string;
+  glassRim: string;
+  glassShadow: string;
   fill: string;
   /** A place on your list you haven't been to yet: a light grey pin with a darker glyph. */
   unvisited: string;
@@ -36,6 +40,9 @@ const light: Palette = {
   hairline: 'rgba(28,26,23,0.10)',
   glass: 'rgba(250,248,245,0.66)',
   glassStrong: 'rgba(252,251,249,0.92)',
+  glassClear: 'rgba(252,251,249,0.42)',
+  glassRim: 'rgba(255,255,255,0.75)',
+  glassShadow: 'rgba(28,26,23,0.14)',
   fill: 'rgba(28,26,23,0.05)',
   unvisited: '#DEDAD3',
   unvisitedInk: '#8A857C',
@@ -56,6 +63,9 @@ const dark: Palette = {
   hairline: 'rgba(255,255,255,0.10)',
   glass: 'rgba(24,24,26,0.62)',
   glassStrong: 'rgba(28,28,30,0.92)',
+  glassClear: 'rgba(40,40,44,0.42)',
+  glassRim: 'rgba(255,255,255,0.18)',
+  glassShadow: 'rgba(0,0,0,0.40)',
   fill: 'rgba(255,255,255,0.07)',
   unvisited: '#55524C',
   unvisitedInk: '#C9C4BA',
