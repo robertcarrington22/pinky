@@ -54,7 +54,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from core import STOP, UA, Progress, Run, connect, done_keys, fold, host_of, jdump, log, mark, now_iso
-from photos import image_size, judge, pick, site_pages
+from photos import _key, image_size, judge, pick, site_pages
 
 TIMEOUT = 6              # dead and stalled sites give their worker back sooner (was 10)
 MAX_BYTES = 2_000_000
@@ -64,7 +64,7 @@ CDN_CONCURRENCY = 6      # parallel image fetches per shared CDN host (they serv
 CDN = re.compile(r"(^|\.)(squarespace-cdn\.com|wixstatic\.com|cloudfront\.net|shopify\.com|shopifycdn\.com|"
                  r"cdn\.shopify\.com|wp\.com|cloudinary\.com|imgix\.net|googleusercontent\.com|ctfassets\.net|"
                  r"akamaized\.net|fastly\.net|bentobox\.com|getbento\.com|webflow\.com|website-files\.com|"
-                 r"amazonaws\.com|azureedge\.net|cdninstagram\.com|toasttab\.com|popmenucloud\.com|"
+                 r"amazonaws\.com|azureedge\.net|popmenucloud\.com|"
                  r"godaddysites\.com|img1\.wsimg\.com|wsimg\.com|weebly\.com|editmysite\.com|squarespace\.com)$")
 # Shared hosting platforms, by IPv4 /24 (see Valve). Shopify 23.227.38, Squarespace 198.185.159 and
 # 198.49.23 answered 429 to many different venue sites at once on Dec 3, so they start throttled.
@@ -94,7 +94,10 @@ NO_FETCH = re.compile(r"(^|\.)(google\.[a-z.]+|goo\.gl|g\.page|yelp\.[a-z.]+|ins
                       r"bestcafes\.online|all-cafes\.com|restaurants-us\.com|netwaiter\.com|dinehere\.us|"
                       r"dine\.online|placeweb\.site|menu-res\.com|hub\.biz|business\.site|citysearch\.com|"
                       # Web portals typed in as a website (aol.com for a Jamaican restaurant): news, not the venue.
-                      r"aol\.com|yahoo\.com|msn\.com)$")
+                      r"aol\.com|yahoo\.com|msn\.com|"
+                      # Platforms' image hosts (an Instagram feed widget on the venue's page): never fetched.
+                      r"cdninstagram\.com|fbcdn\.net|fbsbx\.com|yelpcdn\.com|tiktokcdn\.com|tiktokcdn-us\.com|"
+                      r"pinimg\.com|twimg\.com|4sqi\.net)$")
 # The home connection's ISP security filter (Spectrum Security Shield, run by CUJO) answers some
 # domains with its own warning page: lapsed domains taken over by spammers, mostly. Not "parked".
 ISP_BLOCK = re.compile(r"(^|\.)cujo\.io$")
@@ -430,6 +433,11 @@ class PageParser(HTMLParser):
         self._in_h = False
         self._h_buf: list[str] = []
         self.last_heading = ""
+        # Open <figure>s: where their images start and their caption's text. A <figcaption> (or a
+        # block whose class says caption) labels the photo when the figure holds just that one.
+        self._figs: list[dict] = []
+        self._cap_tag: str | None = None
+        self._cap_n = 0
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
@@ -440,7 +448,7 @@ class PageParser(HTMLParser):
             prop = (a.get("property") or a.get("name") or "").lower()
             if prop.startswith(("og:", "twitter:")):
                 self.og.setdefault(prop, a.get("content", ""))
-            elif prop in ("description", "keywords", "generator", "author"):
+            elif prop in ("description", "keywords", "generator", "author", "theme-color"):  # theme-color: a logo badge's tint
                 self.meta.setdefault(prop, a.get("content", ""))
         elif tag == "link" and "canonical" in a.get("rel", "").lower():
             self.canonical = a.get("href")
@@ -450,7 +458,14 @@ class PageParser(HTMLParser):
             self._a_href, self._a_text = a.get("href"), [a.get("aria-label", ""), a.get("title", "")]
         elif tag in ("h1", "h2", "h3", "h4"):
             self._in_h, self._h_buf = True, []
-        elif tag in ("img", "source") and len(self.images) < IMG_CAP * 2:
+        elif tag == "figure":
+            self._figs.append({"start": len(self.images), "cap": []})
+        if self._cap_tag == tag:
+            self._cap_n += 1
+        elif self._figs and self._cap_tag is None and tag not in ("img", "source", "br", "hr", "input", "figure") and (
+                tag == "figcaption" or "caption" in a.get("class", "").lower()):
+            self._cap_tag, self._cap_n = tag, 1
+        if tag in ("img", "source") and len(self.images) < IMG_CAP * 2:
             src = a.get("src") or a.get("data-src") or a.get("data-lazy-src") or a.get("data-image") or ""
             srcset = a.get("srcset") or a.get("data-srcset") or ""
             sw = None
@@ -492,6 +507,17 @@ class PageParser(HTMLParser):
         elif tag in ("h1", "h2", "h3", "h4") and self._in_h:
             self._in_h = False
             self.last_heading = " ".join(" ".join(self._h_buf).split())[:120]
+        if tag == self._cap_tag:
+            self._cap_n -= 1
+            if self._cap_n <= 0:
+                self._cap_tag = None
+        if tag == "figure" and self._figs:
+            f = self._figs.pop()
+            cap = " ".join(" ".join(f["cap"]).split())[:160]
+            ims = self.images[f["start"]:]
+            if cap and ims and len({_key(i["src"]) for i in ims}) == 1:  # one photo (a <picture> repeats it)
+                for i in ims:
+                    i.setdefault("figcaption", cap)
         elif tag == "a" and self._a_href is not None:
             self.links.append((self._a_href, " ".join(t for t in self._a_text if t).strip()[:80]))
             self._a_href = None
@@ -511,6 +537,8 @@ class PageParser(HTMLParser):
             self._a_text.append(data.strip())
         if self._in_h:
             self._h_buf.append(data)
+        if self._cap_tag and self._figs:
+            self._figs[-1]["cap"].append(data)
         if not self._skip and self._text_len < 60_000:
             s = data.strip()
             if s:

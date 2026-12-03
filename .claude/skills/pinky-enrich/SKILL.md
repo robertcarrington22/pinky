@@ -30,7 +30,7 @@ Every stage is resumable: `fetch_log` marks done work, and a rerun continues whe
 | Wikidata + Wikipedia summaries; Commons images | `wikidata.py`, `commons.py` |
 | OpenStreetMap via Overpass; hours parsing | `osm.py`, `hours.py` |
 | Venue websites: robots, HostGate, page parsing, raw store | `web.py` |
-| Place photos: reject logos and menus, sort room / food / drink / product, captions, cover + strip (tests: `python -m unittest photos_test`) | `photos.py` |
+| Place photos: reject menus, prep and people, sort room / food / drink / product, cover + strip of at most 5, logos (art / badge) as a cover fallback (tests: `python -m unittest photos_test`); cover order is `COVER_ORDER` in `summarize.py` | `photos.py` |
 | Best value per field → `place_summary`, CSV/JSONL, closed candidates, coverage | `summarize.py` |
 | Upload card fields to `public.poi_details` (needs Robert's OK) | `upload_details.py` + `supabase/migrations/20261203000070_poi_details.sql` |
 
@@ -49,6 +49,7 @@ Throughput is about workers ÷ seconds per site. A site is robots + home + up to
 - **Not the venue's own site:** generated directory pages (edan.io and look-alikes, NetWaiter…) are in `NO_FETCH`; Google Maps photos (`MAPS_PHOTO`) are never fetched; a redirect to cujo.io is the home ISP's security filter (`isp_blocked`), not the site.
 - **Venue content:** a venue's own photos and wording may be stored and shown (credited, tap through, removed on request). This is Robert's Dec 3 call, and it never extends to platforms.
 - **No personal data about individuals** in extracted fields, and no photos of people (faces): `photos.py` drops them.
+- **Photos (Robert, Dec 3): never guess a picture's description.** A caption is only the venue's own `<figcaption>`; otherwise the card shows "Photo from <host>". Restaurants, bars and cafes get plated food, drinks or the room only: no ingredients, prep, tools or barware, and if the words can't tell, leave the photo out. Images hosted by a platform (Instagram widgets, Google Maps photos) are never picked or fetched. Any pixel-level check needs Robert's yes.
 - **Photos are judged from the page, not fetched to be judged.** A pixel check (blur, faces) needs Robert's OK first.
 - **Nothing reaches the live DB, and no migration is applied, without Robert's explicit yes.** Never put the service key in the repo or app. Never commit `out/` or the raw store.
 - **Visible card changes** need Robert's yes; the Ledger style is chosen.

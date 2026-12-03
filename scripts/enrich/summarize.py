@@ -14,14 +14,16 @@ import csv
 import io
 import json
 import re
+import sqlite3
+import zlib
 from collections import Counter, defaultdict
 
 from core import OUT, STOP, Progress, Run, connect, fold, host_of, jdump, log, now_iso
 from hours import parse_ld, parse_osm
-from photos import pick, site_pages
-from web import CLOSED_TEXT, NO_FETCH
+from photos import _key, basename, image_info, judge, logo_kind, pick, site_pages, theme_color
+from web import CLOSED_TEXT, NO_FETCH, RAW_DB
 
-FIELDS = ["photo", "site_image", "cover", "photo_strip", "blurb", "opened_year", "built_year", "hours", "price_range", "cuisine",
+FIELDS = ["photo", "site_image", "cover", "photo_strip", "logos", "theme_color", "blurb", "opened_year", "built_year", "hours", "price_range", "cuisine",
           "booking_url", "menu_url", "order_url", "phone", "email", "instagram", "tiktok", "health_grade",
           "liquor", "outdoor_seating", "landmark", "wikipedia_url", "wikidata_id", "website_status",
           "wheelchair", "diet", "gift_url", "events_url", "park"]
@@ -34,6 +36,52 @@ STATUS = {"ok": "ok", "dead": "dead", "parked": "parked", "empty": "ok", "redire
           "error": "unreachable", "robots_disallowed": "blocked", "robots_5xx": "unreachable",
           "rate_limited": "unreachable",
           "isp_blocked": "unsafe"}
+
+
+# The card's cover, first that exists wins. Robert (Dec 3) hasn't decided whether the venue's logo
+# art goes before or after the Commons photo: change it here, nowhere else.
+#   site_photo  the venue's best room photo, else food, else drink (photos.py; a shop: product
+#               before food; a museum, venue or park: room only)
+#   logo_art    a full-width, opaque logo graphic: shown full-bleed like a photo (mockup 1a)
+#   commons     the licensed Wikimedia Commons photo
+#   logo_badge  a small or transparent logo: centered on a tint of theme_color, never cropped (1b)
+COVER_ORDER = ("site_photo", "logo_art", "commons", "logo_badge")
+
+
+def site_logos(found: list[dict], ex: dict, web: dict, raw) -> dict[str, dict]:
+    """The venue's best logo of each kind ("art", "badge"). Size and transparency come from bytes we
+    already hold (the cover web.py stored, often og:image, which is often the logo); nothing is fetched."""
+    cands = [dict(c) for c in found[:6]]
+    cov = (ex.get("cover") or {}).get("url")
+    if cov and judge({"src": cov})["role"] == "logo" and not any(_key(c["src"]) == _key(cov) for c in cands):
+        ext = basename(cov)[1]
+        cands.append({"src": cov, "kind": logo_kind(ext), "ext": ext, "w": None, "h": None, "alpha": None,
+                      "page": web.get("final_url") or web["url"], "from_og": True, "score": 1.0})
+    if raw is not None and cands:
+        bodies = {_key(u): b for u, b in raw.execute("select url, body from raw where site=? and kind='cover'", (web["url"],))}
+        for c in cands:
+            b = bodies.get(_key(c["src"]))
+            if b:
+                w, h, alpha = image_info(zlib.decompressobj().decompress(b, 400_000))
+                c.update(w=w or c["w"], h=h or c["h"], alpha=alpha, sized_from="bytes")
+                c["kind"] = logo_kind(c["ext"], c["w"], c["h"], alpha)
+    best: dict[str, dict] = {}
+    for c in sorted(cands, key=lambda c: -c["score"]):
+        best.setdefault(c["kind"], c)
+    return best
+
+
+def site_theme_color(ex: dict, web: dict, raw) -> str | None:
+    """<meta name="theme-color">: the badge's tint until a pixel read is approved. From the parsed
+    page (web runs after Dec 3) or the stored home page."""
+    c = (ex.get("meta") or {}).get("theme-color")
+    if c:
+        return theme_color(f'<meta name="theme-color" content="{c}">'.encode())
+    if raw is not None:
+        r = raw.execute("select body from raw where site=? and kind='home' limit 1", (web["url"],)).fetchone()
+        if r:
+            return theme_color(zlib.decompressobj().decompress(r[0], 300_000))
+    return None
 
 
 def first(*vals):
@@ -100,7 +148,7 @@ def menu_ok(url: str, web: dict | None, name: str) -> bool:
     return any(w in flat for w in words)
 
 
-def summarize_place(db, p: dict, mt: dict[str, list], web: dict | None, commons: list) -> dict:
+def summarize_place(db, p: dict, mt: dict[str, list], web: dict | None, commons: list, raw=None) -> dict:
     s: dict = {"place_id": p["id"], "name": p["name"], "category": p["category"], "kind": p["kind"], "tier": p["tier"]}
     src: dict[str, str] = {}
 
@@ -142,8 +190,10 @@ def summarize_place(db, p: dict, mt: dict[str, list], web: dict | None, commons:
                       "file": c["file_title"], "page": c["desc_url"]}, f"commons:{c['via']}")
     # The venue's own photos (Robert, Dec 3: good, clean photos of the room and of the food and
     # drink), judged by photos.py from what the pages say, never by fetching: site_image is the
-    # best room photo, else the best food (or drink) photo; photo_strip up to 8 food and drink
+    # best room photo, else the best food (or drink) photo; photo_strip up to 5 food and drink
     # photos (a shop: products). Only a working site's own pages count. Credit the site.
+    # No guessed captions (Robert, Dec 3): caption is the venue's own figcaption or None, and
+    # alt is always "Photo from <host>".
     if ex and web.get("site_status") in ("ok", "empty"):
         site = web.get("final_url") or web["url"]
         ph = pick(site_pages(ex, site), p["name"], p["category"] == "shop")
@@ -153,17 +203,28 @@ def summarize_place(db, p: dict, mt: dict[str, list], web: dict | None, commons:
             ph["strip"] = []
         credit = host_of(site).removeprefix("www.")
         item = lambda j: {"url": j["src"], "role": j["role"], "caption": j["caption"], "caption_from": j["caption_from"],
-                          "page": j["page"], "credit": credit}
+                          "alt": f"Photo from {credit}", "page": j["page"], "credit": credit}
         if ph["cover"]:
             put("site_image", item(ph["cover"]), f"web:{ph['cover']['role']}")
         if ph["strip"]:
             put("photo_strip", [item(j) for j in ph["strip"]], "web")
-    # The card's cover: the site's room (or food) photo, else the licensed Commons photo.
-    if s.get("site_image"):
-        put("cover", s["site_image"], src["site_image"])
-    elif s.get("photo"):
-        put("cover", {"url": s["photo"]["url"], "role": "commons", "caption": None, "page": s["photo"]["page"],
-                      "credit": s["photo"]["credit"], "license": s["photo"]["license"]}, src["photo"])
+        # The venue's logo (Robert, Dec 3: "logos could be cover photos"): never in the strip.
+        lg = site_logos(ph["logos"], ex, web, raw)
+        if lg:
+            put("theme_color", site_theme_color(ex, web, raw), "web")
+            put("logos", [{"url": c["src"], "role": f"logo_{k}", "kind": k, "w": c["w"], "h": c["h"], "alpha": c["alpha"],
+                           "theme_color": s.get("theme_color"), "page": c["page"], "from_og": c["from_og"], "credit": credit}
+                          for k, c in sorted(lg.items())], "web")
+    cands = {"site_photo": (s.get("site_image"), src.get("site_image")),
+             "logo_art": (next((x for x in s.get("logos", []) if x["kind"] == "art"), None), "web:logo"),
+             "logo_badge": (next((x for x in s.get("logos", []) if x["kind"] == "badge"), None), "web:logo"),
+             "commons": ({"url": s["photo"]["url"], "role": "commons", "caption": None, "page": s["photo"]["page"],
+                          "credit": s["photo"]["credit"], "license": s["photo"]["license"]} if s.get("photo") else None,
+                         src.get("photo"))}
+    for k in COVER_ORDER:
+        if cands[k][0]:
+            put("cover", cands[k][0], cands[k][1])
+            break
 
     # ---- blurb candidates (sources to rewrite in our own words; never shown raw)
     blurbs = []
@@ -352,6 +413,8 @@ def run(args) -> None:
         cols = ["id", "name", "category", "kind", "detail", "tier", "tel", "instagram", "website"]
         places = [dict(zip(cols, r)) for r in db.execute(f"select {', '.join(cols)} from places where {where} order by tier desc, id", params)]
         mts = load_matches(db)
+        # The raw store, read-only: logo sizes and theme-color from bytes already held (no fetching).
+        raw = sqlite3.connect(f"file:{RAW_DB.as_posix()}?mode=ro", uri=True, timeout=60) if RAW_DB.exists() else None
         webmap = {pid: u for pid, u in db.execute("select place_id, url from web_place")}
         webs = {}
         # The home page text lives in web_sites.text_snippet (not in extract): read it here for the
@@ -386,7 +449,7 @@ def run(args) -> None:
             for p in places:
                 if STOP.is_set():
                     break
-                s = summarize_place(db, p, mts.get(p["id"], {}), webs.get(webmap.get(p["id"], "")), commons.get(p["id"], []))
+                s = summarize_place(db, p, mts.get(p["id"], {}), webs.get(webmap.get(p["id"], "")), commons.get(p["id"], []), raw)
                 db.execute("insert or replace into place_summary values (?,?,?)", (p["id"], jdump(s), t))
                 jf.write(jdump(s) + "\n")
                 rows_csv.append(flat(s))
@@ -418,7 +481,7 @@ def flat(s: dict) -> dict:
             v = v.get("url") or f"{v.get('provider')}:{v.get('id')}"
         elif isinstance(v, dict) and f in ("photo", "site_image", "cover"):
             v = v.get("url")
-        elif isinstance(v, list) and f == "photo_strip":
+        elif isinstance(v, list) and f in ("photo_strip", "logos"):
             v = " ".join(j["url"] for j in v)
         elif isinstance(v, (dict, list)):
             v = jdump(v)
