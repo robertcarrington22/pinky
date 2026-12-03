@@ -7,38 +7,40 @@ For the session taking over Pinky's data scraping. Read this first, then `run.py
 Pinky (the app in `app/`, NYC social map) has a directory of ~134k shown places (`public.pois`, tier 2 = shown, 3 = notable). Place cards are thin. `scripts/enrich` collects **legally obtainable public facts** for every place, keeps everything **local**, and builds one summary row per place to choose what goes on cards. Nothing has been uploaded to the live database yet.
 
 - Branch: `claude/live-backend`. Worktree: `C:\Users\rober\OneDrive\Documents\places\.claude\worktrees\live-backend`. Run every command from the **worktree root**.
-- Commits: `22ef7b8` (the machine), `0d84173` (web v2: read venue sites in full), then the speed commit that adds this file.
+- Commits: `22ef7b8` (the machine), `0d84173` (web v2: read venue sites in full), `b0955a3` (speed, this file), `6e64041` (slow down for shared-host 429s), `b3b6697` (generated directory sites are platforms; the closed check reads site text again).
 - Python 3.12+, stdlib only, no venv.
 
 ## Where the data is
 
-| What | Where | Size (Dec 3, 15:38) |
+| What | Where | Size (Dec 3, 16:10) |
 |---|---|---|
-| Working DB: matches, Open Data, Wikidata, OSM, `web_sites`, `place_summary`, `fetch_log`, `runs` | `scripts/enrich/out/enrich.sqlite` (gitignored; on OneDrive) | 640 MB |
-| Raw store: every fetched page, menu PDF and cover image, zlib | `C:\Users\rober\pinky-enrich\raw.sqlite` (outside OneDrive; env `PINKY_RAW_DB` overrides) | 3.3 GB and growing |
+| Working DB: matches, Open Data, Wikidata, OSM, `web_sites`, `place_summary`, `fetch_log`, `runs` | `scripts/enrich/out/enrich.sqlite` (gitignored; on OneDrive) | ~780 MB |
+| Raw store: every fetched page, menu PDF and cover image, zlib | `C:\Users\rober\pinky-enrich\raw.sqlite` (outside OneDrive; env `PINKY_RAW_DB` overrides) | 6.3 GB and growing |
 | Logs | `scripts/enrich/out/run.log` (first full run), `scripts/enrich/out/web-v2.log` (current run) | |
-| Outputs | `out/place_summary.csv`, `.jsonl`, `out/closed_candidates.csv`, `out/coverage.txt` | |
+| Outputs | `out/place_summary.csv`, `.jsonl`, `out/closed_candidates.csv`, `out/coverage.txt`, `out/report-2026-12-03.md` (for Robert) | |
 
-`out/coverage.txt` currently shows an **old sampled run** (website fields ~0% overall). It is rewritten when `coverage` runs after the web stage.
+`out/coverage.txt` is from the full web pass (16:12 Dec 3). It's rewritten when `coverage` runs again after the retry pass.
 
 Raw store table: `raw(url pk, site, kind, status, content_type, bytes, fetched_at, body blob)`, where `body = zlib.compress(bytes)` and `kind` is home/menu/menu2/about/contact/events/menu_pdf/cover/robots. Read a body back with `zlib.decompress(row.body)`.
 
 ## Stages (`python scripts/enrich/run.py <stage>`)
 
-export → opendata → wikidata → commons → osm → web → summarize → coverage. `all` runs them in order. **Every stage is resumable.** `fetch_log` records every unit of work, re-running skips finished work, and `--refresh-days D` redoes older rows. Ctrl-C finishes the work in hand. Export, opendata, wikidata, commons and osm finished on the night of Dec 2. **Only `web` is still running**, and `summarize` and `coverage` follow it.
+export → opendata → wikidata → commons → osm → web → summarize → coverage. `all` runs them in order. **Every stage is resumable.** `fetch_log` records every unit of work, re-running skips finished work, and `--refresh-days D` redoes older rows. Ctrl-C finishes the work in hand. Export, opendata, wikidata, commons and osm finished on the night of Dec 2; the full web pass finished at 16:04 Dec 3. A web **retry pass** for 429'd sites is running, and `summarize` and `coverage` follow it.
 
-## The web run right now
+## The web run (state at 16:15 Dec 3)
 
-- Started 14:35 Dec 3 with 32 workers. At 15:37 it had done 19,763 of 40,722 sites (316/min, ETA ~1 h): ok 9,988, dead 3,704, timeout 1,546, robots_disallowed 984, blocked 933, empty 986, parked 477.
-- `todo` = sites never fetched, plus "thin" sites (`extract.v` < 2, status ok/empty/redirected), which are read again in full.
-- `web_sites` across all runs: 28,383 ok, 13,623 dead, 2,567 blocked, 2,904 robots_disallowed. 11,954 have v2 extracts; 7,737 have a cover image.
-- **Speed changes made Dec 3 (this commit), and why:**
-  - **Bottleneck:** the run is bound by workers × seconds per site. Each site is robots + home + up to 6 subpages + 2 PDFs + cover, at ≥1 s apart on the same host, so 8+ s a site. Sites are almost all different hosts, so more workers means more throughput at no cost in politeness. The cap went from 32 to `MAX_WORKERS = 160`, and the run restarts with `--workers 128`.
-  - **Shared image CDNs** (squarespace-cdn, wixstatic, cloudfront, shopify, wp.com, cloudinary, imgix, bentobox, webflow, amazonaws, wsimg...: the `CDN` regex). They were serialized one at a time across all workers by the per-host lock. Now they get a semaphore of 6 and no gap. Venue hosts keep the 1 lock and the 1 s gap.
-  - `TIMEOUT` went from 10 to 6 s, so dead and stalled sites give their worker back sooner.
-  - **"Middle out" compression:** zlib now runs on the worker threads (`_keep`), and zlib releases the GIL. The main thread only writes, and the raw DB has `synchronous=normal`, so there is no fsync per site.
-- **Restarted 15:39 Dec 3** with 128 workers, detached, 22,459 sites to go. The first 30 s ran at 1,618/min, but those were mostly retries of sites that failed before. A hand check of 10 "timeout" sites with a 20 s timeout found 9 really dead (Cloudflare 522, hanging hosts, broken TLS) and 1 that answered, so the 6 s timeout is not hiding live sites. The steady rate on fresh sites was not yet measured at handoff: read it from the log. Timed-out and errored sites are retried on every run.
-- To check the run: `python scripts/enrich/status.py` (process, progress, rate, statuses, store sizes), or `Get-Content scripts/enrich/out/web-v2.log -Tail 3`.
+- **The full pass is done.** The 128-worker run (15:39–16:04) read all 22,459 remaining sites at a steady ~960 sites/min (900/min overall). Summarize and coverage ran after it, and again at 16:12 with the fixes below. Robert's report is `out/report-2026-12-03.md`. `out/coverage.txt` and `out/closed_candidates.csv` are current.
+- **A retry pass is running now, detached**, started 16:05:56: `web --workers 128`, then `summarize`, then `coverage`, appending to `out/web-v2.log`. It holds 5,868 sites: timeouts and errors (retried on every run) plus ~3,400 sites that got **HTTP 429** from shared hosts. The timeouts went in the first two minutes. The 429 sites go slowly on purpose: at 16:11 the valves had Squarespace (198.49.23, 198.185.159) at 1 request in flight, Shopify (23.227.38) at 2 and Vercel (76.76.21) at 1. Expect hours, not minutes. It's resumable, so stopping and restarting it is harmless.
+- `web_sites` after the full pass: ~31.5k places with a working site, 13.8k dead, 8.8k blocked or robots-disallowed (the 429s are among them until the retry ends).
+
+### What changed today after the handoff, and why
+
+- **Speed measured.** 32 workers ran 315 sites/min; 128 workers ran ~960/min (7.5 sites/min per worker, against 9.8). The process used 1.3–1.6 CPU cores, so the GIL (pure-Python HTML parsing) is near its ceiling. More workers would add little, and sqlite saves were not the limit. Moving `parse_page` into a `ProcessPoolExecutor` was **not** done: the binding limit is shared hosts (next point), and a full monthly pass already takes under an hour.
+- **Shared hosts answer 429** (commit `6e64041`). Shopify and Squarespace serve thousands of venue sites from a few IPs. With 128 workers they answered 429 to ~3,400 sites, which were saved as `blocked` and so never retried. Now `web.py` has a `Valve` per IPv4 /24. Shopify and Squarespace start at 4 in flight. Any range halves its limit and pauses for Retry-After (30–60 s) once two of its sites answer 429, and grows back by 1 per 50 successes, up to 16. A 429 is retried once after the wait, and that host's gap becomes ≥ 5 s. A site still at 429 is saved `rate_limited` (fetch_log `error`), so it's retried next run, and old `blocked`+429 rows are queued again. The log prints `throttled ranges {range: (limit, in flight)}` every 5 minutes. Don't raise `PLATFORM_START` to go faster.
+- **Generated directory sites are platforms** (commit `b3b6697`). About 400 places' "websites" were auto-generated pages, not the venue's own: edan.io and its redirectors (jany.io, keeq.io…), which copy Google Maps data under coupon ads with stock "covers", plus gastrobars/mybistro/bestcafes/all-cafes (Yelp data), restaurants-us.com and NetWaiter (stock covers). Dead ones too: hub.biz, cujo.io, business.site, placeweb.site. All are in `NO_FETCH`, and `summarize` ignores rows already fetched from them. **Their bodies are still in the raw store**; deleting them (`raw.site` on those hosts) was offered to Robert, not done.
+- **The closed check works again.** `summarize` read page text from `extract`, but v2 keeps it in `web_sites.text_snippet`, so "site says we've closed" never fired. It's fixed. It counts as strong only within the first 4,000 characters and not for an anniversary ("thank you for 100 years"). Each reason quotes the sentence, since about half the strong site-text hits are history or another branch. There are now 175 strong candidates (121 tier 3) and 16,891 weak ones, nearly all "website dead" alone.
+
+To check the run: `python scripts/enrich/status.py` (process, progress, rate, statuses, store sizes), or `Get-Content scripts/enrich/out/web-v2.log -Tail 3`.
 
 ### Stop and restart (safe at any time; finished sites are saved)
 
@@ -52,13 +54,14 @@ Start detached, so it survives the session that launches it. Run it from the wor
 Start-Process -WindowStyle Hidden -FilePath cmd.exe -ArgumentList '/c','python scripts/enrich/run.py web --workers 128 >> scripts/enrich/out/web-v2.log 2>&1 && python scripts/enrich/run.py summarize >> scripts/enrich/out/web-v2.log 2>&1 && python scripts/enrich/run.py coverage >> scripts/enrich/out/web-v2.log 2>&1'
 ```
 
-A hard kill can lose the few sites in flight. They have no `fetch_log` row, so the next run just redoes them.
+A hard kill can lose the few sites in flight. They have no `fetch_log` row, so the next run just redoes them. `summarize` can run while `web` runs: its write lock lasts ~30 s, and web's sqlite waits up to 60 s. Never run two `web` processes.
 
 ### Faster still, if wanted (not done)
 
-- **Watch first.** If the log rate stops growing with workers, the main thread (the sqlite writes) or the GIL (HTML parsing in `parse_page`) is the limit. Then batch `save()` across finished futures into one transaction, or move parsing into a `ProcessPoolExecutor`.
+- Schedule around valves: today, with the remaining work all on throttled ranges, most workers wait behind one /24. A scheduler that resolves hosts up front and interleaves ranges would keep the unthrottled ones busy. That only matters when the queue is mixed.
+- Move `parse_page` to processes if a bigger machine makes the GIL the limit again.
 - Skip subpages for sites whose home page already has a full JSON-LD menu, to cut requests per site.
-- Do **not** lower `GAP` below 1 s for venue hosts, ignore robots.txt, or fetch platforms. Those are Robert's rules (below).
+- Do **not** lower `GAP` below 1 s for venue hosts, raise the valve limits, ignore robots.txt, or fetch platforms. Those are Robert's rules (below).
 
 ## Rules (from Robert; non-negotiable)
 
@@ -74,9 +77,10 @@ A hard kill can lose the few sites in flight. They have no `fetch_log` row, so t
 
 ## What's next, in order
 
-1. Let the web run finish. Then `summarize` and `coverage` run automatically. Check `out/coverage.txt` (fields are now from the full run).
-2. Review `out/closed_candidates.csv` with Robert: 113 strong candidates as of Dec 2, and the count changes after summarize. Nothing gets re-tiered without his OK.
-3. Mock Ledger place cards with real covers and descriptions from the summary, in the app's web preview (`pinky-demo` config in the main checkout's `.claude/launch.json`, port 8097, `EXPO_PUBLIC_MOCK=1`). Show Robert before building.
+1. Let the retry pass finish (slow by design, see above). `summarize` and `coverage` then run automatically; refresh the figures in `out/report-2026-12-03.md` if they moved.
+2. Review `out/closed_candidates.csv` with Robert: 175 strong candidates (Dec 3), each with the quoted sentence or signal. Nothing gets re-tiered without his OK.
+2b. Ask Robert whether to delete the generated directory pages (edan.io etc.) from the raw store.
+3. Spot-check covers by eye (some will be logos or banners), then mock Ledger place cards with real covers and descriptions from the summary, in the app's web preview (`pinky-demo` config in the main checkout's `.claude/launch.json`, port 8097, `EXPO_PUBLIC_MOCK=1`). Show Robert before building.
 4. With his OK, apply `20261203000070_poi_details.sql` and run `upload_details.py` (`estimate` → `secret` → `upload` → disarm).
 5. Covers: decide hosting. Hotlinking the venue's own URL is the simplest. Copying to Supabase Storage needs the free-tier size checked first (the DB is limited to 500 MB).
 6. Re-run monthly with `--refresh-days 30`.
