@@ -1,5 +1,5 @@
 // The top of a scrolling screen (Home, Friends, a friend's page). Today text scrolls straight
-// under the clock and the notch. Proposed (dev only): it dissolves into a feathered blur there.
+// under the clock and the notch, where it dissolves into a feathered blur.
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Feather } from '@/components/Feather';

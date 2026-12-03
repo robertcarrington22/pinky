@@ -159,7 +159,7 @@ export default function MapScreen() {
   // The sheet floats above the tab bar. `peek` is where map chrome sits: the sheet's
   // resting height (handle + search + faces) plus the tab bar under it.
   const tabBar = useTabBarHeight();
-  // Proposed chrome (dev only): the sheet's top edge feathers only once something is under it.
+  // The sheet's top edge feathers only once something is under it.
   const [sheetScrolled, setSheetScrolled] = useState(false);
   const onSheetScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
     const under = e.nativeEvent.contentOffset.y > 2;
@@ -801,7 +801,7 @@ export default function MapScreen() {
           {mode === 'lens' && lens.kind === 'picks' && <PicksPanel s={s} picks={picks} onSelect={select} />}
           {mode === 'lens' && person && <PersonPanel s={s} person={person} items={items} onSelect={select} onFitShared={fitShared} />}
         </BottomSheetScrollView>
-        {/* Proposed (dev only): what scrolls up under the search field or the handle dissolves
+        {/* What scrolls up under the search field or the handle dissolves
             instead of being cut flat. */}
         {GLASS_CHROME && sheetScrolled && (
           <Feather edge="top" height={22} style={{ top: mode === 'lens' || mode === 'search' ? SEARCH_H + SEARCH_GAP : 0 }} />

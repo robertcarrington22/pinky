@@ -16,14 +16,14 @@ import { GLASS_CHROME } from '@/features/chrome';
 import type { Person } from '@/lib/types';
 import { fonts, radius, usePalette } from '@/theme';
 
-// Floating controls: frosted Glass today; Liquid Glass when the proposed chrome is on (dev only).
+// Floating controls: Liquid Glass (frosted Glass only in the dev-time classic chrome).
 const Float = GLASS_CHROME ? LiquidGlass : Glass;
 
 /** The paper color fading out under the status bar and title. */
 export function TopFade() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  // Proposed (dev only): the map blurs as it fades under the title, so pins and street names
+  // The map blurs as it fades under the title, so pins and street names
   // dissolve there instead of showing through a wash of paint.
   if (GLASS_CHROME) return <Feather edge="top" height={insets.top + 104} />;
   return (

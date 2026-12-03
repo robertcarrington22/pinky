@@ -533,7 +533,7 @@ The full why for every placement is in `features/place/variants/WHYS.md`. Robert
 
 Robert: "make the navbars, borders or anything else that could cut off text like ios native feather blur with liquid glass icons."
 
-**Status: proposed, waiting on Robert.** Everything below is behind a dev-only switch (`?chrome=glass` on the web preview, `EXPO_PUBLIC_CHROME=glass` in a dev build, `features/chrome`). Release builds keep today's chrome until he says yes.
+**Decided (Robert, Dec 3): approved.** He saw the before/after screens for each screen and said "Approve it". The glass chrome is now the default everywhere, release builds included. The old chrome stays only as a dev-time fallback for comparison (`?chrome=classic` on the web preview, `EXPO_PUBLIC_CHROME=classic` in a dev build; `features/chrome`). His yes covers the look. Merging, pushing, an over-the-air update and an App Store build each still need his OK.
 
 **The audit (375 and 320 px).** Where content met a hard edge:
 - Home, Friends and a friend's page scroll straight under the status bar. On iPhone the text runs under the clock and the notch with nothing between them.
@@ -547,7 +547,7 @@ Robert: "make the navbars, borders or anything else that could cut off text like
 - **Liquid Glass on the floating controls.** These are the map controls (locate, 3D), the title's close button and the "Friends' picks" chip. They shimmer under a finger. *Why:* this is the material iOS uses for controls that float over content. Glass bends what's under it, where frost only fogs it.
 - **The sheet feathers its top edge only once you've scrolled.** *Why:* at rest nothing is under the edge, so a blur would only fog the first card.
 
-**Not changed, and open for Robert:**
+**Not changed, still open for Robert** (unanswered on Dec 3, so both stay as they are):
 - The sheet's X stays solid ink (his Oct 12 call). In glass mode it's the one solid control. Glass, or keep it?
 - On a friend's page, long place names still end in "…" ("Grand Central Oys…"). Wrapping to two lines would fix it, but that's a layout change, so it's his call.
 

@@ -1,5 +1,6 @@
 // The tab bar: Home, Map, Friends. Just the words, a small dot under the one you're on,
-// on frosted glass over the map. A light haptic on every switch.
+// on a floating Liquid Glass capsule (frosted glass on builds or iPhones without it). A light
+// haptic on every switch.
 import * as Haptics from 'expo-haptics';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,7 +60,7 @@ export function TabBar({ state, navigation }: Props) {
     </View>
   );
   if (GLASS_CHROME) {
-    // Proposed (dev only): the words float on a Liquid Glass capsule, and what scrolls under it
+    // The words float on a Liquid Glass capsule, and what scrolls under it
     // dissolves into a feathered blur instead of meeting a line.
     return (
       <View pointerEvents="box-none" style={[styles.bar, { height: TAB_BAR_HEIGHT + insets.bottom }]}>
