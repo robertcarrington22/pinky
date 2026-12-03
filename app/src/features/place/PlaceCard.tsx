@@ -221,7 +221,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
                 ) : null;
               })}
             </View>
-            <Text style={[styles.wentText, { color: p.ink2 }]} numberOfLines={1}>
+            <Text style={[styles.wentText, { color: p.ink2 }]} numberOfLines={2}>
               {friendScores}
             </Text>
           </View>
