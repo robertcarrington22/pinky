@@ -15,7 +15,7 @@ import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
 import { bubbleGroup, neighborhoodAt, scopeFor, scopeForView } from './neighborhoods.ts';
-import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby, samePlace } from './poi.ts';
+import { categoryFromOsm, classifyOsm, formatDistance, holdReachM, mergeNearby, samePlace } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
@@ -288,6 +288,18 @@ describe("what's here", () => {
     const close = [ring('a', 0.0001), ring('b', 0.0002), ring('c', 0.00025), ring('far', 0.0006)]; // 11, 22, 28, 67 m
     assert.deepEqual(mergeNearby(at, [], close).map((p) => p.id), ['a', 'b', 'c']);
     assert.deepEqual(mergeNearby(at, [], [close[0], close[3]]).map((p) => p.id), ['a', 'far']);
+  });
+  it('reaches a fingertip at the zoom you held at, notable places first from further out', () => {
+    assert.equal(Math.round(holdReachM(17, at.latitude)), 20); // street level: floor
+    assert.ok(Math.abs(holdReachM(15, at.latitude) - 79) < 2); // a few blocks up
+    assert.equal(holdReachM(11, at.latitude), 250); // capped
+    const ring = (id: string, dLat: number, tier?: number) => ({ id, name: id, category: 'food' as const, tier, coord: { latitude: at.latitude + dLat, longitude: at.longitude } });
+    const pois = [ring('near', 0.0001), ring('mid', 0.0003), ring('notable', 0.0006, 3), ring('x', 0.0004), ring('y', 0.00045), ring('z', 0.0005), ring('w', 0.00055)];
+    const far = mergeNearby(at, [], pois, 80);
+    assert.equal(far.length, 6);
+    assert.equal(far[0].id, 'notable');
+    assert.equal(far[1].id, 'near');
+    assert.equal(mergeNearby(at, [], pois, 30)[0].id, 'near'); // street level stays nearest first
   });
   it('maps OSM tags to categories', () => {
     assert.equal(categoryFromOsm({ amenity: 'cafe' }), 'coffee');

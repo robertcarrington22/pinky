@@ -43,7 +43,7 @@ import { itemsForLens } from '@/lib/lens';
 import { neighborhoodAt, neighborhoodById, scopeForView, scopeOfNeighborhood } from '@/lib/neighborhoods';
 import { friendsPicks } from '@/lib/picks';
 import { sourceLabel, sourceOf } from '@/lib/shared';
-import { mergeNearby, samePlace, type Poi } from '@/lib/poi';
+import { NEAR_M, holdReachM, mergeNearby, samePlace, type Poi } from '@/lib/poi';
 import type { LatLng, Lens } from '@/lib/types';
 import { count } from '@/lib/words';
 import { fonts, radius, usePalette } from '@/theme';
@@ -148,14 +148,19 @@ export default function MapScreen() {
   const scope = (focusHoodId && scopeOfNeighborhood(focusHoodId)) || viewScope;
   const { layer, tier } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
 
+  // How far "What's here?" reaches: a fingertip at the zoom you held at (set by onLongPress);
+  // street level once the pin is dragged or dropped some other way.
+  const holdReach = useRef(NEAR_M);
+
   // "What's here?": name the real places around the press so you can pick one.
   useEffect(() => {
     if (!draft) return;
     let live = true;
-    fetchDirectoryPois(draft).then((dir) => {
+    const reach = holdReach.current;
+    fetchDirectoryPois(draft, reach).then((dir) => {
       if (!live) return;
       setLookFailed(dir === null);
-      setNearby(mergeNearby(draft, [...getState().places.values()], dir ?? []));
+      setNearby(mergeNearby(draft, [...getState().places.values()], dir ?? [], reach));
     });
     return () => {
       live = false;
@@ -163,6 +168,7 @@ export default function MapScreen() {
   }, [draft, lookTry]);
 
   const startDraft = useCallback((coord: LatLng | null, preset: Poi | null = null) => {
+    holdReach.current = NEAR_M;
     setPreview(null);
     setDraft(coord);
     setNearby(null);
@@ -285,6 +291,7 @@ export default function MapScreen() {
     setSelectedId(null);
     setQuery('');
     startDraft(coord);
+    holdReach.current = holdReachM(zoom, coord.latitude);
     setSession((n) => n + 1);
     sheet.current?.snapToIndex(1); // 68%: the dropped pin stays visible above the form
     // Close enough that the places around your finger spread out and can be named.

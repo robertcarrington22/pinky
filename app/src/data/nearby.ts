@@ -4,7 +4,7 @@
 // Only the pressed coordinate is sent.
 
 import { isKind } from '@/lib/kinds';
-import { classifyOsm, type Poi } from '@/lib/poi';
+import { NEAR_M, WIDE_M, classifyOsm, type Poi } from '@/lib/poi';
 import type { Category, LatLng } from '@/lib/types';
 
 type DirectoryPoi = Omit<Poi, 'distanceM'>;
@@ -16,25 +16,29 @@ const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY;
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 const cache = new Map<string, DirectoryPoi[]>();
 
-/** null when no directory could be reached (offline, rate-limited); [] when it's just quiet here. */
-export async function fetchDirectoryPois(at: LatLng): Promise<DirectoryPoi[] | null> {
+/**
+ * null when no directory could be reached (offline, rate-limited); [] when it's just quiet here.
+ * `reachM` is how far the press reaches (lib/poi holdReachM): wider when you hold from further out.
+ */
+export async function fetchDirectoryPois(at: LatLng, reachM = NEAR_M): Promise<DirectoryPoi[] | null> {
+  const reach = Math.round(reachM);
   // ~10 m grid so a re-press nearby reuses the answer.
-  const k = `${at.latitude.toFixed(4)},${at.longitude.toFixed(4)}`;
+  const k = `${at.latitude.toFixed(4)},${at.longitude.toFixed(4)},${reach}`;
   const hit = cache.get(k);
   if (hit) return hit;
-  const pois = (await fromPlaces(at)) ?? (await fromOverpass(at));
+  const pois = (await fromPlaces(at, reach)) ?? (await fromOverpass(at, Math.max(WIDE_M, reach)));
   if (pois) cache.set(k, pois);
   return pois;
 }
 
-type RpcRow = { id: string; place_id: string | null; name: string; category: Category; kind: string | null; lat: number; lng: number; address: string | null };
+type RpcRow = { id: string; place_id: string | null; name: string; category: Category; kind: string | null; lat: number; lng: number; address: string | null; tier?: number | null };
 
-async function fromPlaces(at: LatLng): Promise<DirectoryPoi[] | null> {
+async function fromPlaces(at: LatLng, reachM: number): Promise<DirectoryPoi[] | null> {
   if (!SUPABASE_URL || !SUPABASE_KEY) return null;
   const res = await timed(`${SUPABASE_URL}/rest/v1/rpc/nearby_pois`, {
     method: 'POST',
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_lat: at.latitude, p_lng: at.longitude }),
+    body: JSON.stringify({ p_lat: at.latitude, p_lng: at.longitude, radius_m: reachM }),
   });
   if (!res) return null;
   const rows = (await res.json()) as RpcRow[];
@@ -47,6 +51,7 @@ async function fromPlaces(at: LatLng): Promise<DirectoryPoi[] | null> {
     kind: isKind(r.kind) ? r.kind : undefined,
     coord: { latitude: r.lat, longitude: r.lng },
     address: r.address ?? undefined,
+    tier: r.tier ?? undefined,
   }));
 }
 
@@ -59,7 +64,7 @@ type OsmElement = {
   tags?: Record<string, string>;
 };
 
-async function fromOverpass(at: LatLng, radiusM = 80): Promise<DirectoryPoi[] | null> {
+async function fromOverpass(at: LatLng, radiusM = WIDE_M): Promise<DirectoryPoi[] | null> {
   const around = `(around:${radiusM},${at.latitude},${at.longitude})`;
   const q = `[out:json][timeout:6];(nwr${around}["name"]["amenity"];nwr${around}["name"]["shop"];nwr${around}["name"]["tourism"];nwr${around}["name"]["leisure"];);out center 40;`;
   for (const endpoint of OVERPASS) {
