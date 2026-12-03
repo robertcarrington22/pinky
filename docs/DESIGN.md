@@ -525,6 +525,34 @@ Robert: swiping a card down should go back to the search bar, and some text gets
 
 The full why for every placement is in `features/place/variants/WHYS.md`. Robert picks one, then the others are deleted. Decide could also become the card for places she hasn't been, chosen by status rather than by a setting.
 
+**Decided (Robert, Dec 3): Ledger.** His notes for the next pass: the rows under the name are where the scraped place details will live, Add to list moves near the top (he had to scroll to reach it), and the whole card gets cleaner and tighter. That pass isn't built yet.
+
+---
+
+## 20. Edges that dissolve: feathered blur and Liquid Glass (Dec 3)
+
+Robert: "make the navbars, borders or anything else that could cut off text like ios native feather blur with liquid glass icons."
+
+**Status: proposed, waiting on Robert.** Everything below is behind a dev-only switch (`?chrome=glass` on the web preview, `EXPO_PUBLIC_CHROME=glass` in a dev build, `features/chrome`). Release builds keep today's chrome until he says yes.
+
+**The audit (375 and 320 px).** Where content met a hard edge:
+- Home, Friends and a friend's page scroll straight under the status bar. On iPhone the text runs under the clock and the notch with nothing between them.
+- The tab bar is a frosted slab with a hairline on top, so a row scrolling under it meets a line ("Remember this", "Mo went to Lilia").
+- The sheet cuts its content flat under the search field and the handle ("Marufuku Ramen", "You sent it to Mo"), and its bottom meets the tab bar's line.
+- The map's top is a paper-colored paint fade, not a blur, so pins and streets go milky rather than soft.
+
+**What changes:**
+- **Feathered edges** (`components/Feather`). The blur is strongest at the edge and fades to nothing, under a light wash of the paper color. Used at the top of Home, Friends and a friend's page, above the tab bar, and at the top of the map. *Why:* this is how iOS ends a scroll view. Text dissolves as it leaves, so nothing reads as cut, and there's no line to look at.
+- **The tab bar becomes a floating Liquid Glass capsule** with the feather behind it. Same words, same dot. *Why:* iOS 26's tab bars float. Content shows on both sides and under the capsule instead of stopping at a slab.
+- **Liquid Glass on the floating controls.** These are the map controls (locate, 3D), the title's close button and the "Friends' picks" chip. They shimmer under a finger. *Why:* this is the material iOS uses for controls that float over content. Glass bends what's under it, where frost only fogs it.
+- **The sheet feathers its top edge only once you've scrolled.** *Why:* at rest nothing is under the edge, so a blur would only fog the first card.
+
+**Not changed, and open for Robert:**
+- The sheet's X stays solid ink (his Oct 12 call). In glass mode it's the one solid control. Glass, or keep it?
+- On a friend's page, long place names still end in "…" ("Grand Central Oys…"). Wrapping to two lines would fix it, but that's a layout change, so it's his call.
+
+**Builds.** Liquid Glass needs the `expo-glass-effect` native module, which needs a new build and iOS 26. An older build, or iOS before 26, shows the frosted glass instead (the module is only loaded when it's there). The feather uses expo-blur, which is already in the app, so it can ship as an update.
+
 ---
 
 ## Beyond New York (Robert, Oct 12, 2026)
