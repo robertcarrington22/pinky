@@ -22,6 +22,7 @@ import { shareInvite } from '@/data/invite';
 import { PAYWALL_ON, PLUS_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
 import { FromPhotos } from '@/features/home/FromPhotos';
+import { canImportBeli } from '@/features/import/beliImport';
 import { PlaceSheet, showPlace } from '@/features/home/PlaceSheet';
 import { SentToYou } from '@/features/home/SentToYou';
 import { YoureAt } from '@/features/home/YoureAt';
@@ -428,6 +429,19 @@ export default function Home() {
       )}
       <YoureAt />
       <FromPhotos />
+
+      {/* Import from Beli: a screen recording of your list, read on the phone (app/import-beli). */}
+      {canImportBeli && view.been.length < 100 && (
+        <Pressable
+          onPress={() => router.push('/import-beli')}
+          style={({ pressed }) => [styles.recap, { backgroundColor: p.fill, opacity: pressed ? 0.85 : 1 }]}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.recapKicker, { color: p.ink2 }]}>From Beli</Text>
+          <Text style={[styles.recapTitle, { color: p.ink }]}>Bring your list with you</Text>
+          <Text style={[styles.recapSub, { color: p.ink2 }]}>Record your screen as you scroll it. Your scores come too.</Text>
+        </Pressable>
+      )}
 
       {/* Places friends sent you, and the ones you sent that they went to. */}
       <SentToYou />

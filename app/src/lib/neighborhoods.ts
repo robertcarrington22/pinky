@@ -95,7 +95,7 @@ export function neighborhoodAt(coord: LatLng, maxM = 400): Neighborhood | undefi
 }
 
 // Where a borough's name sits when you can see the whole city.
-const BOROUGH_CENTERS: Record<Neighborhood['borough'], LatLng> = {
+export const BOROUGH_CENTERS: Record<Neighborhood['borough'], LatLng> = {
   Manhattan: { latitude: 40.7685, longitude: -73.9772 },
   Brooklyn: { latitude: 40.6501, longitude: -73.9496 },
   Queens: { latitude: 40.7282, longitude: -73.7949 },

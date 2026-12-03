@@ -232,6 +232,46 @@ export const api = {
     return placeId;
   },
 
+  /**
+   * Import from Beli in the demo (live imports go through `import_visits`, then a refresh): many
+   * places at once, with no visit date (Beli doesn't say when), and a place already on your map
+   * stays as it is. Returns how many were added.
+   */
+  importLocal(items: { name: string; category: Category; kind?: Kind; coord: LatLng; address?: string; placeId?: string; score: number | null }[]): number {
+    const s = state;
+    const places = new Map(s.places);
+    let visits = s.visits;
+    let added = 0;
+    for (const it of items) {
+      let placeId = it.placeId && places.has(it.placeId) ? it.placeId : undefined;
+      if (!placeId) {
+        const same = [...places.values()].find((p) => p.name.toLowerCase() === it.name.toLowerCase() && Math.abs(p.coord.latitude - it.coord.latitude) < 0.001 && Math.abs(p.coord.longitude - it.coord.longitude) < 0.001);
+        placeId = same?.id;
+      }
+      if (!placeId) {
+        placeId = uid('p');
+        places.set(placeId, { id: placeId, name: it.name, category: it.category, kind: fitKind(it.kind, it.name, it.category), coord: it.coord, address: it.address, neighborhoodId: neighborhoodAt(it.coord)?.id ?? 'unknown' });
+      }
+      if (visits.some((v) => v.userId === s.meId && v.placeId === placeId)) continue;
+      const been = it.score !== null;
+      visits = upsertVisit(visits, {
+        userId: s.meId,
+        placeId,
+        status: been ? 'been' : 'want',
+        score: been ? clampScore(it.score!) : null,
+        visitCount: been ? 1 : 0,
+        firstVisitedOn: null,
+        updatedAt: new Date().toISOString(),
+        listedOn: null,
+        checkedOffOn: null,
+        onlyMe: false,
+      });
+      added += 1;
+    }
+    commit({ ...s, places, visits });
+    return added;
+  },
+
   rescore(placeId: string, score: number) {
     const s = state;
     const prev = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
