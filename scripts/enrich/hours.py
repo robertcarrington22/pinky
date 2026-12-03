@@ -91,6 +91,9 @@ def parse_osm(s: str | None) -> dict | None:
         return {d: [["00:00", "24:00"]] for d in DAYS}
     week = _empty()
     seen = set()
+    # "Mo 11:00-23:00, Tu 11:00-23:00" (JSON-LD written like OSM, with commas): a comma right after a
+    # time and before a day starts a new rule. "Mo,We 10:00-12:00" (a day list) is left alone.
+    s = re.sub(r"(?<=\d)\s*,\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su)\b)", "; ", s)
     for rule in re.split(r"\s*;\s*|\s*\|\|\s*", s):
         rule = rule.strip().strip('"')
         if not rule or MONTHS.search(rule) or re.search(r"\bPH\b|\bSH\b|\[", rule):
@@ -196,4 +199,7 @@ if __name__ == "__main__":
     assert parse_ld({"openingHours": ["Mo-Th 17:00-22:00", "Fr-Sa 17:00-23:00"]})["sat"] == [["17:00", "23:00"]]
     assert parse_ld({"openingHours": "Monday - Friday: 11am - 10pm, Saturday: 5pm-11pm"})["sat"] == [["17:00", "23:00"]]
     assert parse_text("Tue-Sun 5-11pm")["fri"] == [["17:00", "23:00"]]
+    via = parse_ld({"openingHours": "Mo 11:00-23:00, Tu 11:00-23:00, We 11:00-23:00, Sa 10:00-23:00, Su 10:00-23:00"})
+    assert via["mon"] == [["11:00", "23:00"]] and via["sun"] == [["10:00", "23:00"]] and via["thu"] == []
+    assert parse_osm("Mo,We 10:00-12:00")["wed"] == [["10:00", "12:00"]]
     print("hours ok")

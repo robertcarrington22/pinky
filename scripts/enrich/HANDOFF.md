@@ -84,6 +84,22 @@ Robert's review of the first pass (Dec 3, Via Carota): *"think about photos, bar
 - **Propose to Robert (needs his yes): a pixel check.** File names and alt text can't tell a plated dish from prep: "ChocolateMousse" can be a mixing bowl, "Scallops" raw on ice, and alts are often wrong ("iced tea with lemon" on a red cocktail). That is the main reason to look at pixels. A check would read each candidate image once (one fetch per photo, same politeness rules; the raw store holds only the one cover per site) and tell plated vs raw/prep, blur, clutter, faces (drop), flat graphics, and a logo's dominant colour for the badge tint. The scripts are stdlib only, so it also means adding an image library (Pillow) or a vision model. Nothing pixel-level runs until he says yes.
 - `poi_details` has no photo columns yet; adding them is a new migration and needs his yes.
 
+## Card data gates (`summarize.py`, Dec 3 card audit)
+
+Robert: places with thin or bad data never show made-up or poor data, but "one small addition to the card makes a huge difference", so the site test is lenient.
+- `site_trust()` → `website_trust {ok, chain, shared, why, drop}`. The whole site is dropped (no `website`, nothing from it) only when it doesn't load, is parked/platform/directory (`NOT_VENUE`)/login page, lands on a 404, is hijacked (`SPAM`), or is plainly another business (name not in title, site name, domain or page text AND none of the place's phones on the page). Weak spots drop one piece (`drop`): error/placeholder text or a chain (5+ spots on one host) → no quote; another city or state → no quote, hours or phone; a site shared by 2+ spots → no site hours or phone. Site-builder subdomains (`BUILDER`) are one venue each.
+- `quote`: trusted site only, never Wikidata; 40–300 chars cut at a sentence end; no ordering/SEO boilerplate (`BOILER`).
+- `hours`: only if `hours_ok()` (7 days, ≤3 spans, no repeats or overlaps, open != close); else none, never "Hours unknown". hours.py now splits "Mo 11:00-23:00, Tu …" (Via Carota's 7 Monday spans).
+- `phone`: venue site, directory or OSM; never DOHMH (can be an owner's cell). `liquor`: only a positive SLA match (no inferred "none").
+- `facts` ("Good to know"): sentences with a source; SLA, Dining Out, "Here since", LPC building/district (architect cleaned), price, health inspection last.
+- City facts live in `CITY` (summarize.py); listed in docs/DESIGN.md "Beyond New York" is still to do.
+- Tier 3 on Dec 3 data: 99% list a site, 50% load, 90% of those used (45% of all); of used sites 34% site photo, 36% quote, 26% hours, 11% booking, 44% menu. Facts on 42% of tier 3. Scratch tools: measure_gates.py, trygates.py.
+
+## Mission widened (Robert via Pinky Project, Dec 3)
+
+"Get as much data as it can possibly get about each place … never be satisfied … think about alternate sources." Unlocks: the pixel check (one fetch per candidate photo, Pillow or a vision model), new dependencies, deeper crawls (sitemaps, menu/about pages), new sources, re-runs. Legal lines unchanged (rules below). Candidates: Overture and FSQ OS Places, Mapillary (CC-BY-SA storefronts), Commons geosearch, Wayback availability/CDX for dead sites (mark archived + date), Common Crawl, more Open Data (DCWP, PLUTO year built, SLA license dates), Wikidata facts, menus with prices ("Mains about $25–40"), booking widget links. Decided: score = average of a person's scored visits (app); keep `COVER_ORDER`.
+- **Pending request: Michelin** `michelin {award: 3_stars|2_stars|1_star|bib_gourmand, guide_year, url, source}` from guide.michelin.com's current NYC lists, only if robots.txt allows, 1 req/s, matched by name + address/phone, link only. Not started: check robots.txt first and tell Pinky Project if it disallows.
+
 ## Rules (from Robert; non-negotiable)
 
 - **Legal sources only:** NYC Open Data, Wikidata/Wikipedia/Commons (credit and license kept), OpenStreetMap (ODbL), and each venue's **own** website. **Never** fetch Google, Yelp, Instagram, TikTok, Facebook, Resy, OpenTable, Tock or other platforms; record their links and IDs only (`NO_FETCH`). Never get around blocks, logins or CAPTCHAs.
