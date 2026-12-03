@@ -3,9 +3,7 @@
 // thing you wrote brought back, your diary (filter it by neighborhood or kind), the
 // neighborhoods at the edges of your map, and last, a Pinky+ plan for right now (locked
 // until you subscribe). Every section hides when it has nothing to say. Empty map: one clear way to start, then your friends' feed and To try. Logic: lib/home.ts.
-import * as Application from 'expo-application';
 import { BlurView } from 'expo-blur';
-import Constants from 'expo-constants';
 import * as Location from 'expo-location';
 import { router, useScrollToTop } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -22,11 +20,11 @@ import { shareInvite } from '@/data/invite';
 import { PAYWALL_ON, PLUS_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
 import { FromPhotos } from '@/features/home/FromPhotos';
-import { canImportBeli } from '@/features/import/beliImport';
 import { PlaceSheet, showPlace } from '@/features/home/PlaceSheet';
 import { SentToYou } from '@/features/home/SentToYou';
 import { YoureAt } from '@/features/home/YoureAt';
 import { openOnMap } from '@/features/map/openOnMap';
+import { YouMenu } from '@/features/menu/YouMenu';
 import { Paywall } from '@/features/plus/Paywall';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { CITY } from '@/lib/city';
@@ -300,6 +298,8 @@ export default function Home() {
   const p = usePalette();
   const scrollRef = useRef<ScrollView>(null);
   useScrollToTop(scrollRef);
+  // The ⋯ menu: you, From Beli, invite, settings, help (features/menu/YouMenu).
+  const [menu, setMenu] = useState(false);
   const { active: plusActive } = usePlus();
   const insets = useSafeAreaInsets();
   const bottom = useTabBarHeight();
@@ -399,9 +399,22 @@ export default function Home() {
   return (
     <>
     <PlaceSheet />
+    <YouMenu visible={menu} onClose={() => setMenu(false)} />
     {/* Tap Home again to come back to the top (useScrollToTop). */}
     <ScrollView ref={scrollRef} style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: insets.top + 18, paddingBottom: bottom + 36 }}>
       <View style={styles.head}>
+        <View style={styles.topLine}>
+          <Postmark>{now.toLocaleDateString('en-US', { weekday: 'long' }) + ' · ' + now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</Postmark>
+          <Pressable
+            onPress={() => setMenu(true)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="More: you, From Beli, invite, settings and help"
+            style={({ pressed }) => [styles.dots, { backgroundColor: p.fill, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Icon name="dots-horizontal" size={20} color={p.ink} />
+          </Pressable>
+        </View>
         <Text style={[styles.title, { color: p.ink }]}>{empty ? 'Your New York' : greeting(now, hood ?? null)}</Text>
         {!empty && (
           <Text style={[styles.lede, { color: p.ink2 }]}>
@@ -429,19 +442,6 @@ export default function Home() {
       )}
       <YoureAt />
       <FromPhotos />
-
-      {/* Import from Beli: a screen recording of your list, read on the phone (app/import-beli). */}
-      {canImportBeli && view.been.length < 100 && (
-        <Pressable
-          onPress={() => router.push('/import-beli')}
-          style={({ pressed }) => [styles.recap, { backgroundColor: p.fill, opacity: pressed ? 0.85 : 1 }]}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.recapKicker, { color: p.ink2 }]}>From Beli</Text>
-          <Text style={[styles.recapTitle, { color: p.ink }]}>Bring your list with you</Text>
-          <Text style={[styles.recapSub, { color: p.ink2 }]}>Record your screen as you scroll it. Your scores come too.</Text>
-        </Pressable>
-      )}
 
       {/* Places friends sent you, and the ones you sent that they went to. */}
       <SentToYou />
@@ -663,18 +663,9 @@ export default function Home() {
           {PLUS_ON && <PlanCard ask={ask} />}
         </>
       )}
-      {/* Which build this is, so a TestFlight install can be told from the last one. */}
-      <Text style={[styles.version, { color: p.ink3 }]}>{appVersion()}</Text>
     </ScrollView>
     </>
   );
-}
-
-/** "Pinky 1.0.0 (7)" on a phone; the web preview has no build number. */
-function appVersion(): string {
-  const v = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '';
-  const b = Application.nativeBuildVersion;
-  return `Pinky ${v}${b ? ` (${b})` : ''}`;
 }
 
 function Chip({ on, label, count, onPress }: { on: boolean; label: string; count?: number; onPress: () => void }) {
@@ -714,7 +705,8 @@ const styles = StyleSheet.create({
   faces: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
   face: { borderWidth: 1.5, borderRadius: 12 },
   facesText: { fontSize: 12.5, marginLeft: 8 },
-  version: { textAlign: 'center', fontSize: 12, marginTop: 36 },
+  topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  dots: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   empty: { paddingHorizontal: 20 },
   emptyTitle: { ...fonts.display, fontSize: 36, lineHeight: 40, letterSpacing: -1.2, marginTop: -2 },
   emptyBody: { fontSize: 16.5, lineHeight: 23, marginTop: 12 },
