@@ -37,6 +37,7 @@ export → opendata → wikidata → commons → osm → web → summarize → c
   - **Shared image CDNs** (squarespace-cdn, wixstatic, cloudfront, shopify, wp.com, cloudinary, imgix, bentobox, webflow, amazonaws, wsimg...: the `CDN` regex). They were serialized one at a time across all workers by the per-host lock. Now they get a semaphore of 6 and no gap. Venue hosts keep the 1 lock and the 1 s gap.
   - `TIMEOUT` went from 10 to 6 s, so dead and stalled sites give their worker back sooner.
   - **"Middle out" compression:** zlib now runs on the worker threads (`_keep`), and zlib releases the GIL. The main thread only writes, and the raw DB has `synchronous=normal`, so there is no fsync per site.
+- **Restarted 15:39 Dec 3** with 128 workers, detached, 22,459 sites to go. The first 30 s ran at 1,618/min, but those were mostly retries of sites that failed before. A hand check of 10 "timeout" sites with a 20 s timeout found 9 really dead (Cloudflare 522, hanging hosts, broken TLS) and 1 that answered, so the 6 s timeout is not hiding live sites. The steady rate on fresh sites was not yet measured at handoff: read it from the log. Timed-out and errored sites are retried on every run.
 - To check the run: `python scripts/enrich/status.py` (process, progress, rate, statuses, store sizes), or `Get-Content scripts/enrich/out/web-v2.log -Tail 3`.
 
 ### Stop and restart (safe at any time; finished sites are saved)
