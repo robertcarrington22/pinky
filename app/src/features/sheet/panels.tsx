@@ -621,23 +621,27 @@ function UnderstoodResults({
     if (!w) return 0;
     return (q.when === 'now' ? hoursAt(w, now).open : openLate(w, now.day)) ? 2 : -1;
   };
+  const said = (pl: Place) => !text || pl.name.toLowerCase().includes(text) || myWords(pl.id).includes(text);
+  // Once a kind of place is understood, leftover words ("spicy") only put matches first: they're
+  // rarely in a name, and requiring them would leave nothing.
   const keep = (pl: Place) =>
     (!q.type || fitsType(q.type, pl, details.get(pl.id)?.detail)) &&
     inHood(pl) &&
-    (!text || pl.name.toLowerCase().includes(text) || myWords(pl.id).includes(text)) &&
+    (!!q.type || said(pl)) &&
     whenFit(details.get(pl.id)?.hours) >= 0;
+  const first = (a: Place, b: Place) => Number(said(b)) - Number(said(a));
   // Yours (been or on your list; with a friend named, only where they went too), then the rest.
   const yours = candidates
     .filter((pl) => mine.has(pl.id) && (!q.person || theirs.has(pl.id)))
     .filter(keep)
-    .sort((a, b) => whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || (mine.get(b.id)?.score ?? -1) - (mine.get(a.id)?.score ?? -1));
+    .sort((a, b) => first(a, b) || whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || (mine.get(b.id)?.score ?? -1) - (mine.get(a.id)?.score ?? -1));
   const loved = candidates
     .filter((pl) => !mine.has(pl.id) && theirs.has(pl.id))
     .filter(keep)
-    .sort((a, b) => whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || theirs.get(b.id)!.score - theirs.get(a.id)!.score);
+    .sort((a, b) => first(a, b) || whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || theirs.get(b.id)!.score - theirs.get(a.id)!.score);
 
   // The city: not when you asked about a friend (that's about their map).
-  const city = useDirectorySearch(q.person ? null : { text: q.text, type: q.type, near: q.hood?.center ?? near, radiusM: q.hood ? 1300 : 3000 });
+  const city = useDirectorySearch(q.person ? null : { text: q.type ? '' : q.text, type: q.type, near: q.hood?.center ?? near, radiusM: q.hood ? 1300 : 3000 });
   const shownIds = [...yours, ...loved];
   const cityHits = withoutMine(city.results, shownIds)
     .filter((h) => whenFit(h.hours) >= 0)

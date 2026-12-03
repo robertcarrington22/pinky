@@ -4,7 +4,9 @@
 // understood piece becomes a tag you can tap off. Pure, so it's tested; panels.tsx filters with it
 // and the directory RPC (search_directory) gets the type and the spot.
 //
-// There's no price yet (no free source has it), so "cheap" isn't read as a filter.
+// There's no price yet (no free source has it), so "cheap" isn't read as a filter; price words are
+// set aside so they don't count as part of a name. One typo per word is forgiven in words of 4+
+// letters ("open plate" is "open late", "raman" is ramen).
 import type { Category } from './types.ts';
 
 export type QueryType = { label: string; details: string[]; words: string[]; category?: Category };
@@ -107,11 +109,68 @@ function findPhrase(q: string, phrase: string): [number, number] | null {
   return m ? [m.index + m[1].length, m.index + m[0].length] : null;
 }
 
+/** One typo apart: a letter added, dropped, changed, or two swapped. Only for words of 4+
+ *  letters, so short words ("bar", "mo") never drift into each other. */
+export function oneTypo(typed: string, word: string): boolean {
+  if (typed === word) return true;
+  if (typed.length < 4 || word.length < 4 || Math.abs(typed.length - word.length) > 1) return false;
+  if (typed.length === word.length) {
+    const diff = [...typed].map((ch, i) => (ch === word[i] ? -1 : i)).filter((i) => i >= 0);
+    if (diff.length === 1) return true;
+    return diff.length === 2 && diff[1] === diff[0] + 1 && typed[diff[0]] === word[diff[1]] && typed[diff[1]] === word[diff[0]];
+  }
+  const [long, short] = typed.length > word.length ? [typed, word] : [word, typed];
+  for (let i = 0; i < long.length; i++) if (long.slice(0, i) + long.slice(i + 1) === short) return true;
+  return false;
+}
+
+/** Like findPhrase, forgiving one typo in each word ("open plate" finds "open late"). */
+function findLoose(q: string, phrase: string): [number, number] | null {
+  const want = fold(phrase).split(' ').filter(Boolean);
+  if (!want.length || !q) return null;
+  const words: { w: string; start: number; end: number }[] = [];
+  for (const m of q.matchAll(/[^ ]+/g)) words.push({ w: m[0].replace(/'s$/, ''), start: m.index!, end: m.index! + m[0].length });
+  for (let i = 0; i + want.length <= words.length; i++) {
+    if (want.every((w, j) => oneTypo(words[i + j].w, w))) return [words[i].start, words[i + want.length - 1].end];
+  }
+  return null;
+}
+
+/** The best of several phrases in the query: whole-word matches first, then one typo away;
+ *  among those, the one covering the most words ("open late" over "open"). */
+function findBest<T>(q: string, options: { phrase: string; item: T }[], loose: boolean): { item: T; span: [number, number] } | null {
+  const pick = (find: (q: string, p: string) => [number, number] | null) => {
+    let best: { item: T; span: [number, number]; words: number; len: number } | null = null;
+    for (const o of options) {
+      const span = find(q, o.phrase);
+      const words = fold(o.phrase).split(' ').length;
+      const longer = best && (words > best.words || (words === best.words && o.phrase.length > best.len));
+      if (span && (!best || longer)) best = { item: o.item, span, words, len: o.phrase.length };
+    }
+    return best;
+  };
+  const exact = pick(findPhrase);
+  const typo = loose ? pick(findLoose) : null;
+  // A longer phrase one typo away beats a shorter exact one: "open plate" is "open late", not "open".
+  return typo && (!exact || typo.words > exact.words) ? typo : exact;
+}
+
+// Price words: Pinky doesn't know prices yet (no free source has them), so "cheap" is understood
+// and set aside, never matched against names, which would leave nothing.
+const PRICE = /(^| )(cheap|cheaper|cheapest|affordable|inexpensive|budget|expensive|pricey|fancy|splurge|upscale|(under|below|less than) \d+( dollars| bucks)?)(?= |$)/g;
+
 /**
  * Read a search. `hoods` and `people` are what to look for by name (neighborhoods; your friends);
  * they come back as given. Longest phrases win ("east village" before "village").
  */
 export function parseQuery<H extends { name: string }, P extends { name: string }>(raw: string, opts: { hoods: H[]; people: P[] }): Query<H, P> {
+  // Typos are forgiven only once something was understood exactly: "cheap ramen east village open
+  // plate" is a thought, but "kings county imperial" is a name, not a typo of Wings.
+  const strict = read(raw, opts, false);
+  return strict.tags.length ? read(raw, opts, true) : strict;
+}
+
+function read<H extends { name: string }, P extends { name: string }>(raw: string, opts: { hoods: H[]; people: P[] }, loose: boolean): Query<H, P> {
   let q = fold(raw);
   const out: Query<H, P> = { text: '', tags: [] };
   const take = (span: [number, number]) => {
@@ -120,22 +179,22 @@ export function parseQuery<H extends { name: string }, P extends { name: string 
     return phrase;
   };
 
-  for (const w of WHEN) {
-    const hit = w.says.map((s) => [s, findPhrase(q, s)] as const).find(([, sp]) => sp);
-    if (hit && hit[1]) {
-      out.when = w.when;
-      out.tags.push({ kind: 'when', label: w.label, phrase: take(hit[1]) });
-      break;
-    }
+  q = q.replace(PRICE, ' ').replace(/\s+/g, ' ').trim();
+
+  const when = findBest(q, WHEN.flatMap((w) => w.says.map((phrase) => ({ phrase, item: w }))), loose);
+  if (when) {
+    out.when = when.item.when;
+    out.tags.push({ kind: 'when', label: when.item.label, phrase: take(when.span) });
   }
 
-  const hood = [...opts.hoods]
-    .sort((a, b) => b.name.length - a.name.length)
-    .map((h) => [h, findPhrase(q, h.name)] as const)
-    .find(([h, sp]) => sp && fold(h.name).length >= 4);
+  const hood = findBest(
+    q,
+    opts.hoods.filter((h) => fold(h.name).length >= 4).map((h) => ({ phrase: h.name, item: h })),
+    loose,
+  );
   if (hood) {
-    out.hood = hood[0];
-    out.tags.push({ kind: 'hood', label: hood[0].name, phrase: take(hood[1]!) });
+    out.hood = hood.item;
+    out.tags.push({ kind: 'hood', label: hood.item.name, phrase: take(hood.span) });
   }
 
   const person = opts.people.map((p) => [p, findPhrase(q, p.name)] as const).find(([, sp]) => sp);
@@ -144,18 +203,19 @@ export function parseQuery<H extends { name: string }, P extends { name: string 
     out.tags.push({ kind: 'person', label: person[0].name, phrase: take(person[1]!) });
   }
 
-  const says = TYPES.flatMap((t) => t.says.map((s) => ({ s, t }))).sort((a, b) => b.s.length - a.s.length);
-  const typeHit = says.map(({ s, t }) => [t, findPhrase(q, s)] as const).find(([, sp]) => sp);
-  if (typeHit) {
-    const t = typeHit[0];
+  // Kinds, then cuisines, exact before one typo away: "wings" is Wings, not a typo of "wine".
+  const kinds = TYPES.flatMap((t) => t.says.map((phrase) => ({ phrase, item: { kind: t } })));
+  const cuisines = CUISINES.map((c) => ({ phrase: c, item: { cuisine: c } }));
+  const type =
+    findBest(q, kinds, false) ?? findBest(q, cuisines, false) ?? findBest(q, kinds, loose) ?? findBest(q, cuisines, loose);
+  if (type && 'kind' in type.item) {
+    const t = type.item.kind;
     out.type = { label: t.label, details: t.details ?? [], words: t.words ?? t.says.filter((w) => !w.includes(' ')), category: t.category };
-    out.tags.push({ kind: 'type', label: t.label, phrase: take(typeHit[1]!) });
-  } else {
-    const cuisine = [...CUISINES].sort((a, b) => b.length - a.length).map((c) => [c, findPhrase(q, c)] as const).find(([, sp]) => sp);
-    if (cuisine) {
-      out.type = { label: cuisine[0], details: [cuisine[0]], words: [cuisine[0].toLowerCase()] };
-      out.tags.push({ kind: 'type', label: cuisine[0], phrase: take(cuisine[1]!) });
-    }
+    out.tags.push({ kind: 'type', label: t.label, phrase: take(type.span) });
+  } else if (type && 'cuisine' in type.item) {
+    const c = type.item.cuisine;
+    out.type = { label: c, details: [c], words: [c.toLowerCase()] };
+    out.tags.push({ kind: 'type', label: c, phrase: take(type.span) });
   }
 
   out.text = q
