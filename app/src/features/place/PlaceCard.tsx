@@ -41,8 +41,10 @@ const success = () => {
   if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 };
 
-/** A plain pill: icon and word (or just the icon, round). `active` fills it in ink. */
-function Action({ icon, label, onPress, active, iconOnly }: { icon: IconName; label: string; onPress: () => void; active?: boolean; iconOnly?: boolean }) {
+/** One of the card's four actions: an equal-width tile, icon over a short word, so the row
+ *  always fits on one line at any phone width (pills wrapped, leaving Share alone on a second
+ *  row at 375 px). `active` fills it in ink. */
+function Action({ icon, label, onPress, active }: { icon: IconName; label: string; onPress: () => void; active?: boolean }) {
   const p = usePalette();
   return (
     <Pressable
@@ -51,15 +53,24 @@ function Action({ icon, label, onPress, active, iconOnly }: { icon: IconName; la
       accessibilityLabel={label}
       style={({ pressed }) => [
         styles.action,
-        iconOnly && styles.actionRound,
-        active ? { backgroundColor: p.ink } : { borderColor: p.hairline, borderWidth: StyleSheet.hairlineWidth },
+        active ? { backgroundColor: p.ink } : { backgroundColor: p.fill },
         { opacity: pressed ? 0.6 : 1 },
       ]}
     >
-      <Icon name={icon} size={17} color={active ? p.bg : p.ink} />
-      {!iconOnly && <Text style={[styles.actionLabel, { color: active ? p.bg : p.ink }]}>{label}</Text>}
+      <Icon name={icon} size={19} color={active ? p.bg : p.ink} />
+      <Text style={[styles.actionLabel, { color: active ? p.bg : p.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+        {label}
+      </Text>
     </Pressable>
   );
+}
+
+/** Long names step down in size instead of being cut off: the name is the one line on the
+ *  card you must be able to read whole. Shorter names keep the big headline. */
+function nameStyle(name: string) {
+  const size = name.length <= 16 ? 36 : name.length <= 28 ? 31 : 27;
+  // 1.16: Hedvig's serif runs tall, and a tighter line shaves descenders off the last line on iOS.
+  return { fontSize: size, lineHeight: Math.round(size * 1.16), letterSpacing: -size * 0.03 };
 }
 
 /** "Ramen" is in the top line; this is the rest, quietly: hours, a few facts, and how to reach it. */
@@ -155,7 +166,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
     <View>
       <View style={styles.head}>
         <View style={styles.headTop}>
-          <Text style={[styles.kind, { color: p.ink2 }]} numberOfLines={1}>
+          <Text style={[styles.kind, { color: p.ink2 }]} numberOfLines={2}>
             {details?.detail ?? kindLabel(place.kind, place.category, categoryLabel)}
             {hood ? ` · ${hood.name}` : ''}
           </Text>
@@ -163,7 +174,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         </View>
         <View style={styles.titleRow}>
           <View style={{ flex: 1 }}>
-            <Animated.Text entering={FadeInDown.duration(300)} style={[styles.name, { color: p.ink }]} numberOfLines={3}>
+            <Animated.Text entering={FadeInDown.duration(300)} style={[styles.name, nameStyle(place.name), { color: p.ink }]}>
               {place.name}
             </Animated.Text>
             {place.address ? <Text style={[styles.address, { color: p.ink3 }]}>{place.address}</Text> : null}
@@ -219,7 +230,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         {sentBy && (
           <View style={styles.sentBy}>
             <Avatar person={sentBy.other} size={22} glow={false} />
-            <Text style={[styles.wentText, { color: p.ink2 }]} numberOfLines={3}>
+            <Text style={[styles.wentText, { color: p.ink2 }]}>
               {sentBy.other.name} sent you this{sentBy.message ? `: “${sentBy.message}”` : '.'}
             </Text>
           </View>
@@ -303,7 +314,7 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
                 </View>
               ))}
             </View>
-            <Text style={[styles.checkedSub, { color: p.ink2 }]} numberOfLines={1}>
+            <Text style={[styles.checkedSub, { color: p.ink2 }]} numberOfLines={2}>
               {alsoListed.length === 1
                 ? `On ${alsoListed[0].name}’s list too`
                 : alsoListed.length === 2
@@ -340,18 +351,18 @@ export function PlaceCard({ s, placeId, onClose }: { s: State; placeId: string; 
         ) : (
           <Action
             icon={mine?.status === 'want' ? 'bookmark' : 'bookmark-outline'}
-            label={mine?.status === 'want' ? 'On your list' : 'Add to your list'}
+            label={mine?.status === 'want' ? 'Saved' : 'Save'} // the postmark above reads "Saved Sep 2"
             active={mine?.status === 'want'}
             onPress={() => (mine?.status === 'want' ? removeWithUndo(placeId, place.name) : api.wantToGo(placeId))}
           />
         )}
         <Action icon="send-outline" label="Send" onPress={() => setSending((v) => !v)} active={sending} />
         <Action icon="directions" label="Directions" onPress={directions} />
-        <Action icon="export-variant" label="Share" onPress={share} iconOnly />
+        <Action icon="export-variant" label="Share" onPress={share} />
       </View>
       {sending && <SendPlace s={s} placeId={placeId} />}
       {sentOut.length > 0 && (
-        <Text style={[styles.sentOut, { color: p.ink3 }]} numberOfLines={2}>
+        <Text style={[styles.sentOut, { color: p.ink3 }]}>
           You sent it to {names(sentOut.map((x) => x.other.name))}
           {sentOut.some((x) => x.score !== null) ? ` · ${sentOut.filter((x) => x.score !== null).map((x) => `${x.other.name} gave it ${formatScore(x.score!)}`).join(', ')}` : ''}
         </Text>
@@ -446,24 +457,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  kind: { flex: 1, fontSize: 14, fontWeight: '500' },
+  kind: { flex: 1, fontSize: 13.5, lineHeight: 18 },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
     marginTop: 6,
   },
-  name: { ...fonts.display, fontSize: 36, lineHeight: 39, letterSpacing: -1.1 },
-  address: { fontSize: 14, marginTop: 4 },
-  scoreCol: { alignItems: 'flex-end', marginTop: -6 },
+  name: { ...fonts.display },
+  address: { fontSize: 13.5, lineHeight: 18, marginTop: 6 },
+  // The score keeps its own column, sized so "8.7" or "10" leaves the name most of the width.
+  scoreCol: { alignItems: 'flex-end', marginTop: -4, flexShrink: 0 },
   bigScore: {
     ...fonts.display,
-    fontSize: 70,
-    lineHeight: 70,
-    letterSpacing: -3.5,
+    fontSize: 60,
+    lineHeight: 74, // the serif's full height, so iOS doesn't clip the tops of the digits
+    letterSpacing: -2.5,
     fontVariant: ['tabular-nums'],
   },
-  word: { fontSize: 13.5, fontWeight: '500', marginTop: -2 },
+  word: { fontSize: 13, marginTop: -8 },
   visits: { marginTop: 10, marginBottom: 2 },
   went: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   faces: { flexDirection: 'row' },
@@ -485,21 +497,20 @@ const styles = StyleSheet.create({
   arrivedText: { flex: 1, fontSize: 15.5, fontWeight: '600' },
   actions: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
     paddingHorizontal: 16,
     marginTop: 16,
   },
-  actionRound: { width: 36, paddingHorizontal: 0, justifyContent: 'center' },
   action: {
-    flexDirection: 'row',
+    flex: 1,
     alignItems: 'center',
-    gap: 6,
-    height: 36,
-    paddingHorizontal: 13,
-    borderRadius: radius.pill,
+    justifyContent: 'center',
+    gap: 4,
+    height: 58,
+    paddingHorizontal: 2,
+    borderRadius: radius.sm,
   },
-  actionLabel: { fontSize: 14.5, fontWeight: '600' },
+  actionLabel: { fontSize: 12, letterSpacing: -0.1 },
   compose: {
     marginHorizontal: 16,
     borderRadius: radius.md,
