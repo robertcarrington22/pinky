@@ -91,7 +91,7 @@ Robert: places with thin or bad data never show made-up or poor data, but "one s
 - `quote`: trusted site only, never Wikidata; 40–300 chars cut at a sentence end; no ordering/SEO boilerplate (`BOILER`).
 - `hours`: only if `hours_ok()` (7 days, ≤3 spans, no repeats or overlaps, open != close); else none, never "Hours unknown". hours.py now splits "Mo 11:00-23:00, Tu …" (Via Carota's 7 Monday spans).
 - `phone`: venue site, directory or OSM; never DOHMH (can be an owner's cell). `liquor`: only a positive SLA match (no inferred "none").
-- `facts` ("Good to know"): sentences with a source; SLA, Dining Out, "Here since", LPC building/district (architect cleaned), price, health inspection last.
+- `facts` ("Good to know"): sentences with a source; SLA, Dining Out, "Here since", LPC building/district (architect cleaned), price. The health inspection comes last with `small_print: true` (plus grade, month, credit "NYC Health"): Robert moved it out of Good to know into the card's small print, beside the sources.
 - City facts live in `CITY` (summarize.py); listed in docs/DESIGN.md "Beyond New York" is still to do.
 - Tier 3 on Dec 3 data: 99% list a site, 50% load, 90% of those used (45% of all); of used sites 34% site photo, 36% quote, 26% hours, 11% booking, 44% menu. Facts on 42% of tier 3. Scratch tools: measure_gates.py, trygates.py.
 

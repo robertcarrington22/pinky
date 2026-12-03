@@ -268,7 +268,8 @@ NO_ARCHITECT = re.compile(r"not determined|unknown|\(or\)|\?|attributed|various|
 def good_to_know(s: dict, src: dict, b, dining_types: set[str], osm: dict | None, landmark_kinds: dict) -> list[dict]:
     """Plain sentences that answer a question you'd ask before going, each from a named source.
     Robert (Dec 3) replaced the keyword chips ("Grade A", "Full bar", "Built 1889") with these.
-    Nothing true of almost every place; the health inspection always last."""
+    Nothing true of almost every place. The health inspection comes last, marked small_print: the
+    card shows it in the small print with the sources, not as a Good to know line."""
     out = []
     if s.get("category") in ("food", "bar", "coffee", "music", "view"):
         if s.get("liquor") == "full_bar":
@@ -315,7 +316,9 @@ def good_to_know(s: dict, src: dict, b, dining_types: set[str], osm: dict | None
     hg = s.get("health_grade")
     if hg and re.match(r"\d{4}-\d{2}", str(hg.get("date") or "")):
         yy, mm = hg["date"][:4], int(hg["date"][5:7])
-        out.append({"text": f"Health inspection: {hg['grade']} · {MONTH[mm - 1]} {yy}", "source": "dohmh"})
+        # Not a Good to know line (Robert, Dec 3): the card's small print, beside the sources.
+        out.append({"text": f"Health inspection: {hg['grade']} · {MONTH[mm - 1]} {yy}", "source": "dohmh",
+                    "small_print": True, "grade": hg["grade"], "month": f"{yy}-{mm:02d}", "credit": "NYC Health"})
     return out
 
 
@@ -815,7 +818,7 @@ def flat(s: dict) -> dict:
             v = ("ok" + (" (chain)" if v.get("chain") else "") + "".join(f"; no {k}" for k in v.get("drop") or {})
                  if v.get("ok") else "no: " + "; ".join(v.get("why") or []))
         elif isinstance(v, list) and f == "facts":
-            v = " | ".join(x["text"] for x in v)
+            v = " | ".join(x["text"] + (" (small print)" if x.get("small_print") else "") for x in v)
         elif isinstance(v, list) and f in ("photo_strip", "logos"):
             v = " ".join(j["url"] for j in v)
         elif isinstance(v, (dict, list)):
