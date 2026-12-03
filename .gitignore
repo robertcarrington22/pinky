@@ -18,3 +18,10 @@ scripts/osm/out/
 scripts/overture/out/
 scripts/overture/.loader_secret
 scripts/overture/extract.log
+
+# Enrichment pipeline (scripts/enrich): raw data and the one-time secrets stay local
+scripts/enrich/out/
+scripts/enrich/.venv/
+scripts/enrich/.export_secret
+scripts/enrich/.details_secret
+scripts/enrich/__pycache__/
