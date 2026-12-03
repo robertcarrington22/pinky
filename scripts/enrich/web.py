@@ -3,7 +3,8 @@
 Rules (non-negotiable):
   * robots.txt is obeyed (urllib.robotparser, cached per host; Crawl-delay honored up to 10 s).
   * User-Agent PinkyPlacesBot/0.1 (+https://pinky.expo.app/support/).
-  * At most one request at a time per host, >= 1 s apart; 12-24 global workers; 10 s timeouts;
+  * At most one request at a time per venue host, >= 1 s apart (shared image CDNs: 6 at a time,
+    no gap); up to 160 global workers (sites are distinct hosts); 6 s timeouts;
     2 MB size cap; http/https only (redirects elsewhere are refused).
   * The homepage plus up to 6 same-site pages when linked (3 menu pages, about, contact/hours,
     events/private dining), up to 2 menu PDFs and one cover image (Robert, Dec 3, 2026: "should be
@@ -47,9 +48,16 @@ from pathlib import Path
 
 from core import STOP, UA, Progress, Run, connect, done_keys, fold, host_of, jdump, log, mark, now_iso
 
-TIMEOUT = 10
+TIMEOUT = 6              # dead and stalled sites give their worker back sooner (was 10)
 MAX_BYTES = 2_000_000
-GAP = 1.0
+GAP = 1.0                # per venue site: never faster than this
+MAX_WORKERS = 160        # sites are almost all different hosts, so workers scale the run
+CDN_CONCURRENCY = 6      # parallel image fetches per shared CDN host (they serve millions of sites)
+CDN = re.compile(r"(^|\.)(squarespace-cdn\.com|wixstatic\.com|cloudfront\.net|shopify\.com|shopifycdn\.com|"
+                 r"cdn\.shopify\.com|wp\.com|cloudinary\.com|imgix\.net|googleusercontent\.com|ctfassets\.net|"
+                 r"akamaized\.net|fastly\.net|bentobox\.com|getbento\.com|webflow\.com|website-files\.com|"
+                 r"amazonaws\.com|azureedge\.net|cdninstagram\.com|toasttab\.com|popmenucloud\.com|"
+                 r"godaddysites\.com|img1\.wsimg\.com|wsimg\.com|weebly\.com|editmysite\.com|squarespace\.com)$")
 TEXT_CAP = 60_000
 PAGE_TEXT_CAP = 30_000
 MAX_BIN = 8_000_000      # PDFs and images
@@ -152,16 +160,24 @@ class HostGate:
         self._locks: dict[str, threading.Lock] = {}
         self._last: dict[str, float] = {}
         self._delay: dict[str, float] = {}
+        self._sems: dict[str, threading.BoundedSemaphore] = {}
         self._mu = threading.Lock()
 
     def lock(self, host: str) -> threading.Lock:
         with self._mu:
             return self._locks.setdefault(host, threading.Lock())
 
+    def _cdn(self, host: str) -> threading.BoundedSemaphore:
+        with self._mu:
+            return self._sems.setdefault(host, threading.BoundedSemaphore(CDN_CONCURRENCY))
+
     def set_delay(self, host: str, d: float) -> None:
         self._delay[host] = d
 
     def run(self, host: str, fn):
+        if CDN.search(host):  # shared image CDNs serve the whole web: a few at a time, no gap
+            with self._cdn(host):
+                return fn()
         with self.lock(host):
             wait_s = self._last.get(host, 0) + self._delay.get(host, GAP) - time.time()
             if wait_s > 0:
@@ -628,9 +644,10 @@ def site_status(home: Fetch, page: dict | None, orig_host: str, names: list[str]
 
 
 def _keep(res: dict, f: Fetch) -> None:
-    """Queue a fetched body for the raw store (written on the main thread in save())."""
+    """Queue a fetched body for the raw store, compressed here on the worker (zlib lets go of the
+    GIL), so the main thread only writes."""
     if f.body:
-        res["raw"].append((f.final_url or f.url, f.kind, f.status, f.ctype, f.body))
+        res["raw"].append((f.final_url or f.url, f.kind, f.status, f.ctype, len(f.body), zlib.compress(f.body, 6)))
 
 
 def _fetchable(u: str) -> bool:
@@ -777,7 +794,7 @@ def pick_places(db, args) -> list[tuple[str, str, str, int, str]]:
 
 def run(args) -> None:
     db = connect()
-    workers = max(1, min(args.workers or 16, 32))
+    workers = max(1, min(args.workers or 16, MAX_WORKERS))
     with Run(db, "web", {"tier": args.tier, "limit": args.limit, "sample": args.sample, "workers": workers,
                          "refresh_days": args.refresh_days}) as run_:
         rows = pick_places(db, args)
@@ -836,6 +853,7 @@ def raw_db():
         RAW_DB.parent.mkdir(parents=True, exist_ok=True)
         _raw = sqlite3.connect(RAW_DB, isolation_level=None)
         _raw.execute("pragma journal_mode=wal")
+        _raw.execute("pragma synchronous=normal")  # no fsync per site; WAL keeps it consistent
         _raw.execute("create table if not exists raw (url text primary key, site text, kind text, status int, "
                      "content_type text, bytes int, fetched_at text, body blob)")
         _raw.execute("create index if not exists raw_site on raw(site)")
@@ -847,9 +865,9 @@ def save(db, r: dict) -> None:
     if raws:
         rd = raw_db()
         rd.execute("begin")
-        for u, kind, status, ctype, body in raws:
+        for u, kind, status, ctype, size, packed in raws:
             rd.execute("insert or replace into raw values (?,?,?,?,?,?,?,?)",
-                       (u, r["url"], kind, status, ctype, len(body), now_iso(), zlib.compress(body, 6)))
+                       (u, r["url"], kind, status, ctype, size, now_iso(), packed))
         rd.execute("commit")
     st = r.get("site_status")
     status = "error" if st in ("error", "timeout") else "ok"  # errors and timeouts are retried on the next run
