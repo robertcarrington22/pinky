@@ -567,7 +567,15 @@ export default function MapScreen() {
         onChange={setSheetIndex}
         // Follow where the sheet is heading, not only where it lands, so the Save bar leaves as
         // soon as you let go of a swipe down.
-        onAnimate={(_, to) => setSheetIndex(to)}
+        onAnimate={(from, to) => {
+          setSheetIndex(to);
+          // Swiping a place card all the way down closes it, as the X does: the sheet comes to
+          // rest on the search field, not on a sliver of card (Robert, Dec 2, 2026). It closes
+          // on release, so the card is already gone as the sheet settles. A short drag snaps
+          // back to where it was (gorhom), and dragging between half and full never closes.
+          // Adding keeps its draft when swiped down: the X stays right there instead.
+          if (mode === 'place' && from > 0 && to === 0) closeCard();
+        }}
         enableDynamicSizing={false}
         animateOnMount={false}
         keyboardBehavior="extend"
