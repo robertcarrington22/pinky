@@ -55,6 +55,22 @@
       ],
       "cwd": "app",
       "port": 8132
+    },
+    {
+      "name": "card-variants",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8141"
+      ],
+      "cwd": "app",
+      "port": 8141,
+      "env": {
+        "EXPO_PUBLIC_MOCK": "1"
+      }
     }
   ]
 }

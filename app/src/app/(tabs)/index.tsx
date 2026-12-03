@@ -32,7 +32,7 @@ import { HoldHint, useHoldHint } from '@/features/map/HoldHint';
 import { useGlide } from '@/features/map/useGlide';
 import { MapControls, NeighborhoodTitle, PicksChip, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
-import { PlaceCard } from '@/features/place/PlaceCard';
+import { PlaceCardAny } from '@/features/place/variants';
 import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, PicksPanel, SearchResults } from '@/features/sheet/panels';
 import { SwipeBack } from '@/features/sheet/SwipeBack';
 import { nextTierZoom, type MergedBubble } from '@/lib/bubbles';
@@ -638,7 +638,7 @@ export default function MapScreen() {
               }}
             />
           )}
-          {mode === 'place' && selectedId && <PlaceCard key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
+          {mode === 'place' && selectedId && <PlaceCardAny key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
           {/* A pasted link (a TikTok, an Instagram post, a maps link): save the place it's about
               (app/save.tsx). Works until the share sheet's "Save to Pinky" ships. */}
           {mode === 'search' && /https?:\/\//i.test(query) && (
