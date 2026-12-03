@@ -504,6 +504,27 @@ It also took 20-40 seconds of tool and web round trips. The model was doing filt
 
 ---
 
+## 19. The place card: swipe to close, nothing cut off, three alternatives (Dec 2)
+
+Robert: swiping a card down should go back to the search bar, and some text gets cut off.
+
+**Swipe down closes the card.** Moving from half or full height down to the peek closes the card and brings back "Search to add a place". The X stays. *Why:* the gesture that hides the sheet already means "I'm done with this". Leaving a card stuck at peek height, then making her find the X, is a second step for the same intent. Small drags and full-to-half still keep the card, so she can't lose it by brushing it. While adding a place, a swipe keeps the draft, because closing would throw away her score.
+
+**Nothing is cut off.** Checked at 375 and 320 px with long names:
+- The name has no line limit and steps down in size (36, 31, then 27 pt). *Why:* the name is the one thing she must be able to read. Three lines beside a 70 pt "10" used to end in "Williamsburg …".
+- Kind · neighborhood and the friends line can take two lines.
+- Line heights leave room for the serif's tall glyphs.
+- Actions are equal tiles (Save, Send, Directions, Share), each with an icon over its word. *Why:* pills of different widths wrapped Share onto its own row at 375 and cut the labels off at 320. Equal tiles can't do either, and every target is the same size under her thumb.
+
+**Three alternatives behind a dev switch** (`?card=ledger|diary|decide` on the web preview, or the chips under the card in a dev build; release builds show the current card). They share the card's logic (`features/place/variants/shared.tsx`), and each keeps every function. What changes is what comes first:
+- **Ledger, the glance card.** Name at full width, then the score on its own line, then the questions she'd ask on the street, as icon rows: is it open, where is it (tap for directions), who went. *Why:* the everyday tap on a pin is a two-second question.
+- **Diary, her words first.** Her newest thought is the biggest text on the card. The score sits a line below it, and the slider folds behind "Change". *Why:* "the score is the summary, the thought is the memory" (§11). Folding the slider also stops accidental rescoring.
+- **Decide, should we go?** One panel holds hours, the address and a filled Directions button. Friends' takes and "Go with" come next, and the slider sits lower. *Why:* for a list place or one a friend sent, the facts that rule a place out come before opinions.
+
+The full why for every placement is in `features/place/variants/WHYS.md`. Robert picks one, then the others are deleted. Decide could also become the card for places she hasn't been, chosen by status rather than by a setting.
+
+---
+
 ## Beyond New York (Robert, Oct 12, 2026)
 
 **Decision:** Pinky debuts in New York, then any city and place in America, then globally. New York is the first city, not the only one. New code keeps city facts in one place; the list below is what's New York-specific today, for the expansion work.
