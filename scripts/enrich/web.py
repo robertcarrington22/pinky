@@ -54,6 +54,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from core import STOP, UA, Progress, Run, connect, done_keys, fold, host_of, jdump, log, mark, now_iso
+from photos import image_size, judge, pick, site_pages
 
 TIMEOUT = 6              # dead and stalled sites give their worker back sooner (was 10)
 MAX_BYTES = 2_000_000
@@ -91,7 +92,9 @@ NO_FETCH = re.compile(r"(^|\.)(google\.[a-z.]+|goo\.gl|g\.page|yelp\.[a-z.]+|ins
                       # or Yelp data under ads, stock "covers". Not the venue's own site: links only.
                       r"edan\.io|jany\.io|keeq\.io|lany\.io|poi\.place|gaaq\.net|mybistro\.online|gastrobars\.com|"
                       r"bestcafes\.online|all-cafes\.com|restaurants-us\.com|netwaiter\.com|dinehere\.us|"
-                      r"dine\.online|placeweb\.site|menu-res\.com|hub\.biz|business\.site|citysearch\.com)$")
+                      r"dine\.online|placeweb\.site|menu-res\.com|hub\.biz|business\.site|citysearch\.com|"
+                      # Web portals typed in as a website (aol.com for a Jamaican restaurant): news, not the venue.
+                      r"aol\.com|yahoo\.com|msn\.com)$")
 # The home connection's ISP security filter (Spectrum Security Shield, run by CUJO) answers some
 # domains with its own warning page: lapsed domains taken over by spammers, mostly. Not "parked".
 ISP_BLOCK = re.compile(r"(^|\.)cujo\.io$")
@@ -424,6 +427,9 @@ class PageParser(HTMLParser):
         self._a_href: str | None = None
         self._a_text: list[str] = []
         self._text_len = 0
+        self._in_h = False
+        self._h_buf: list[str] = []
+        self.last_heading = ""
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
@@ -442,9 +448,12 @@ class PageParser(HTMLParser):
             self._in_title = True
         elif tag == "a":
             self._a_href, self._a_text = a.get("href"), [a.get("aria-label", ""), a.get("title", "")]
+        elif tag in ("h1", "h2", "h3", "h4"):
+            self._in_h, self._h_buf = True, []
         elif tag in ("img", "source") and len(self.images) < IMG_CAP * 2:
             src = a.get("src") or a.get("data-src") or a.get("data-lazy-src") or a.get("data-image") or ""
             srcset = a.get("srcset") or a.get("data-srcset") or ""
+            sw = None
             if srcset:  # the widest candidate
                 best, bw = None, -1
                 for part in srcset.split(","):
@@ -459,9 +468,15 @@ class PageParser(HTMLParser):
                     if n > bw:
                         best, bw = bits[0], n
                 src = best or src
+                sw = int(bw) if best and bw > 4 else None  # a "1200w" descriptor: the file's width
             if src and not src.startswith("data:"):
-                self.images.append({"src": src[:600], "alt": (a.get("alt") or "")[:200],
-                                    "w": a.get("width") or None, "h": a.get("height") or None})
+                im = {"src": src[:600], "alt": (a.get("alt") or "")[:200],
+                      "w": a.get("width") or None, "h": a.get("height") or None}
+                if sw:
+                    im["sw"] = sw
+                if self.last_heading:
+                    im["near"] = self.last_heading  # the heading above it: "Cocktails", "Our space"
+                self.images.append(im)
         if tag in self.SKIP:
             self._skip += 1
         if tag in self.BLOCK:
@@ -474,6 +489,9 @@ class PageParser(HTMLParser):
             return
         if tag == "title":
             self._in_title = False
+        elif tag in ("h1", "h2", "h3", "h4") and self._in_h:
+            self._in_h = False
+            self.last_heading = " ".join(" ".join(self._h_buf).split())[:120]
         elif tag == "a" and self._a_href is not None:
             self.links.append((self._a_href, " ".join(t for t in self._a_text if t).strip()[:80]))
             self._a_href = None
@@ -491,6 +509,8 @@ class PageParser(HTMLParser):
             return
         if self._a_href is not None:
             self._a_text.append(data.strip())
+        if self._in_h:
+            self._h_buf.append(data)
         if not self._skip and self._text_len < 60_000:
             s = data.strip()
             if s:
@@ -856,8 +876,14 @@ def fetch_site(url: str, names: list[str]) -> dict:
             res["pages"].append(f.as_dict())
             _keep(res, f)
             ex["pdfs"].append({"url": f.final_url or u, "status": f.status, "bytes": len(f.body), "content_type": f.ctype})
-        # The cover: the site's own share image, else its schema.org image, else its first big image.
-        cands = [im["src"] for im in ex.get("images", []) if im.get("from")]
+        # The cover (Robert, Dec 3: good, clean photos of the room, the food and the drink): the best
+        # photos.py picks (room, else food), then the share image, schema.org image and first images
+        # if they pass its checks (og:image is often the logo). At most 3 tries, one stored.
+        vname = names[0] if names else ""
+        best = pick(site_pages(ex, home.final_url or url), vname)
+        picked = {p["src"]: p["role"] for p in ([best["cover"]] if best["cover"] else []) + best["strip"][:2]}
+        cands = list(picked)
+        cands += [im["src"] for im in ex.get("images", []) if im.get("from")]
         ldimg = ex.get("jsonld", {}).get("image")
         if isinstance(ldimg, list) and ldimg:
             ldimg = ldimg[0]
@@ -866,17 +892,24 @@ def fetch_site(url: str, names: list[str]) -> dict:
         if isinstance(ldimg, str):
             cands.append(urllib.parse.urljoin(home.final_url or url, ldimg))
         cands += [im["src"] for im in ex.get("images", []) if not im.get("from")][:3]
-        for u in cands:
-            if STOP.is_set():
+        tries = 0
+        for u in dict.fromkeys(cands):
+            if STOP.is_set() or tries >= 3:
                 break
-            if not _fetchable(u) or not allowed(u)[0]:
+            if not _fetchable(u) or not allowed(u)[0] or (u not in picked and judge({"src": u}, "home", vname)["reject"]):
                 continue
+            tries += 1
             f = polite_get(u, binary=True)
             f.kind = "cover"
             res["pages"].append(f.as_dict())
             if f.body and f.ctype.startswith("image/") and len(f.body) > 8_000:  # not an icon
+                size = image_size(f.body)
+                if size and (min(size) < 500 or not 0.42 <= size[0] / max(size[1], 1) <= 2.4):
+                    continue  # a thumbnail or a banner: try the next
                 _keep(res, f)
-                ex["cover"] = {"url": f.final_url or u, "bytes": len(f.body), "content_type": f.ctype}
+                ex["cover"] = {"url": f.final_url or u, "bytes": len(f.body), "content_type": f.ctype,
+                               "size": list(size) if size else None,
+                               "role": picked.get(u)}
                 break
     res["extract"] = ex
     return res

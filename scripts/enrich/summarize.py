@@ -18,9 +18,10 @@ from collections import Counter, defaultdict
 
 from core import OUT, STOP, Progress, Run, connect, fold, host_of, jdump, log, now_iso
 from hours import parse_ld, parse_osm
+from photos import pick, site_pages
 from web import CLOSED_TEXT, NO_FETCH
 
-FIELDS = ["photo", "site_image", "blurb", "opened_year", "built_year", "hours", "price_range", "cuisine",
+FIELDS = ["photo", "site_image", "cover", "photo_strip", "blurb", "opened_year", "built_year", "hours", "price_range", "cuisine",
           "booking_url", "menu_url", "order_url", "phone", "email", "instagram", "tiktok", "health_grade",
           "liquor", "outdoor_seating", "landmark", "wikipedia_url", "wikidata_id", "website_status",
           "wheelchair", "diet", "gift_url", "events_url", "park"]
@@ -139,11 +140,30 @@ def summarize_place(db, p: dict, mt: dict[str, list], web: dict | None, commons:
     for c in commons:
         put("photo", {"url": c["thumb_url"], "credit": c["credit"], "license": c["license"], "license_url": c["license_url"],
                       "file": c["file_title"], "page": c["desc_url"]}, f"commons:{c['via']}")
-    site_img = first(og.get("og:image"), ld_image(ld.get("image")), og.get("twitter:image"))
-    if site_img and site_img.startswith("//"):
-        site_img = "https:" + site_img
-    if site_img and site_img.startswith("http"):
-        put("site_image", site_img, "web")
+    # The venue's own photos (Robert, Dec 3: good, clean photos of the room and of the food and
+    # drink), judged by photos.py from what the pages say, never by fetching: site_image is the
+    # best room photo, else the best food (or drink) photo; photo_strip up to 8 food and drink
+    # photos (a shop: products). Only a working site's own pages count. Credit the site.
+    if ex and web.get("site_status") in ("ok", "empty"):
+        site = web.get("final_url") or web["url"]
+        ph = pick(site_pages(ex, site), p["name"], p["category"] == "shop")
+        if p["category"] not in ("food", "bar", "coffee", "shop"):
+            # A museum, venue or park: its room or grounds only, never its café's food.
+            ph["cover"] = ph["cover"] if ph["cover"] and ph["cover"]["role"] == "room" else None
+            ph["strip"] = []
+        credit = host_of(site).removeprefix("www.")
+        item = lambda j: {"url": j["src"], "role": j["role"], "caption": j["caption"], "caption_from": j["caption_from"],
+                          "page": j["page"], "credit": credit}
+        if ph["cover"]:
+            put("site_image", item(ph["cover"]), f"web:{ph['cover']['role']}")
+        if ph["strip"]:
+            put("photo_strip", [item(j) for j in ph["strip"]], "web")
+    # The card's cover: the site's room (or food) photo, else the licensed Commons photo.
+    if s.get("site_image"):
+        put("cover", s["site_image"], src["site_image"])
+    elif s.get("photo"):
+        put("cover", {"url": s["photo"]["url"], "role": "commons", "caption": None, "page": s["photo"]["page"],
+                      "credit": s["photo"]["credit"], "license": s["photo"]["license"]}, src["photo"])
 
     # ---- blurb candidates (sources to rewrite in our own words; never shown raw)
     blurbs = []
@@ -396,8 +416,10 @@ def flat(s: dict) -> dict:
         v = s.get(f)
         if isinstance(v, dict) and f in ("booking_url", "order_url"):
             v = v.get("url") or f"{v.get('provider')}:{v.get('id')}"
-        elif isinstance(v, dict) and f == "photo":
+        elif isinstance(v, dict) and f in ("photo", "site_image", "cover"):
             v = v.get("url")
+        elif isinstance(v, list) and f == "photo_strip":
+            v = " ".join(j["url"] for j in v)
         elif isinstance(v, (dict, list)):
             v = jdump(v)
         r[f] = v

@@ -65,6 +65,19 @@ A hard kill can lose the few sites in flight. They have no `fetch_log` row, so t
 - Skip subpages for sites whose home page already has a full JSON-LD menu, to cut requests per site.
 - Do **not** lower `GAP` below 1 s for venue hosts, raise the valve limits, ignore robots.txt, or fetch platforms. Those are Robert's rules (below).
 
+## Place photos (`photos.py`, Dec 3)
+
+Robert wants place cards with good, clean photos of the room and of the food and drink. The mockup is the Design canvas https://claude.ai/artifact/TC4ejzqqCVcKuYWfDuUjEQ, card "1 · Cover + their photos". `photos.py` judges every image the site's pages listed, using only what the pages say: the file name, the alt text, the heading above the image (≤ 6 words) and sizes in the URL or markup. **It never fetches an image just to judge it.**
+
+- **Rejected:** logos, wordmarks, menus ("MENU", "Artboard"), screenshots, awards ("jamesbeard"), platform badges, SVG, GIF and ICO files, PNGs unless named as food, drink or the room, anything under 500 px on the short side or wider than 2.4:1 when the size is known, and people (chef, team, portraits, "profile picture"). Faces are personal data. An image whose subject can't be told is left out.
+- **Roles:** room / food / drink / product, from keyword lists. A styled professional file name (`7_A_FriedArtichokes_v9-183.jpg`) outvotes the alt text, which is often wrong ("food prep platter" on barware). The page an image sits on doesn't count, because about and events pages are mostly people and logos.
+- **Captions:** a styled file name ("Fried artichokes"), else the alt text, else a descriptive file name. `caption_from` says which, so the card can show only file-name captions if alt text proves unreliable.
+- **Ranking:** styled shots first, phone snaps (`IMG_1234`, Flickr ids) last, bigger first. Duplicates are dropped by file name and by caption.
+- **Summary fields:** `site_image` (the best room photo, else the best food or drink photo; a shop's product before food), `photo_strip` (up to 8 food and drink photos with 2 slots held for good drink shots; a shop's are products), and `cover` (`site_image`, else the licensed Commons photo). Museums, venues and parks get a room cover only, never their café's food. Each photo carries url, role, caption, caption_from, page and credit (the site's host).
+- **Web stage:** the stored cover is now the picker's choice, not og:image. It makes at most 3 tries and skips thumbnails and banners using the size read from the bytes (`image_size`). Images now record the heading above them (`near`) and the srcset width taken (`sw`).
+- **Coverage on Dec 3 data (working sites):** a cover on 41% of restaurants (11% room, 29% food), 48% of coffee shops and 41% of bars; a strip of 4 or more on 16% of restaurants and 21% of coffee shops. Styled file names are rare (well under 1% of sites). Alt text and plain file names do most of the work.
+- **Not done; propose to Robert first:** a pixel check (blur, clutter, faces, flat-colour PNGs) would mean decoding images we already store, or fetching more. `poi_details` has no photo columns yet; adding them is a new migration and needs his yes.
+
 ## Rules (from Robert; non-negotiable)
 
 - **Legal sources only:** NYC Open Data, Wikidata/Wikipedia/Commons (credit and license kept), OpenStreetMap (ODbL), and each venue's **own** website. **Never** fetch Google, Yelp, Instagram, TikTok, Facebook, Resy, OpenTable, Tock or other platforms; record their links and IDs only (`NO_FETCH`). Never get around blocks, logins or CAPTCHAs.
@@ -81,10 +94,11 @@ A hard kill can lose the few sites in flight. They have no `fetch_log` row, so t
 
 1. Let the retry pass finish (slow by design, see above). `summarize` and `coverage` then run automatically; refresh the figures in `out/report-2026-12-03.md` if they moved.
 2. Review `out/closed_candidates.csv` with Robert: 177 strong candidates (Dec 3), each with the quoted sentence or signal. Nothing gets re-tiered without his OK.
-3. Spot-check covers by eye (some will be logos or banners), then mock Ledger place cards with real covers and descriptions from the summary, in the app's web preview (`pinky-demo` config in the main checkout's `.claude/launch.json`, port 8097, `EXPO_PUBLIC_MOCK=1`). Show Robert before building.
-4. With his OK, apply `20261203000070_poi_details.sql` and run `upload_details.py` (`estimate` → `secret` → `upload` → disarm).
-5. Covers: decide hosting. Hotlinking the venue's own URL is the simplest. Copying to Supabase Storage needs the free-tier size checked first (the DB is limited to 500 MB).
-6. Re-run monthly with `--refresh-days 30`.
+3. **Place photos** (Robert, Dec 3): `photos.py` picks a room cover and a food and drink strip (see "Place photos" above). Next: spot-check 50 cards' `cover` and `photo_strip` by eye against the mockup (Design canvas TC4ejzqqCVcKuYWfDuUjEQ, card "1 · Cover + their photos"), tune the keyword lists, and re-run `web --refresh-days 0 --ids …` on a few sites so their stored cover, `near` and `sw` come from the new parser. A full re-parse of stored pages from the raw store (no new requests) would give every site `near` and `sw`; it isn't written yet. Ask Robert before any pixel-level quality check.
+4. Mock Ledger place cards with real covers, photo strips and descriptions from the summary, in the app's web preview (`pinky-demo` config in the main checkout's `.claude/launch.json`, port 8097, `EXPO_PUBLIC_MOCK=1`). Show Robert before building.
+5. With his OK, apply `20261203000070_poi_details.sql` and run `upload_details.py` (`estimate` → `secret` → `upload` → disarm).
+6. Photos: decide hosting, and add photo columns to `poi_details` (a new migration; needs his yes). Hotlinking the venue's own URL is the simplest. Copying to Supabase Storage needs the free-tier size checked first (the DB is limited to 500 MB).
+7. Re-run monthly with `--refresh-days 30`.
 
 ## Related memory and docs
 
