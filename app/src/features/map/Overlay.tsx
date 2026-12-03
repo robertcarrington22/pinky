@@ -7,16 +7,25 @@ import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
-import { Text } from '@/components/Text';
+import { Feather } from '@/components/Feather';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Glyph';
+import { LiquidGlass } from '@/components/LiquidGlass';
+import { Text } from '@/components/Text';
+import { GLASS_CHROME } from '@/features/chrome';
 import type { Person } from '@/lib/types';
 import { fonts, radius, usePalette } from '@/theme';
+
+// Floating controls: frosted Glass today; Liquid Glass when the proposed chrome is on (dev only).
+const Float = GLASS_CHROME ? LiquidGlass : Glass;
 
 /** The paper color fading out under the status bar and title. */
 export function TopFade() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  // Proposed (dev only): the map blurs as it fades under the title, so pins and street names
+  // dissolve there instead of showing through a wash of paint.
+  if (GLASS_CHROME) return <Feather edge="top" height={insets.top + 104} />;
   return (
     <LinearGradient
       pointerEvents="none"
@@ -48,9 +57,9 @@ export function NeighborhoodTitle({ name, sub, onClose, closeLabel }: { name: st
             </Text>
             {onClose && (
               <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={closeLabel ?? 'Close'} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                <Glass style={styles.close} intensity={70}>
+                <Float style={styles.close} intensity={70} interactive>
                   <Icon name="close" size={16} color={p.ink} />
-                </Glass>
+                </Float>
               </Pressable>
             )}
           </View>
@@ -76,7 +85,7 @@ export function PicksChip({ count, faces, onPress }: { count: number; faces: Per
         accessibilityLabel={`Friends' picks: ${count} places friends loved that you haven't been to`}
         style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
       >
-        <Glass style={styles.chip} intensity={70}>
+        <Float style={styles.chip} intensity={70} interactive>
           <View style={styles.chipFaces}>
             {faces.slice(0, 3).map((f, i) => (
               <View key={f.id} style={[styles.chipFace, { marginLeft: i ? -6 : 0, borderColor: p.bg }]}>
@@ -86,7 +95,7 @@ export function PicksChip({ count, faces, onPress }: { count: number; faces: Per
           </View>
           <Text style={[styles.chipText, { color: p.ink }]}>Friends’ picks</Text>
           <Text style={[styles.chipCount, { color: p.ink3 }]}>{count}</Text>
-        </Glass>
+        </Float>
       </Pressable>
     </Animated.View>
   );
@@ -105,11 +114,11 @@ export function MapControls({ onLocate, onToggle3d, is3d }: { onLocate: () => vo
   const insets = useSafeAreaInsets();
   const p = usePalette();
   return (
-    <Glass style={[styles.controls, { top: insets.top + 10 }]}>
+    <Float style={[styles.controls, { top: insets.top + 10 }]} interactive>
       <Control icon="navigation-variant-outline" onPress={onLocate} label="Center on me" />
       <View style={[styles.sep, { backgroundColor: p.hairline }]} />
       <Control icon={is3d ? 'cube' : 'cube-outline'} onPress={onToggle3d} active={is3d} label="Tilt the map" />
-    </Glass>
+    </Float>
   );
 }
 

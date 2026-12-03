@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/Text';
+import { Feather } from '@/components/Feather';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Glyph';
 import { SheetInput } from '@/components/SheetInput';
@@ -23,6 +24,7 @@ import { processDueArrivals, refreshRegions } from '@/features/autopin/autopin';
 import * as Notifications from 'expo-notifications';
 import { ListPanel } from '@/features/list/ListPanel';
 import { LocationCard } from '@/features/location/LocationCard';
+import { GLASS_CHROME } from '@/features/chrome';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { useMapRequests } from '@/features/map/openOnMap';
 import { useMyLocation } from '@/features/location/useMyLocation';
@@ -157,6 +159,12 @@ export default function MapScreen() {
   // The sheet floats above the tab bar. `peek` is where map chrome sits: the sheet's
   // resting height (handle + search + faces) plus the tab bar under it.
   const tabBar = useTabBarHeight();
+  // Proposed chrome (dev only): the sheet's top edge feathers only once something is under it.
+  const [sheetScrolled, setSheetScrolled] = useState(false);
+  const onSheetScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const under = e.nativeEvent.contentOffset.y > 2;
+    setSheetScrolled((was) => (was === under ? was : under));
+  }, []);
   const peek = SHEET_PEEK + tabBar;
   const snapPoints = useMemo(() => [SHEET_PEEK, '52%', '88%'], []);
   // Where a flown-to place should sit: the middle of the map left above the half-height sheet.
@@ -613,7 +621,11 @@ export default function MapScreen() {
             </View>
           </View>
         )}
-        <BottomSheetScrollView contentContainerStyle={{ paddingBottom: mode === 'add' ? 120 : 40 }} keyboardShouldPersistTaps="handled">
+        <BottomSheetScrollView
+          contentContainerStyle={{ paddingBottom: mode === 'add' ? 120 : 40 }}
+          keyboardShouldPersistTaps="handled"
+          onScroll={GLASS_CHROME ? onSheetScroll : undefined}
+        >
           {mode === 'add' && draft && (
             <AddPlace
               key={session}
@@ -789,6 +801,11 @@ export default function MapScreen() {
           {mode === 'lens' && lens.kind === 'picks' && <PicksPanel s={s} picks={picks} onSelect={select} />}
           {mode === 'lens' && person && <PersonPanel s={s} person={person} items={items} onSelect={select} onFitShared={fitShared} />}
         </BottomSheetScrollView>
+        {/* Proposed (dev only): what scrolls up under the search field or the handle dissolves
+            instead of being cut flat. */}
+        {GLASS_CHROME && sheetScrolled && (
+          <Feather edge="top" height={22} style={{ top: mode === 'lens' || mode === 'search' ? SEARCH_H + SEARCH_GAP : 0 }} />
+        )}
       </BottomSheet>
       {canGoBack && <SwipeBack onBack={goBack} bottom={tabBar} />}
     </View>
