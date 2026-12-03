@@ -508,6 +508,8 @@ It also took 20-40 seconds of tool and web round trips. The model was doing filt
 
 Robert: swiping a card down should go back to the search bar, and some text gets cut off.
 
+**Status: proposed, waiting on Robert.** This covers all of it, including the changes already on the current card on branch claude/peaceful-tharp-74f10d (not merged). Design changes go by him (CLAUDE.md).
+
 **Swipe down closes the card.** Moving from half or full height down to the peek closes the card and brings back "Search to add a place". The X stays. *Why:* the gesture that hides the sheet already means "I'm done with this". Leaving a card stuck at peek height, then making her find the X, is a second step for the same intent. Small drags and full-to-half still keep the card, so she can't lose it by brushing it. While adding a place, a swipe keeps the draft, because closing would throw away her score.
 
 **Nothing is cut off.** Checked at 375 and 320 px with long names:

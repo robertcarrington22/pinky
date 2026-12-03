@@ -10,6 +10,16 @@ Pinky debuts in New York, then grows to any city and place in America, then glob
 - Keep data city-agnostic: places, visits, scores, friends and the AI's taste and friend data already work anywhere; directory data (POIs, neighborhoods) and the leaderboard are per city.
 - Copy can say New York where it's about the launch city ("Your New York"), but generic UI ("Search to add a place") stays city-free.
 
+## Design changes go by Robert
+
+Every design change goes by Robert before it ships (Robert, Dec 2, 2026). That means anything he would see: layout, order, type size, spacing, color, icons, motion, copy and labels, or a new pattern. It applies even when the change is part of a fix (a clipping fix that shrinks a font is a design change).
+
+- Propose before landing. Show it as phone screens (375x812 from the web preview), each choice with its why. Or build it behind a dev-only switch (like `?card=` in features/place/variants) so the current design keeps shipping.
+- Don't change what ships until he says yes. If you have to commit before he answers, keep it behind the switch or on its own branch, and say plainly in the report what is waiting on him.
+- List every design change in the report and on the dev board's "Needs you", as before → after.
+- Once he decides, record it in docs/DESIGN.md with his name and the date.
+- Purely technical changes he can't see (logic, tests, performance) don't need this.
+
 ## Layout
 
 ```
