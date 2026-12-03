@@ -45,6 +45,7 @@ Throughput is about workers ÷ seconds per site. A site is robots + home + up to
 
 - **Sources:** NYC Open Data, Wikidata, Wikipedia and Commons (credited), OSM (ODbL), and the venue's **own** site. **Never** fetch Google, Yelp, Instagram, TikTok, Facebook, Resy, OpenTable, Tock or other platforms (`NO_FETCH`; links and IDs only). Never get around blocks, logins or CAPTCHAs.
 - **Politeness:** robots.txt obeyed; one request at a time per venue host, ≥ 1 s apart; honest user agent; no login, cart or account pages.
+- **Not the venue's own site:** generated directory pages (edan.io and look-alikes, NetWaiter…) are in `NO_FETCH`; Google Maps photos (`MAPS_PHOTO`) are never fetched; a redirect to cujo.io is the home ISP's security filter (`isp_blocked`), not the site.
 - **Venue content:** a venue's own photos and wording may be stored and shown (credited, tap through, removed on request). This is Robert's Dec 3 call, and it never extends to platforms.
 - **No personal data about individuals** in extracted fields.
 - **Nothing reaches the live DB, and no migration is applied, without Robert's explicit yes.** Never put the service key in the repo or app. Never commit `out/` or the raw store.

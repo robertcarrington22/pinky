@@ -91,7 +91,13 @@ NO_FETCH = re.compile(r"(^|\.)(google\.[a-z.]+|goo\.gl|g\.page|yelp\.[a-z.]+|ins
                       # or Yelp data under ads, stock "covers". Not the venue's own site: links only.
                       r"edan\.io|jany\.io|keeq\.io|lany\.io|poi\.place|gaaq\.net|mybistro\.online|gastrobars\.com|"
                       r"bestcafes\.online|all-cafes\.com|restaurants-us\.com|netwaiter\.com|dinehere\.us|"
-                      r"dine\.online|placeweb\.site|menu-res\.com|hub\.biz|cujo\.io|business\.site|citysearch\.com)$")
+                      r"dine\.online|placeweb\.site|menu-res\.com|hub\.biz|business\.site|citysearch\.com)$")
+# The home connection's ISP security filter (Spectrum Security Shield, run by CUJO) answers some
+# domains with its own warning page: lapsed domains taken over by spammers, mostly. Not "parked".
+ISP_BLOCK = re.compile(r"(^|\.)cujo\.io$")
+# Google Maps place photos (generated directory pages point at them). Never fetched. A venue's own
+# Blogger or Google Sites images on googleusercontent.com are its own site's and stay allowed.
+MAPS_PHOTO = re.compile(r"^https?://[a-z0-9.-]*(googleusercontent\.com|ggpht\.com)/(p|gps-cs|gps-cs-s|gps-proxy|grass-cs|geougc)/", re.I)
 PRIVATE_PATH = re.compile(r"/(login|log-in|signin|sign-in|account|my-account|cart|checkout|wp-admin|admin|register|password)(/|$|\?)", re.I)
 
 BOOKING = [("resy", r"resy\.com"), ("opentable", r"opentable\.[a-z.]+"), ("tock", r"(exploretock|tock)\.com"),
@@ -731,6 +737,8 @@ def site_status(home: Fetch, page: dict | None, orig_host: str, names: list[str]
     if home.error in ("dns", "refused") or (home.error and home.error.startswith(("url", "ConnectionResetError"))):
         return "dead"
     fh = host_of(home.final_url or home.url)
+    if ISP_BLOCK.search(fh):
+        return "isp_blocked"
     if PARK_HOSTS.search(fh):
         return "parked"
     if home.status in (404, 410):
@@ -766,7 +774,8 @@ def _keep(res: dict, f: Fetch) -> None:
 
 
 def _fetchable(u: str) -> bool:
-    return u.startswith("http") and not NO_FETCH.search(host_of(u)) and not PRIVATE_PATH.search(u.lower())
+    return (u.startswith("http") and not NO_FETCH.search(host_of(u)) and not PRIVATE_PATH.search(u.lower())
+            and not MAPS_PHOTO.search(u))
 
 
 def fetch_site(url: str, names: list[str]) -> dict:

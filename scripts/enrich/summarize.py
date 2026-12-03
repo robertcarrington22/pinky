@@ -31,7 +31,8 @@ STATUS = {"ok": "ok", "dead": "dead", "parked": "parked", "empty": "ok", "redire
           "broken_link": "broken_link", "server_error": "unreachable",
           "redirected_platform": "redirected", "platform": "platform", "blocked": "blocked", "timeout": "unreachable",
           "error": "unreachable", "robots_disallowed": "blocked", "robots_5xx": "unreachable",
-          "rate_limited": "unreachable"}
+          "rate_limited": "unreachable",
+          "isp_blocked": "unsafe"}
 
 
 def first(*vals):
@@ -284,6 +285,8 @@ def summarize_place(db, p: dict, mt: dict[str, list], web: dict | None, commons:
         st = web.get("site_status")
         if st in ("dead", "parked"):
             reasons.append(f"website {st}")
+        if st == "isp_blocked":
+            reasons.append("website flagged unsafe (ISP filter)")
         if st == "redirected":
             reasons.append(f"website redirects to {web.get('final_url')}")
         said = web.get("said") or []  # the site's own text, read with today's pattern (see run())
