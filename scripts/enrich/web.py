@@ -86,7 +86,12 @@ NO_FETCH = re.compile(r"(^|\.)(google\.[a-z.]+|goo\.gl|g\.page|yelp\.[a-z.]+|ins
                       r"menupages\.com|allmenus\.com|zomato\.com|timeout\.com|eater\.com|infatuation\.com|"
                       r"nytimes\.com|nymag\.com|yellowpages\.com|squareup\.com|square\.site|wa\.me|whatsapp\.com|"
                       r"youtube\.com|pinterest\.com|linkedin\.com|threads\.net|spotify\.com|apple\.com|amazon\.com|"
-                      r"eventbrite\.com|ticketmaster\.com|seatgeek\.com|dice\.fm|nyc\.gov|ny\.gov)$")
+                      r"eventbrite\.com|ticketmaster\.com|seatgeek\.com|dice\.fm|nyc\.gov|ny\.gov|"
+                      # Generated directory pages posing as the venue's site (Dec 3 review): Google Maps
+                      # or Yelp data under ads, stock "covers". Not the venue's own site: links only.
+                      r"edan\.io|jany\.io|keeq\.io|lany\.io|poi\.place|gaaq\.net|mybistro\.online|gastrobars\.com|"
+                      r"bestcafes\.online|all-cafes\.com|restaurants-us\.com|netwaiter\.com|dinehere\.us|"
+                      r"dine\.online|placeweb\.site|menu-res\.com|hub\.biz|cujo\.io|business\.site|citysearch\.com)$")
 PRIVATE_PATH = re.compile(r"/(login|log-in|signin|sign-in|account|my-account|cart|checkout|wp-admin|admin|register|password)(/|$|\?)", re.I)
 
 BOOKING = [("resy", r"resy\.com"), ("opentable", r"opentable\.[a-z.]+"), ("tock", r"(exploretock|tock)\.com"),

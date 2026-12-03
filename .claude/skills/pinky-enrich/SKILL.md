@@ -37,7 +37,9 @@ Data: `scripts/enrich/out/enrich.sqlite` (gitignored) and the raw store `C:\User
 
 ## Speed (web stage)
 
-Throughput is about workers ÷ seconds per site. A site is robots + home + up to 6 subpages + 2 PDFs + cover, at ≥ 1 s apart on its own host. Almost every site is a different host, so **raise workers, not the rate per host** (`MAX_WORKERS` 160, run with 128). Shared image CDNs (`CDN` regex) get 6 parallel and no gap. `TIMEOUT` is 6 s. Compression runs on the workers. If more workers stop helping, the main thread's sqlite writes or the GIL (HTML parsing) is the limit: batch `save()` or move parsing to processes.
+Throughput is about workers ÷ seconds per site. A site is robots + home + up to 6 subpages + 2 PDFs + cover, at ≥ 1 s apart on its own host. Almost every site is a different host, so **raise workers, not the rate per host** (`MAX_WORKERS` 160, run with 128). Shared image CDNs (`CDN` regex) get 6 parallel and no gap. `TIMEOUT` is 6 s. Compression runs on the workers. Measured Dec 3: 32 workers ran 315 sites/min, 128 workers ran ~960/min, with the process at ~1.3–1.6 CPU cores. So the GIL (HTML parsing) is near its ceiling, and more than 128 workers would add little.
+
+**The real ceiling is shared hosting, not the GIL.** Shopify (23.227.38.x) and Squarespace (198.185.159.x, 198.49.23.x) host thousands of venue sites on a few IPs and answer **429** when our total traffic is too high. `Valve` (per IPv4 /24) caps them at 4 in flight. Any other range halves its limit and pauses 30–60 s once two of its sites say 429. A 429 is retried once after the wait; a site still at 429 is saved `rate_limited` and retried next run. Never raise `PLATFORM_START` or treat 429 as something to push through; the run log prints `throttled ranges` every 5 minutes. If the GIL ever becomes the limit, move `parse_page` into a `ProcessPoolExecutor` before adding workers.
 
 ## Rules (Robert's; never bend)
 

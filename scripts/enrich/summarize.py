@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 
 from core import OUT, STOP, Progress, Run, connect, fold, host_of, jdump, log, now_iso
 from hours import parse_ld, parse_osm
-from web import CLOSED_TEXT
+from web import CLOSED_TEXT, NO_FETCH
 
 FIELDS = ["photo", "site_image", "blurb", "opened_year", "built_year", "hours", "price_range", "cuisine",
           "booking_url", "menu_url", "order_url", "phone", "email", "instagram", "tiktok", "health_grade",
@@ -286,9 +286,14 @@ def summarize_place(db, p: dict, mt: dict[str, list], web: dict | None, commons:
             reasons.append(f"website {st}")
         if st == "redirected":
             reasons.append(f"website redirects to {web.get('final_url')}")
-        said = [m.group(0) for m in CLOSED_TEXT.finditer(ex.get("text") or "")][:3]  # re-read with today's pattern
+        said = web.get("said") or []  # the site's own text, read with today's pattern (see run())
         if said:
-            reasons.append("site says: " + "; ".join(said))
+            # Strong only within the first 4,000 characters of the home page and not an anniversary
+            # ("thank you for 100 years"); deeper mentions are usually history. Dec 3 review of 54
+            # sites: about half the strong ones are real closings, so this is a list for a human.
+            top = [(ph, pos, ctx) for ph, pos, ctx in said if pos < 4000 and not ph.lower().startswith("thank you")]
+            ph, _, ctx = (top or said)[0]
+            reasons.append(("site says: " if top else "site mentions: ") + f"{ph} (“{ctx}”)")
     if wd:
         cl = json.loads(wd["json"] or "{}").get("claims", {})
         if cl.get("P576") or cl.get("P3999"):
@@ -326,8 +331,21 @@ def run(args) -> None:
         mts = load_matches(db)
         webmap = {pid: u for pid, u in db.execute("select place_id, url from web_place")}
         webs = {}
-        for row in db.execute("select url, final_url, status, site_status, extract from web_sites"):
-            webs[row[0]] = dict(zip(["url", "final_url", "status", "site_status", "extract"], row))
+        # The home page text lives in web_sites.text_snippet (not in extract): read it here for the
+        # closed check, keeping only the matches, so 40k pages of text don't sit in memory.
+        for row in db.execute("select url, final_url, status, site_status, extract, text_snippet from web_sites"):
+            w = dict(zip(["url", "final_url", "status", "site_status", "extract"], row[:5]))
+            if NO_FETCH.search(host_of(row[0])) or NO_FETCH.search(host_of(row[1] or "")):
+                # Read before the host was known to be a platform or generated directory (edan.io...):
+                # none of its content counts as the venue's own.
+                w.update(site_status="platform", extract=None, said=[])
+            else:
+                # (phrase, offset, the words around it): a closing notice tends to sit near the top;
+                # history ("in 2010 X closed its doors") deeper in the about text.
+                t = row[5] or ""
+                w["said"] = [(m.group(0), m.start(), " ".join(t[max(0, m.start() - 80): m.end() + 60].split()))
+                             for m in CLOSED_TEXT.finditer(t)][:3]
+            webs[row[0]] = w
         commons: dict[str, list] = defaultdict(list)
         for row in db.execute("""select cp.place_id, cp.via, f.file_title, f.thumb_url, f.credit, f.license, f.license_url, f.desc_url
                                  from commons_place cp join commons_files f using (file_title)
