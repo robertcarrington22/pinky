@@ -30,7 +30,8 @@ ORDER_ORDER = ["toast", "chownow", "owner", "square", "clover", "slice", "menufy
 STATUS = {"ok": "ok", "dead": "dead", "parked": "parked", "empty": "ok", "redirected": "redirected",
           "broken_link": "broken_link", "server_error": "unreachable",
           "redirected_platform": "redirected", "platform": "platform", "blocked": "blocked", "timeout": "unreachable",
-          "error": "unreachable", "robots_disallowed": "blocked", "robots_5xx": "unreachable"}
+          "error": "unreachable", "robots_disallowed": "blocked", "robots_5xx": "unreachable",
+          "rate_limited": "unreachable"}
 
 
 def first(*vals):

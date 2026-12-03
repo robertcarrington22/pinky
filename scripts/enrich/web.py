@@ -6,6 +6,12 @@ Rules (non-negotiable):
   * At most one request at a time per venue host, >= 1 s apart (shared image CDNs: 6 at a time,
     no gap); up to 160 global workers (sites are distinct hosts); 6 s timeouts;
     2 MB size cap; http/https only (redirects elsewhere are refused).
+  * HTTP 429 means slow down, and we do. Shared hosting platforms (Shopify, Squarespace...) serve
+    thousands of venue sites from one IP range and rate-limit them together, so each /24 has a
+    Valve: Shopify and Squarespace start at 4 requests at a time, others are unlimited until two of
+    their sites answer 429; then the range's limit halves and it pauses for Retry-After (30-60 s).
+    A 429'd request is retried once after the wait; a site still at 429 is saved `rate_limited`
+    and retried on the next run (Dec 3: the 128-worker run drew 722 of them, mostly Shopify).
   * The homepage plus up to 6 same-site pages when linked (3 menu pages, about, contact/hours,
     events/private dining), up to 2 menu PDFs and one cover image (Robert, Dec 3, 2026: "should be
     scraping and storing as much as possible").
@@ -27,6 +33,7 @@ sites are flagged in site_status.
 
 from __future__ import annotations
 
+import email.utils
 import http.client
 import json
 import os
@@ -58,6 +65,12 @@ CDN = re.compile(r"(^|\.)(squarespace-cdn\.com|wixstatic\.com|cloudfront\.net|sh
                  r"akamaized\.net|fastly\.net|bentobox\.com|getbento\.com|webflow\.com|website-files\.com|"
                  r"amazonaws\.com|azureedge\.net|cdninstagram\.com|toasttab\.com|popmenucloud\.com|"
                  r"godaddysites\.com|img1\.wsimg\.com|wsimg\.com|weebly\.com|editmysite\.com|squarespace\.com)$")
+# Shared hosting platforms, by IPv4 /24 (see Valve). Shopify 23.227.38, Squarespace 198.185.159 and
+# 198.49.23 answered 429 to many different venue sites at once on Dec 3, so they start throttled.
+PLATFORM_START = {"23.227.38": 4, "198.185.159": 4, "198.49.23": 4}
+PLATFORM_MAX = 16        # an adaptive limit grows back to this after a run of successes
+COOL_MIN, COOL_MAX = 30.0, 60.0   # pause after a platform 429 (Retry-After, clamped)
+HOST_429_GAP = 5.0       # a venue host that answered 429 gets at least this gap from then on
 TEXT_CAP = 60_000
 PAGE_TEXT_CAP = 30_000
 MAX_BIN = 8_000_000      # PDFs and images
@@ -143,25 +156,92 @@ OPENER_LAX = urllib.request.build_opener(_NoBadRedirect, urllib.request.HTTPSHan
 
 
 class Fetch:
-    __slots__ = ("url", "final_url", "status", "ctype", "body", "error", "kind")
+    __slots__ = ("url", "final_url", "status", "ctype", "body", "error", "kind", "retry_after")
 
     def __init__(self, url):
         self.url, self.final_url, self.status, self.ctype, self.body, self.error, self.kind = url, None, 0, "", b"", None, ""
+        self.retry_after = 0.0
 
     def as_dict(self):
         return {"url": self.url, "final_url": self.final_url, "status": self.status, "content_type": self.ctype,
                 "error": self.error, "kind": self.kind, "bytes": len(self.body)}
 
 
+class Valve:
+    """Requests in flight to one shared hosting IP range (/24). `limit` None = unlimited. When two
+    different sites in the range answer 429 within 2 minutes, the limit halves (from what was in
+    flight) and the range pauses; 50 successes in a row let one more through, up to PLATFORM_MAX."""
+
+    def __init__(self, limit: int | None):
+        self.cv = threading.Condition()
+        self.limit, self.busy, self.until, self.streak = limit, 0, 0.0, 0
+        self.recent: list[tuple[float, str]] = []
+
+    def acquire(self) -> None:
+        with self.cv:
+            while True:
+                wait_s = self.until - time.time()
+                if wait_s <= 0 and (self.limit is None or self.busy < self.limit):
+                    self.busy += 1
+                    return
+                self.cv.wait(timeout=min(wait_s, 1.0) if wait_s > 0 else 1.0)
+
+    def release(self, host: str, f) -> None:
+        with self.cv:
+            self.busy -= 1
+            status = getattr(f, "status", 0)
+            if status == 429:
+                now = time.time()
+                self.recent = [(t, h) for t, h in self.recent if now - t < 120] + [(now, host)]
+                if len({h for _, h in self.recent}) >= 2:  # the platform, not one site, is saying it
+                    self.limit = max(1, (self.limit or self.busy + 1) // 2)
+                    self.until = max(self.until, now + min(max(f.retry_after, COOL_MIN), COOL_MAX))
+                    self.streak = 0
+            elif status and status < 400:
+                self.streak += 1
+                if self.limit is not None and self.limit < PLATFORM_MAX and self.streak >= 50:
+                    self.limit, self.streak = self.limit + 1, 0
+            self.cv.notify_all()
+
+
+_ip_key: dict[str, str | None] = {}
+
+
+def platform_of(host: str) -> str | None:
+    """The host's IPv4 /24 ('23.227.38'), cached; None when it doesn't resolve."""
+    if host in _ip_key:
+        return _ip_key[host]
+    try:
+        infos = socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)
+        key = ".".join(infos[0][4][0].split(".")[:3]) if infos else None
+    except (OSError, UnicodeError, IndexError):
+        key = None
+    _ip_key[host] = key
+    return key
+
+
 class HostGate:
-    """One request at a time per host, at least `gap` seconds apart."""
+    """One request at a time per host, at least `gap` seconds apart; and per shared hosting IP
+    range, a Valve."""
 
     def __init__(self):
         self._locks: dict[str, threading.Lock] = {}
         self._last: dict[str, float] = {}
         self._delay: dict[str, float] = {}
         self._sems: dict[str, threading.BoundedSemaphore] = {}
+        self._valves: dict[str, Valve] = {}
         self._mu = threading.Lock()
+
+    def valve(self, key: str | None) -> Valve | None:
+        if not key:
+            return None
+        with self._mu:
+            return self._valves.setdefault(key, Valve(PLATFORM_START.get(key)))
+
+    def valves(self) -> dict[str, tuple]:
+        """Throttled ranges: {key: (limit, in flight)} for the log."""
+        with self._mu:
+            return {k: (v.limit, v.busy) for k, v in self._valves.items() if v.limit is not None}
 
     def lock(self, host: str) -> threading.Lock:
         with self._mu:
@@ -182,10 +262,19 @@ class HostGate:
             wait_s = self._last.get(host, 0) + self._delay.get(host, GAP) - time.time()
             if wait_s > 0:
                 time.sleep(wait_s)
+            v = self.valve(platform_of(host))
+            if v:
+                v.acquire()
+            f = None
             try:
-                return fn()
+                f = fn()
+                return f
             finally:
                 self._last[host] = time.time()
+                if v:
+                    v.release(host, f)
+                if getattr(f, "status", 0) == 429:  # this site, too, gets a longer gap from now on
+                    self._delay[host] = max(self._delay.get(host, GAP), min(max(f.retry_after, HOST_429_GAP), 10.0))
 
 
 GATE = HostGate()
@@ -205,6 +294,8 @@ def _raw_get(url: str, lax: bool = False, binary: bool = False) -> Fetch:
                 f.body = r.read(MAX_BYTES)
     except urllib.error.HTTPError as e:
         f.status, f.final_url, f.error = e.code, e.geturl() if hasattr(e, "geturl") else url, f"http {e.code}"
+        if e.code == 429:
+            f.retry_after = _retry_after(e.headers.get("Retry-After") if e.headers else None)
     except urllib.error.URLError as e:
         reason = e.reason
         if isinstance(reason, ssl.SSLError) or "CERTIFICATE" in str(reason).upper() or "SSL" in str(reason).upper():
@@ -226,9 +317,24 @@ def _raw_get(url: str, lax: bool = False, binary: bool = False) -> Fetch:
     return f
 
 
+def _retry_after(v: str | None) -> float:
+    """Seconds from a Retry-After header (delta-seconds or an HTTP date); 0 when absent or odd."""
+    if not v:
+        return 0.0
+    v = v.strip()
+    if v.isdigit():
+        return float(v)
+    try:
+        return max(0.0, email.utils.parsedate_to_datetime(v).timestamp() - time.time())
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return 0.0
+
+
 def polite_get(url: str, binary: bool = False) -> Fetch:
     host = host_of(url)
     f = GATE.run(host, lambda: _raw_get(url, binary=binary))
+    if f.status == 429 and not STOP.is_set():  # told to slow down: the gate now waits longer, then one more try
+        f = GATE.run(host, lambda: _raw_get(url, binary=binary))
     if f.error == "ssl":  # small restaurant sites often have broken chains; the content is public
         f2 = GATE.run(host, lambda: _raw_get(url, lax=True, binary=binary))
         if not f2.error or f2.status:
@@ -258,6 +364,8 @@ def robots_for(url: str):
     elif f.status in (401, 403):
         rp.disallow_all = True
         res = rp
+    elif f.status == 429:  # still told to slow down after the retry: try the whole site next run
+        res = "rate_limited"
     elif f.status >= 500:
         res = "5xx"
     elif f.status == 200 and f.body and b"<html" not in f.body[:500].lower():
@@ -624,7 +732,9 @@ def site_status(home: Fetch, page: dict | None, orig_host: str, names: list[str]
         return "dead" if urllib.parse.urlsplit(home.final_url or home.url).path in ("", "/") else "broken_link"
     if home.status and home.status >= 500:
         return "server_error"
-    if home.status in (401, 403, 429) or home.error == "timeout":
+    if home.status == 429:
+        return "rate_limited"
+    if home.status in (401, 403) or home.error == "timeout":
         return "blocked" if home.status else "timeout"
     if home.error and not home.status:
         return "error"
@@ -667,7 +777,7 @@ def fetch_site(url: str, names: list[str]) -> dict:
     ok, why = allowed(url)
     if not ok:
         res["site_status"] = ("dead" if why.startswith("dead") else "timeout" if why.startswith("unreachable")
-                              else "robots_5xx" if why == "5xx" else "robots_disallowed")
+                              else "rate_limited" if why == "rate_limited" else "robots_5xx" if why == "5xx" else "robots_disallowed")
         res["error"] = why
         return res
     home = polite_get(url)
@@ -811,11 +921,14 @@ def run(args) -> None:
         thin = {u for (u,) in db.execute(
             "select url from web_sites where site_status in ('ok','empty','redirected') "
             "and coalesce(json_extract(extract, '$.v'), 1) < ?", (CAPTURE,))}
+        # Before Dec 3 a 429 was saved as "blocked" and counted as done; it only meant "slow down".
+        thin |= {u for (u,) in db.execute("select url from web_sites where site_status='blocked' and status=429")}
         todo = [(u, ps) for u, ps in sites.items() if u not in done] + [(u, ps) for u, ps in sites.items() if u in done and u in thin]
-        log(f"[web] {len(rows)} places, {len(sites)} distinct sites, {len(todo)} to fetch ({len(thin & set(sites))} to read again in full), {workers} workers, raw store {RAW_DB}")
+        log(f"[web] {len(rows)} places, {len(sites)} distinct sites, {len(todo)} to fetch ({len(thin & set(sites))} to read again in full or after a 429), {workers} workers, raw store {RAW_DB}")
         prog = Progress("web", len(todo), every=30)
         it = iter(todo)
         inflight: dict = {}
+        last_valves = time.time()
         with ThreadPoolExecutor(workers) as ex:
             def fill():
                 while len(inflight) < workers * 2 and not STOP.is_set():
@@ -837,6 +950,10 @@ def run(args) -> None:
                         continue
                     save(db, r)
                     prog.tick(**{r.get("site_status") or "none": 1})
+                    if time.time() - last_valves >= 300:  # which shared hosts are throttled: (limit, in flight)
+                        last_valves = time.time()
+                        if GATE.valves():
+                            log(f"[web] throttled ranges {GATE.valves()}")
                 fill()
         prog.report(final=True)
         run_.note = jdump(prog.extra)
@@ -870,7 +987,7 @@ def save(db, r: dict) -> None:
                        (u, r["url"], kind, status, ctype, size, now_iso(), packed))
         rd.execute("commit")
     st = r.get("site_status")
-    status = "error" if st in ("error", "timeout") else "ok"  # errors and timeouts are retried on the next run
+    status = "error" if st in ("error", "timeout", "rate_limited") else "ok"  # these are retried on the next run
     db.execute("begin immediate")
     db.execute("insert or replace into web_sites values (?,?,?,?,?,?,?,?,?,?)", (
         r["url"], r.get("final_url"), r.get("status"), r.get("content_type"), st, r.get("error"),
