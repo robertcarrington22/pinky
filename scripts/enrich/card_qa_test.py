@@ -133,9 +133,9 @@ class Cards(unittest.TestCase):
 
     def test_menu_that_is_the_home_page(self):
         c = build_card(summ(menu_url="https://www.viacarota.com/"), EMPTY)
-        self.assertNotIn("menu", c)
+        self.assertNotIn("menu_url", c)
         c = build_card(summ(menu_url="https://www.viacarota.com/menu"), EMPTY)
-        self.assertEqual(c["menu"], {"url": "https://www.viacarota.com/menu", "host": "viacarota.com"})
+        self.assertEqual((c["menu_url"], c["menu_host"]), ("https://www.viacarota.com/menu", "viacarota.com"))
 
     def test_booking_id_only(self):
         c = build_card(summ(booking_url={"url": None, "provider": "resy", "id": "123"}), EMPTY)
@@ -165,9 +165,9 @@ class Cards(unittest.TestCase):
 
     def test_menu_page_and_ordering_site(self):
         c = build_card(summ(website="https://pinkfrogcafe.com/", menu_url="https://pinkfrogcafe.com/?page_id=11116"), EMPTY)
-        self.assertIn("menu", c)
+        self.assertIn("menu_url", c)
         c = build_card(summ(website="https://penang.com/", menu_url="https://penang.fronteats.com/"), EMPTY)
-        self.assertIn("menu", c)
+        self.assertIn("menu_url", c)
 
     def test_facts_long_and_modern(self):
         old = "In a 1901 building in the Gansevoort Market Historic District, designed by Trowbridge & Livingston"
