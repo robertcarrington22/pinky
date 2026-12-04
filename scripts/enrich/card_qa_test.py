@@ -104,6 +104,27 @@ class Cards(unittest.TestCase):
         c = build_card(summ(cover=img(9)), {**EMPTY, "image_hosts": {img_key(img(9)["url"]): 5}})
         self.assertNotIn("cover", c)
 
+    def test_chain_food_photos_stay(self):
+        # BonChon's branch sites share the brand's food photos: in play (Robert, Dec 3)
+        from card_qa import shared_counts
+        cdn = "bonchon-brand.transforms.svdcdn.com"
+        rows = [summ(place_id=f"b{i}", name="BonChon Chicken", website=f"https://{b}.bonchon.com/",
+                     cover={"url": f"https://{cdn}/production/Menu/fried-chicken-hero.png", "role": "food"},
+                     photo_strip=[img(n, cdn) for n in (1, 2, 3)])
+                for i, b in enumerate(("baysideny", "flushing", "astoria", "midtown"))]
+        ctx = shared_counts(rows)
+        c = build_card(rows[0], ctx)
+        self.assertIn("cover", c)
+        self.assertEqual(len(c["photos"]), 3)
+        # a room photo shared by branches is some other branch's room
+        room = {"url": f"https://{cdn}/production/Locations/dining-room.jpg", "role": "room"}
+        rows = [dict(r, cover=room) for r in rows]
+        self.assertNotIn("cover", build_card(rows[0], shared_counts(rows)))
+        # one image on 3 unrelated businesses' sites is stock
+        stock = {"url": "https://cdn.domainmarket.com/dm-com/avatar/x/tatiana-rice.png", "role": "food"}
+        rows = [summ(place_id=f"s{i}", website=f"https://{d}/", cover=stock) for i, d in enumerate(("a.com", "b.com", "c.com"))]
+        self.assertNotIn("cover", build_card(rows[0], shared_counts(rows)))
+
     def test_http_and_svg_images_out(self):
         c = build_card(summ(cover={"url": "http://x.com/a.jpg", "role": "room"}), EMPTY)
         self.assertNotIn("cover", c)
