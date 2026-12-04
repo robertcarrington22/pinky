@@ -37,10 +37,10 @@ QUOTE_MAX, QUOTE_MIN_WORDS = 300, 6
 FACT_MAX = 130  # three lines of the sans; "In a 1901 building in the Gansevoort Market Historic District, designed by Trowbridge & Livingston" is 99
 STRIP_MIN = 3  # "Food and drink: only with 3 or more photos that pass the photo check" (canvas)
 SHARED_IMAGE = 3  # one image on this many different businesses' sites: a stock or template photo
-# A chain's own photos shared by its branches are fine for food and drink (Robert, Dec 3: "chain
-# photos of food are in play"); "businesses" are registered domains, so baysideny.bonchon.com and
-# flushing.bonchon.com are one. A room photo shared by branches shows some other branch's room.
-BRANCH_ROLES = {"food", "drink", "product", "logo_art", "logo_badge"}
+# A chain's own photos shared by its branches stay (Robert, Dec 3: "chain photos of food are in
+# play"): "businesses" are registered domains, so baysideny.bonchon.com and flushing.bonchon.com
+# are one. (A "shared room photo" rule was tried and dropped: on Dec 3 it removed 1,468 covers,
+# mostly duplicate rows of one venue and parks on nps.gov, not other branches' rooms.)
 SHARED_TEXT = 3  # one quote on this many places with different sites: template copy
 SHARED_PHONE = 4  # one phone on this many places at different spots: a call center or landlord
 
@@ -190,14 +190,11 @@ def img_key(u: str) -> str:
 
 
 def shared_image(j: dict, ctx: dict) -> str | None:
-    """Stock or template (on 3+ businesses' sites), or another branch's room."""
+    """Stock or template: the same image on 3+ different businesses' sites."""
     if j.get("role") == "commons":
         return None
-    k = img_key(j.get("url") or "")
-    if ctx["image_hosts"].get(k, 0) >= SHARED_IMAGE:
+    if ctx["image_hosts"].get(img_key(j.get("url") or ""), 0) >= SHARED_IMAGE:
         return f"same image on {SHARED_IMAGE}+ businesses' sites (stock or template)"
-    if ctx.get("image_places", {}).get(k, 0) >= 2 and j.get("role") not in BRANCH_ROLES:
-        return "a chain's room photo (may be another branch)"
     return None
 
 
@@ -390,21 +387,18 @@ def build_card(s: dict, ctx: dict) -> dict:
 
 
 def shared_counts(rows: list[dict]) -> dict:
-    """How many different businesses (registered domains) share each image, quote and phone, and
-    how many places show each image."""
-    img, imgp, txt, ph = defaultdict(set), defaultdict(set), defaultdict(set), defaultdict(set)
+    """How many different businesses (registered domains) share each image, quote and phone."""
+    img, txt, ph = defaultdict(set), defaultdict(set), defaultdict(set)
     for s in rows:
         site = reg_host(s.get("website") or "") or s["place_id"]
         for j in [s.get("cover")] + list(s.get("photo_strip") or []):
             if j and j.get("url") and j.get("role") != "commons":
                 img[img_key(j["url"])].add(site)
-                imgp[img_key(j["url"])].add(s["place_id"])
         if s.get("quote"):
             txt[fold(tidy(s["quote"]["text"]))].add(site)
         if s.get("phone"):
             ph[s["phone"]].add(site)
     return {"image_hosts": {k: len(v) for k, v in img.items() if len(v) > 1},
-            "image_places": {k: len(v) for k, v in imgp.items() if len(v) > 1},
             "text_hosts": {k: len(v) for k, v in txt.items() if len(v) > 1},
             "phone_spots": {k: len(v) for k, v in ph.items() if len(v) > 1}}
 

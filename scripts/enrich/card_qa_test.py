@@ -116,10 +116,10 @@ class Cards(unittest.TestCase):
         c = build_card(rows[0], ctx)
         self.assertIn("cover", c)
         self.assertEqual(len(c["photos"]), 3)
-        # a room photo shared by branches is some other branch's room
+        # one place's photo on its duplicate rows (Juliana's) or a park's on nps.gov stays too
         room = {"url": f"https://{cdn}/production/Locations/dining-room.jpg", "role": "room"}
         rows = [dict(r, cover=room) for r in rows]
-        self.assertNotIn("cover", build_card(rows[0], shared_counts(rows)))
+        self.assertIn("cover", build_card(rows[0], shared_counts(rows)))
         # one image on 3 unrelated businesses' sites is stock
         stock = {"url": "https://cdn.domainmarket.com/dm-com/avatar/x/tatiana-rice.png", "role": "food"}
         rows = [summ(place_id=f"s{i}", website=f"https://{d}/", cover=stock) for i, d in enumerate(("a.com", "b.com", "c.com"))]

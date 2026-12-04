@@ -84,7 +84,8 @@ Run everything from `scripts/enrich`.
 - **Hours:** fails `hours_ok`; 24/7 from a website; an opening under 45 minutes; about 23 hours (an am/pm slip).
 - **Images:** not https; SVG; repeated in the strip; fewer than 3 in the strip.
   - Stock or template: the same image (host and path) on 3 or more businesses' sites, where a business is a registered domain.
-  - A chain's own food, drink and product photos shared by its branches **stay** (Robert, Dec 3: "chain photos of food are in play"). A chain's room photo shared by branches goes, since it may show another branch.
+  - A chain's own photos shared by its branches **stay** (Robert, Dec 3: "chain photos of food are in play").
+  - A "shared room photo" rule was tried and dropped: it removed 1,468 covers, mostly duplicate rows of one venue and parks on nps.gov.
 - **Links:** an ID-only booking; a menu that is the site's own home page; the same link as another row; a menu on a site that failed its check.
 - **Instagram:** only from the venue's site, the directory or Wikidata.
 - **Good to know:** longer than 130 characters; a building from 1960 or later described as being in a historic district; repeats. The health grade goes to the small print.
