@@ -568,5 +568,6 @@ Robert: "make the navbars, borders or anything else that could cut off text like
 - The "NYC" lens and the leaderboard: one city. Becomes "your city" with a city key on the leaderboard.
 - The AI (supabase/functions/assistant): "pocket guide to New York", NYC sales tax (8.875%) in the price math, the five-borough box that filters picks, web search located in New York.
 - Copy: "Your New York", "every place in New York", "Keep your New York." Fine for launch; make it follow the user's city later.
+- Place-card data (scripts/enrich): `CITY` in summarize.py holds the city's name, state and ZIP ranges, its words ("new york", "manhattan"…, used to test whether a site names this place or just the city), and `source_names` (how the card's small print credits the city's own data: NYC Health, NY State Liquor Authority, NYC Landmarks, Dining Out NYC, NYC Parks). The Open Data sources themselves (opendata.py) are NYC datasets; each city needs its own equivalents.
 
 **Shape of the change:** a `cities` table (id, name, center, bounds, time zone, sales tax, directory source), a `city_id` on pois, neighborhoods and leaderboard rows, the user's home city on their profile (and the city they're in from where the map is looking), and a client `city` config replacing the constants above.
