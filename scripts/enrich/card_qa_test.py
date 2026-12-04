@@ -104,6 +104,27 @@ class Cards(unittest.TestCase):
         c = build_card(summ(cover=img(9)), {**EMPTY, "image_hosts": {img_key(img(9)["url"]): 5}})
         self.assertNotIn("cover", c)
 
+    def test_chain_food_photos_stay(self):
+        # BonChon's branch sites share the brand's food photos: in play (Robert, Dec 3)
+        from card_qa import shared_counts
+        cdn = "bonchon-brand.transforms.svdcdn.com"
+        rows = [summ(place_id=f"b{i}", name="BonChon Chicken", website=f"https://{b}.bonchon.com/",
+                     cover={"url": f"https://{cdn}/production/Menu/fried-chicken-hero.png", "role": "food"},
+                     photo_strip=[img(n, cdn) for n in (1, 2, 3)])
+                for i, b in enumerate(("baysideny", "flushing", "astoria", "midtown"))]
+        ctx = shared_counts(rows)
+        c = build_card(rows[0], ctx)
+        self.assertIn("cover", c)
+        self.assertEqual(len(c["photos"]), 3)
+        # one place's photo on its duplicate rows (Juliana's) or a park's on nps.gov stays too
+        room = {"url": f"https://{cdn}/production/Locations/dining-room.jpg", "role": "room"}
+        rows = [dict(r, cover=room) for r in rows]
+        self.assertIn("cover", build_card(rows[0], shared_counts(rows)))
+        # one image on 3 unrelated businesses' sites is stock
+        stock = {"url": "https://cdn.domainmarket.com/dm-com/avatar/x/tatiana-rice.png", "role": "food"}
+        rows = [summ(place_id=f"s{i}", website=f"https://{d}/", cover=stock) for i, d in enumerate(("a.com", "b.com", "c.com"))]
+        self.assertNotIn("cover", build_card(rows[0], shared_counts(rows)))
+
     def test_http_and_svg_images_out(self):
         c = build_card(summ(cover={"url": "http://x.com/a.jpg", "role": "room"}), EMPTY)
         self.assertNotIn("cover", c)
@@ -159,6 +180,131 @@ class Cards(unittest.TestCase):
         self.assertNotIn("quote", build_card(summ(quote=q), ctx))
         seo = {"text": "The best pizza in Brooklyn, voted number one by our happy customers every year.", "credit": "x"}
         self.assertNotIn("quote", build_card(summ(quote=seo), EMPTY))
+
+    def test_quote_ad_press_dangling_filler(self):
+        def why(t, **kw):
+            c = build_card(summ(quote={"text": t, "credit": "x"}, **kw), EMPTY)
+            return None if "quote" in c else [d["rule"] for d in c["dropped"] if d["field"] == "quote"][0]
+        # Picky Barista
+        self.assertEqual(why("Picky Barista is a family-owned, cozy, and hip coffee shop with a European vibe at 3 "
+                             "locations in Manhattan. Join us today for the best cup of coffee and homemade pastry.",
+                             name="Picky Barista"), "an advertising call to action")
+        # Sammy's Halal
+        self.assertEqual(why("Halal platters, gyros and fresh falafel. Visit our 5 convenient locations across the city."),
+                         "an advertising call to action")
+        # New York Neo-Futurists
+        self.assertEqual(why("The New York Neo-Futurists give you more plays less time. “This podcast is a treasure "
+                             "chest,” writes Jose Solís for the NY Times. Wild fun unique storytelling.",
+                             name="New York Neo-Futurists"), "a critic's quote (a review)")
+        # Electric Lady Studios
+        self.assertEqual(why("Eventually they would record this abstract universal language of music in his new studio. "
+                             "The Language of Peace. You dig?", name="Electric Lady Studios"),
+                         "starts with a word that needs the sentence before it")
+        # Sini Bistro: a theme's filler Latin without "lorem ipsum"
+        self.assertEqual(why("Savor The Exquisite Flavors Here Pretium do tenetur, tristique fusce reprehenderit "
+                             "praesentium luctus veritatis eleifend quod feugiat.", name="Sini Bistro"), "website template text")
+        # good ones stay: a plain description, and "now" that isn't a call to action
+        self.assertIsNone(why("Via Carota is the West Village gastroteca where Jody Williams and Rita Sodi cook Italian food."))
+        self.assertIsNone(why("A neighborhood bakery since 1979, now run by the founder's grandchildren in Astoria."))
+
+
+class Site(unittest.TestCase):
+    def test_hijacked_site_drops_everything_from_it(self):
+        # Little Guyana Bake Shop: the domain now serves Chinese lottery spam and Highsnobiety's copy
+        spam = ("【百度官方认证】欢迎访问金刚生态官网安全入口! 提供2026金刚生态彩票APP最新版本更新内容。Highsnobiety is a global "
+                "fashion and media brand passionate about product and the stories that shape them.")
+        s = summ(name="Little Guyana Bake Shop", kind="bakery", website="https://littleguyanabakeshop.com/",
+                 quote={"text": spam, "credit": "littleguyanabakeshop.com"}, blurb=[{"text": spam, "source": "web:og"}],
+                 instagram="highsnobiety", phone="7188434200",
+                 sources={"instagram": "web", "phone": "directory", "cover": "web:logo"},
+                 cover={"url": "https://littleguyanabakeshop.com/png/logo-800x800.png", "role": "logo_badge", "kind": "badge"})
+        c = build_card(s, EMPTY)
+        for k in ("website", "instagram", "quote", "cover"):
+            self.assertNotIn(k, c)
+        self.assertEqual(c["phone"], "7188434200")  # the directory's number isn't from the site
+        # Joe's Steam Rice Roll's old domain: an English casino listicle
+        q = {"text": "Discover the best crypto casinos of 2026 with fast payouts and generous welcome bonuses.", "credit": "x"}
+        self.assertNotIn("website", build_card(summ(quote=q), EMPTY))
+
+    def test_directory_site(self):
+        # Happy Garden Restaurant: its "website" is a bizapedia.com company page, whose logo was the cover
+        s = summ(name="Happy Garden Restaurant", website="https://www.bizapedia.com/ny/happy-garden-main-st-corp.html",
+                 sources={"cover": "web:logo"},
+                 cover={"url": "https://www.bizapedia.com/images/header/logo_tm_black_white.png", "role": "logo_badge"})
+        c = build_card(s, EMPTY)
+        self.assertNotIn("website", c)
+        self.assertNotIn("cover", c)
+
+    def test_another_trade(self):
+        # Parsons Diner: its website is a dentist's
+        q = ("Cosmetic, general & implant dentistry with Dr. Fady Salha, DMD — your dentist in Flushing, Queens and "
+             "Midtown East, Manhattan. Book your appointment today.")
+        s = summ(name="Parsons Diner", kind="breakfast", website="https://parsonssmilecenter.com/", phone="2122235100",
+                 quote={"text": q, "credit": "x"}, blurb=[{"text": q, "source": "web:og"}],
+                 sources={"phone": "web:jsonld", "cover": "web:room"},
+                 cover={"url": "https://parsonssmilecenter.com/wp-content/uploads/2026/05/psc-07defef7b32a.webp", "role": "room"},
+                 facts=[{"text": "Beer and wine only", "source": "sla"}])
+        c = build_card(s, EMPTY)
+        for k in ("website", "phone", "quote", "cover"):
+            self.assertNotIn(k, c)
+        self.assertEqual(c["good_to_know"][0]["text"], "Beer and wine only")
+        # Am Thai Bistro is on Church Avenue, and it's a restaurant
+        q = "Thai restaurant on Church Avenue in Brooklyn offering dine-in, pickup, delivery and catering."
+        c = build_card(summ(name="Am Thai Bistro", quote={"text": q, "credit": "x"}), EMPTY)
+        self.assertIn("website", c)
+        # Bluestone Lane's Upper East Side café is next to the Church of the Heavenly Rest
+        q = ("Bluestone Lane Upper East Side is the most unique store we've created. Located adjacent to the beautiful "
+             "Church of the Heavenly Rest right on Museum Mile.")
+        self.assertIn("website", build_card(summ(name="Bluestone Lane", category="coffee", website="https://bluestonelane.com/",
+                                                 quote={"text": q, "credit": "x"}), EMPTY))
+        # Bellmarc Realty is filed as food but bellmarc.com is its own site: a category problem, not a site one
+        q = "Search Brooklyn & NYC homes for sale with Bellmarc Realty Group, NYC's most trusted broker since 1979."
+        self.assertIn("website", build_card(summ(name="Bellmarc Realty", website="https://bellmarc.com/",
+                                                 quote={"text": q, "credit": "x"}), EMPTY))
+        # Getty Deli's site is Getty Realty, a REIT: the name says deli
+        q = "Getty Realty Corp. (NYSE: GTY) is a publicly traded, net lease REIT specializing in single tenant retail real estate."
+        self.assertNotIn("website", build_card(summ(name="Getty Deli", website="https://gettyrealty.com/",
+                                                    quote={"text": q, "credit": "x"}), EMPTY))
+        # a museum may talk about a church
+        q = "A museum of colonial life in the old parish house next to the church, with tours on weekends."
+        self.assertIn("website", build_card(summ(category="museum", quote={"text": q, "credit": "x"}), EMPTY))
+
+
+class Pictures(unittest.TestCase):
+    def test_ai_and_people_out(self):
+        # Ioannis Coffee Chef's strip: an AI render of its bag, and "me.jpg"
+        base = "https://www.ioanniscoffeechef.com/cdn/shop/files/"
+        strip = [{"url": base + f, "role": "food"} for f in (
+            "icc-east-village-cafe.jpg?v=1", "coffee-road-ethiopia.jpg?v=1", "icc-barista-equipment.jpg?v=1",
+            "Agent_Image_-_Using_the_same_IOANNIS_COFFEE_CHEF_ASCEND_coffee_bag_design_shown_in_the_reference_ima_4.png?v=1",
+            "me.jpg?v=1738618740&width=2200")]
+        c = build_card(summ(name="Ioannis Coffee Chef", photo_strip=strip), EMPTY)
+        self.assertEqual([p["url"].split("/")[-1].split("?")[0] for p in c["photos"]],
+                         ["icc-east-village-cafe.jpg", "coffee-road-ethiopia.jpg", "icc-barista-equipment.jpg"])
+        # M.K. Jewelry's cover
+        c = build_card(summ(cover={"url": "https://mkjewelry.com/img/Gemini_Generated_Image_k2x8.png", "role": "room"}), EMPTY)
+        self.assertNotIn("cover", c)
+        # The Portrait Bar's own photo has its name in it
+        u = "https://images.getbento.com/accounts/1a/media/images/94950ThePortraitBar_0204_WA.jpeg?w=1200"
+        self.assertIn("cover", build_card(summ(name="The Portrait Bar", cover={"url": u, "role": "room"}), EMPTY))
+
+    def test_white_logo_on_light(self):
+        # Tops Diner: getbento pads its white logo with a pale grey
+        tops = ("https://images.getbento.com/accounts/96/media/images/48425logo-white.png"
+                "?w=1200&fit=fill&auto=compress,format&cs=origin&h=600&bg=EDEDF1&pad=100")
+        c = build_card(summ(name="Tops Diner", cover={"url": tops, "role": "logo_art", "kind": "art"}), EMPTY)
+        self.assertNotIn("cover", c)
+        # 5 Napkin Burger: same white logo, padded with black
+        five = ("https://images.getbento.com/accounts/47/media/images/79989header-nav-logo-white.png"
+                "?w=1200&fit=fill&auto=compress,format&cs=origin&h=600&bg=000000&pad=100")
+        self.assertIn("cover", build_card(summ(cover={"url": five, "role": "logo_badge", "kind": "badge"}), EMPTY))
+        # Long Island Boat Rentals: a logo made for a white ground
+        libr = "https://liboatrentals.com/wp-content/uploads/2019/12/Logo_LIBR_tall_on-white.png"
+        self.assertIn("cover", build_card(summ(cover={"url": libr, "role": "logo_badge", "kind": "badge"}), EMPTY))
+        # a white badge drawn on a dark theme colour stays; on no theme colour (a pale tint) it goes
+        w = "https://x.com/logo-white.png"
+        self.assertIn("cover", build_card(summ(cover={"url": w, "role": "logo_badge", "kind": "badge", "theme_color": "#1a1a1a"}), EMPTY))
+        self.assertNotIn("cover", build_card(summ(cover={"url": w, "role": "logo_badge", "kind": "badge"}), EMPTY))
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from core import OUT, Run, connect, fold, host_of, jdump, log, now_iso
 from hours import DAYS
-from summarize import CITY, GENERIC_NAME, hours_ok
+from summarize import CITY, GENERIC_NAME, hours_ok, reg_host
 
 # ---------------------------------------------------------------------------------------------- budgets
 # The card is 390 pt wide with 20 pt sides: about 40 characters a line in the serif quote, 45 in
@@ -36,7 +36,11 @@ from summarize import CITY, GENERIC_NAME, hours_ok
 QUOTE_MAX, QUOTE_MIN_WORDS = 300, 6
 FACT_MAX = 130  # three lines of the sans; "In a 1901 building in the Gansevoort Market Historic District, designed by Trowbridge & Livingston" is 99
 STRIP_MIN = 3  # "Food and drink: only with 3 or more photos that pass the photo check" (canvas)
-SHARED_IMAGE = 3  # one image on this many places with different sites: a stock or template photo
+SHARED_IMAGE = 3  # one image on this many different businesses' sites: a stock or template photo
+# A chain's own photos shared by its branches stay (Robert, Dec 3: "chain photos of food are in
+# play"): "businesses" are registered domains, so baysideny.bonchon.com and flushing.bonchon.com
+# are one. (A "shared room photo" rule was tried and dropped: on Dec 3 it removed 1,468 covers,
+# mostly duplicate rows of one venue and parks on nps.gov, not other branches' rooms.)
 SHARED_TEXT = 3  # one quote on this many places with different sites: template copy
 SHARED_PHONE = 4  # one phone on this many places at different spots: a call center or landlord
 
@@ -48,7 +52,24 @@ SEO = re.compile(r"\bbest\b.{0,30}\b(in|near)\b|\bnear (me|you)\b|#1\b|\bnumber 
                  r"\b(5|five)[- ]stars?\b|\breviews?\b|\bdeals?\b|\bcoupons?\b|\bfree delivery\b|\bdiscount\b|"
                  r"\bclick\b|\bcall (us|now|today)\b|\bvisit us\b|\bwelcome to\b|\bcome (on )?(in|by|visit)\b", re.I)
 TEMPLATE = re.compile(r"lorem ipsum|your (business|restaurant) name|sample text|this is (a|an|your) (sample|example)|"
-                      r"edit this|add your|placeholder|insert (text|description)", re.I)
+                      r"edit this|add your|placeholder|insert (text|description)|"
+                      # a theme's pseudo-Latin filler without "lorem ipsum" (Sini Bistro: "Pretium do tenetur,
+                      # tristique fusce reprehenderit…"; Dabney Lee: "Ut dignissim diam urna…")
+                      r"\b(consectetur|adipiscing|eiusmod|incididunt|tenetur|reprehenderit|praesentium|pellentesque|"
+                      r"vestibulum|scelerisque|dignissim|tincidunt|eleifend|feugiat|curabitur|aliquam|bibendum)\b", re.I)
+# A call to action at the end, or shop-and-ship copy: an ad, not the venue's voice (Picky Barista:
+# "…Join us today for the best cup of coffee and homemade pastry."; "Shop now!"; "Order today!")
+AD = re.compile(r"\b(shop|order|buy|book|call|reserve|visit|join|stop by|come|try|get|contact|talk to|grab|enjoy|explore|"
+                r"discover)\b[^.!?]{0,60}\b(today|now)\s*[!.]*\s*$|\b(shop|order|buy) now\b|\bjoin us today\b|"
+                r"\bfree (us |u\.s\. |nationwide |standard )?shipping\b|\bvisit (one of )?our \d+\+? \w+\b|"
+                r"\bwhat are you waiting for\b|\blook no further\b|\bdon'?t miss (out|it)\b", re.I)
+# A critic quoted inside the venue's own words is a review (New York Neo-Futurists: "“This podcast is
+# a treasure chest,” writes Jose Solís for the NY Times")
+PRESS = re.compile(r"[“\"][^”\"]{3,}[,.!?]?[”\"],?\s*(writes|wrote|says|said|raves)\b", re.I)
+# Starts with a word that needs the sentence before it (Electric Lady Studios: "Eventually they would
+# record this abstract universal language of music in his new studio.")
+DANGLING = re.compile(r"^(they|he|she|his|her|their|them|eventually|then|but|and|however|meanwhile|also|afterwards|"
+                      r"thus|therefore|hence|besides|furthermore|moreover)\b", re.I)
 EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿]")  # not U+FE0F alone: "Belgian Shoes™️" is fine
 REPEAT = re.compile(r"\b(\w+)\s+\1\b", re.I)
 # a doubled small word is a typo ("one of our our properties"); "Lee Lee's", "pom pom hats" are not
@@ -119,6 +140,137 @@ IG_HANDLE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
 MODERN_IN_DISTRICT = re.compile(r"(?:\b(\d{4}) building|building from (?:around )?(\d{4})).*Historic District", re.I)
 IMG_OK = re.compile(r"\.(jpe?g|png|webp|avif|heic)(\?|$)", re.I)
 
+# ---------------------------------------------------------------------------------------------- whole-site checks
+# When the site itself is wrong, everything the card took from it goes, not just the line that
+# showed it (Little Guyana Bake Shop's hijacked site gave it Highsnobiety's Instagram).
+# Hijacked: the site's own description sells gambling, in any language (summarize's SPAM gate reads
+# the title and misses "casinos", Vietnamese and Chinese spam).
+HIJACK = re.compile(r"\b(online|crypto|real[- ]money|us|uk|nz|australian?|new|best|top)\s+casinos?\b|"
+                    r"\bcasinos?\b.{0,80}\b(bonus(es)?|deposits?|wagering|payouts?|withdrawals?|kyc|reloads?|free spins)\b|"
+                    r"\b(bonus(es)?|deposits?|wagering|payouts?)\b.{0,80}\bcasinos?\b|\bpokies\b|\bsportsbooks?\b|\bfree spins\b|"
+                    r"\b(slot gacor|gacor|togel|maxwin|canlı bahis|bahis)\b|\b(mostbet|jojobet|1xbet|melbet|22bet|jerukbet|hdbet|bet365)\b|"
+                    r"nhà cái|cá độ|cá cược|bắn cá|đổi thưởng|nạp rút|xổ số|tài xỉu|"
+                    r"彩票|彩金|开云|体育直播|娱乐城|博彩|赛车|华体会|九游|乐鱼|优游|永利|百家乐|棋牌|网页版|登录入口|官网入口|下注|投注", re.I)
+# Business directories and listing sites taken as the venue's site (Las Rosas Broadway Restaurant ->
+# bizapedia.com, whose own logo became the cover; Washington Tavern -> beermenus.com's stock art).
+DIRECTORY_HOST = re.compile(r"(^|\.)(bizapedia|beermenus|buzzfile|healthgrades|streeteasy)\.com$", re.I)
+# A food, drink or coffee place whose site describes another trade and no food at all (Parsons
+# Diner -> a dentist; The Big Apple Deli -> an insurance agency; Thai Evolution -> a martial-arts school).
+OTHER_TRADE = re.compile(r"\b(dentists?|dentistry|dental|orthodont\w*|attorneys?|law firm|lawyers?|insurance|mineral rights|"
+                         r"plumbing|hvac|roofing|martial arts|jiu[- ]jitsu|karate|kickboxing|chiropract\w*|real estate|realty|"
+                         r"mortgages?|condominiums?|apartments for (rent|sale)|accounting|tax preparation|daycare|preschool|"
+                         r"locksmith|auto repair|collision|banking|bank account|credit cards?|reit)\b", re.I)
+# a church only in lower case: "Church Avenue" and "the Church of the Heavenly Rest" are addresses and
+# neighbours (Am Thai Bistro, Bluestone Lane), "an inclusive Episcopal parish" is a church
+CHURCH = re.compile(r"\b(church|cathedral|parish|ministry)\b")
+# the place's own name says it serves food: Parsons Diner, Getty Deli, Citi Cafeteria
+FOOD_NAME = re.compile(r"\b(diner|deli|gourmet|cafeteria|caf[eé]|coffee|pancakes?|pizza|bagels?|bakery|grill|kitchen|"
+                       r"restaurant|bistro|bar|pub|tavern|thai|sushi|taco|burger|noodles?|eatery)\b", re.I)
+FOOD_WORDS = re.compile(r"\b(restaurants?|foods?|caf[eé]s?|coffee|espresso|menus?|kitchen|dining|dine|bars?|eat|eats|eatery|"
+                        r"deli|pizza|bakery|brunch|lunch|dinner|breakfast|cuisine|chefs?|drinks?|cocktails?|beers?|wines?|"
+                        r"tea|catering|caterers?|grill|bistro|tacos?|sushi|burgers?|sandwich\w*|dishes|meals?)\b", re.I)
+
+
+def site_problem(s: dict) -> str | None:
+    """Why nothing from this place's website may be shown, else None."""
+    if not s.get("website"):
+        return None
+    if DIRECTORY_HOST.search(host_of(s["website"]).removeprefix("www.")):
+        return "a business directory, not the venue's site"
+    src = s.get("sources") or {}
+    texts = [(s.get("quote") or {}).get("text") or ""]
+    texts += [b.get("text") or "" for b in s.get("blurb") or [] if str(b.get("source") or "").startswith("web")]
+    words = " ".join(texts)
+    if HIJACK.search(words):
+        return "hijacked (gambling spam in its description)"
+    if (s.get("category") in ("food", "bar", "coffee") and (OTHER_TRADE.search(words) or CHURCH.search(words))
+            and not FOOD_WORDS.search(words)):
+        # a realtor or gym filed as food (Bellmarc Realty, Drip Sweat) has the right site and the
+        # wrong category: keep the site when the name has no food word and the site is named for it
+        host = re.sub(r"[^a-z0-9]", "", host_of(s["website"]).lower())
+        named = any(len(w) >= 4 and w in host for w in re.findall(r"[a-z0-9]+", name_ascii(s.get("name") or "")))
+        if FOOD_NAME.search(s.get("name") or "") or not named:
+            return "another kind of business (its description is about another trade)"
+    return None
+
+
+def name_ascii(n: str) -> str:
+    return re.sub(r"['’]s\b", "", n.lower())
+
+
+# What came from the website: summary field -> card field. A field counts only when its source is
+# the web (a Commons cover, an OSM phone or a directory Instagram stays).
+SITE_FIELDS = (("phone", "phone"), ("instagram", "instagram"), ("hours", "hours"), ("booking_url", "booking"),
+               ("order_url", "order"), ("menu_url", "menu"), ("cover", "cover"), ("photo_strip", "photos"),
+               ("quote", "quote"))
+
+
+def without_site(s: dict, why: str, drop) -> dict:
+    """The summary with the website and everything taken from it removed."""
+    src = s.get("sources") or {}
+    s = dict(s)
+    drop("website", why, s.pop("website"))
+    for sk, field in SITE_FIELDS:
+        if s.get(sk) and (sk == "quote" or str(src.get(sk) or "").startswith("web")):
+            v = s.pop(sk)
+            drop(field, why, (v.get("text") or v.get("url")) if isinstance(v, dict) else (f"{len(v)} photos" if isinstance(v, list) else v))
+    facts = []
+    for f in s.get("facts") or []:
+        if str(f.get("source") or "").startswith("web"):
+            drop("good_to_know", why, f.get("text"))
+        else:
+            facts.append(f)
+    s["facts"] = facts
+    return s
+
+
+# ---------------------------------------------------------------------------------------------- image file names
+fname = lambda u: re.sub(r"%20|\+", " ", re.sub(r"[?#].*$", "", u or "").rsplit("/", 1)[-1]).lower()
+# AI-made pictures are not photos of the place (photos.py already drops "ChatGPT-Image")
+AI_IMAGE = re.compile(r"gemini[-_ ]generated|gemini[-_ ][\d.]+[-_ ]\w+[-_ ]image|code[-_ ]generated[-_ ]image|(^|[-_ ])generated[-_ ]image|dall[-_ ]?e[-_ ]?\d|"
+                      r"openart[-_ ]image|midjourney|chatgpt|agent[-_ ]image|ai[-_ ]generated|stable[-_ ]diffusion|"
+                      r"reference[-_ ]ima")
+# A person as the subject (faces are personal data): Ioannis Coffee Chef's "me.jpg"
+PERSON_IMAGE = re.compile(r"^(me|myself|us)[-_ ]?\d*\.\w+$|headshot|selfie|portrait")
+# A white logo, unless it says it's for a white ground ("Logo_LIBR_tall_on-white.png")
+WHITE_LOGO = re.compile(r"(?<![a-z])(white|wht|off-?white|blanco|reversed?|inverse|inverted|knockout|negative)(?![a-z])")
+NOT_WHITE_LOGO = re.compile(r"on[-_ ]?white|great[-_ ]white|for[-_ ]?white|white[-_ ]?b(ack)?g(round)?|full[-_ ]?colou?r|black|colou?r")
+GROUND = re.compile(r"[?&](bg|pad_color|background)=#?([0-9a-f]{6})\b", re.I)
+
+
+def _light(hexcolor: str | None) -> bool | None:
+    h = (hexcolor or "").lstrip("#")
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", h):
+        return None
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6
+
+
+def picture_problem(j: dict, name: str) -> str | None:
+    """What the file name says the picture is, when it isn't the place."""
+    f = fname(j.get("url"))
+    if AI_IMAGE.search(f):
+        return "an AI-generated picture (file name)"
+    if PERSON_IMAGE.search(f) and not any(w in name.lower() for w in ("portrait", "headshot", "selfie")):
+        return "a picture of a person (file name)"
+    return None
+
+
+def white_logo_on_light(j: dict) -> bool:
+    """A white logo shown on a pale ground disappears (Tops Diner: getbento's logo-white.png padded
+    with bg=EDEDF1). The ground is the image's own padding colour when the URL sets one; a badge
+    without one is drawn on a tint of the theme colour, pale unless that colour is dark. A full-bleed
+    logo JPG with no ground in its URL has its own background, so it stays."""
+    if not str(j.get("role") or "").startswith("logo"):
+        return False
+    f = fname(j.get("url"))
+    if not WHITE_LOGO.search(f) or NOT_WHITE_LOGO.search(f):
+        return False
+    g = GROUND.search(j.get("url") or "")
+    if g:
+        return bool(_light(g.group(2)))
+    return j.get("kind") == "badge" and _light(j.get("theme_color")) is not False
+
 
 def clean_url(u: str | None) -> str | None:
     """Drop tracking parameters and the fragment; keep everything else as it was."""
@@ -185,6 +337,15 @@ def img_key(u: str) -> str:
     return p.netloc.lower().removeprefix("www.") + path
 
 
+def shared_image(j: dict, ctx: dict) -> str | None:
+    """Stock or template: the same image on 3+ different businesses' sites."""
+    if j.get("role") == "commons":
+        return None
+    if ctx["image_hosts"].get(img_key(j.get("url") or ""), 0) >= SHARED_IMAGE:
+        return f"same image on {SHARED_IMAGE}+ businesses' sites (stock or template)"
+    return None
+
+
 # ---------------------------------------------------------------------------------------------- the card
 def build_card(s: dict, ctx: dict) -> dict:
     """What the card shows, after every check. ctx: cross-place counts from shared_counts()."""
@@ -198,6 +359,12 @@ def build_card(s: dict, ctx: dict) -> dict:
         dropped.append({"field": field, "rule": rule, "detail": (str(detail)[:160] if detail is not None else None)})
 
     card = {"place_id": s["place_id"], "name": name, "category": cat, "kind": s.get("kind")}
+
+    # ---- a website that isn't this venue's: nothing from it stays
+    why = site_problem(s)
+    if why:
+        s = without_site(s, why, drop)
+        src = s.get("sources") or {}
 
     # ---- website and phone (the action row)
     if s.get("website"):
@@ -275,9 +442,9 @@ def build_card(s: dict, ctx: dict) -> dict:
     # ---- cover and photos
     cover = s.get("cover")
     if cover:
-        why = image_problem(cover.get("url"))
-        if not why and ctx["image_hosts"].get(img_key(cover["url"]), 0) >= SHARED_IMAGE:
-            why = f"same image on {SHARED_IMAGE}+ sites"
+        why = image_problem(cover.get("url")) or picture_problem(cover, name) or shared_image(cover, ctx)
+        if not why and white_logo_on_light(cover):
+            why = "a white logo on a light ground (invisible)"
         if why:
             drop("cover", why, cover.get("url"))
         else:
@@ -288,8 +455,7 @@ def build_card(s: dict, ctx: dict) -> dict:
         k = img_key(j.get("url") or "")
         if not why and k in keys:
             why = "same photo as the cover or another in the strip"
-        if not why and ctx["image_hosts"].get(k, 0) >= SHARED_IMAGE:
-            why = f"same image on {SHARED_IMAGE}+ sites"
+        why = why or picture_problem(j, name) or shared_image(j, ctx)
         if why:
             drop("photos", why, j.get("url"))
             continue
@@ -313,6 +479,12 @@ def build_card(s: dict, ctx: dict) -> dict:
             why = "a link, handle or phone number in the words"
         if not why and SEO.search(t):
             why = "advertising or review language"
+        if not why and AD.search(t):
+            why = "an advertising call to action"
+        if not why and PRESS.search(t):
+            why = "a critic's quote (a review)"
+        if not why and DANGLING.search(t):
+            why = "starts with a word that needs the sentence before it"
         if not why and low_info(t, name, cat):
             why = "says only the name, kind and city"
         if not why and ctx["text_hosts"].get(fold(t), 0) >= SHARED_TEXT:
@@ -377,10 +549,10 @@ def build_card(s: dict, ctx: dict) -> dict:
 
 
 def shared_counts(rows: list[dict]) -> dict:
-    """How many different sites (or spots) share each image, quote and phone."""
+    """How many different businesses (registered domains) share each image, quote and phone."""
     img, txt, ph = defaultdict(set), defaultdict(set), defaultdict(set)
     for s in rows:
-        site = host_of(s.get("website") or "").removeprefix("www.") or s["place_id"]
+        site = reg_host(s.get("website") or "") or s["place_id"]
         for j in [s.get("cover")] + list(s.get("photo_strip") or []):
             if j and j.get("url") and j.get("role") != "commons":
                 img[img_key(j["url"])].add(site)
