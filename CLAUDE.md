@@ -79,7 +79,9 @@ Robert, Dec 3, 2026: "keep them up to date and synced. that should always be the
 - Work that isn't ready yet stays on its own branch but still takes the hub in. That covers migrations not applied live, code that needs them, and designs Robert hasn't approved. No branch falls behind the hub.
 - Merge, don't rebase. Resolve conflicts so both sides survive, then run `npm run check` before committing the merge.
 - Never commit or stash another session's uncommitted files to get a merge through.
-- Syncing never ships anything. Pushing, an update (OTA), a build, or applying a migration each still needs Robert's OK.
+- Syncing includes GitHub (Robert, Dec 4: "Yes, push them"). After a sync, push every synced branch to `origin` (the private repo), fast-forward only. Never force-push. Never push `main`, which moves only by a PR.
+- Scan what's about to go up for secrets and big data files before each push.
+- Syncing never ships anything: an update (OTA), a build, or applying a migration each still needs Robert's OK.
 
 ## Dev board (keep it live)
 
