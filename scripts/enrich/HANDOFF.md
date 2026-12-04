@@ -25,7 +25,7 @@ Raw store table: `raw(url pk, site, kind, status, content_type, bytes, fetched_a
 
 ## Stages (`python scripts/enrich/run.py <stage>`)
 
-export → opendata → wikidata → commons → osm → web → summarize → coverage. `all` runs them in order. **Every stage is resumable.** `fetch_log` records every unit of work, re-running skips finished work, and `--refresh-days D` redoes older rows. Ctrl-C finishes the work in hand. Export, opendata, wikidata, commons and osm finished on the night of Dec 2; the full web pass finished at 16:04 Dec 3. A web **retry pass** for 429'd sites is running, and `summarize` and `coverage` follow it.
+export → opendata → wikidata → commons → osm → web → summarize → coverage → qa. `all` runs them in order. **Every stage is resumable.** `fetch_log` records every unit of work, re-running skips finished work, and `--refresh-days D` redoes older rows. Ctrl-C finishes the work in hand. Export, opendata, wikidata, commons and osm finished on the night of Dec 2; the full web pass finished at 16:04 Dec 3. A web **retry pass** for 429'd sites is running, and `summarize` and `coverage` follow it.
 
 ## The web run (state at 16:15 Dec 3)
 
@@ -92,8 +92,32 @@ Robert: places with thin or bad data never show made-up or poor data, but "one s
 - `hours`: only if `hours_ok()` (7 days, ≤3 spans, no repeats or overlaps, open != close); else none, never "Hours unknown". hours.py now splits "Mo 11:00-23:00, Tu …" (Via Carota's 7 Monday spans).
 - `phone`: venue site, directory or OSM; never DOHMH (can be an owner's cell). `liquor`: only a positive SLA match (no inferred "none").
 - `facts` ("Good to know"): sentences with a source; SLA, Dining Out, "Here since", LPC building/district (architect cleaned), price. The health inspection comes last with `small_print: true` (plus grade, month, credit "NYC Health"): Robert moved it out of Good to know into the card's small print, beside the sources.
-- City facts live in `CITY` (summarize.py); listed in docs/DESIGN.md "Beyond New York" is still to do.
+- City facts live in `CITY` (summarize.py), listed in docs/DESIGN.md "Beyond New York".
 - Tier 3 on Dec 3 data: 99% list a site, 50% load, 90% of those used (45% of all); of used sites 34% site photo, 36% quote, 26% hours, 11% booking, 44% menu. Facts on 42% of tier 3. Scratch tools: measure_gates.py, trygates.py.
+
+## Card QA (`card_qa.py`, stage `qa`, Dec 3)
+
+Robert: "an agent to ensure that cards look presentable … wed much rather have less or no data than shitty data that adds no value." Two parts:
+- **`python run.py qa`** (after summarize) turns each summary into exactly what the card shows, after remove-only checks: text (mojibake, markup, template text, emoji, shouting, mid-sentence, doubled punctuation or words), quote (SEO and review language, contact details, says only name/kind/city, same words on 3+ sites), phone (not a real number, toll-free for one place, on 4+ places), hours (24/7 from a website, an opening under 45 minutes, an am/pm slip), images (not https, SVG, same image on 3+ sites, a strip under 3), links (home page as menu, duplicates), Good to know (over 130 characters, a modern building "in a historic district"). It never adds, rewrites or loosens a gate. Writes `place_card`, `out/cards.jsonl` and `out/card_qa.md` (per-section survival and every removal by rule with examples). Tests: `python -m unittest card_qa_test`.
+- **The `card-qa` agent** (`.claude/agents/card-qa.md`) runs it, audits each rule's removals (keep a rule only if 9 in 10 sampled removals are truly bad), reviews a 40-card sample (`python card_qa.py --sample 40`) against the stored sources and the photos, then adds remove-only rules with tests, reports gate bugs, and lists design questions for Robert.
+- **First full run, and what it taught.** It ran on all 46,096 tier-3 places, using today's gates in memory. Several rules were removing good data and were fixed:
+  - Out-of-city area codes (10,076 phones removed): the directory covers New Jersey and Long Island, so the rule was deleted.
+  - Images matched by bare file name ("logo.png", "slideshow_2.jpg"): now matched by host and path.
+  - Venue names styled in lowercase ("moonbowls is…") counted as mid-sentence.
+  - "St.," counted as doubled punctuation, and "Lee Lee's" and "pom pom" as repeated words.
+  - "™️" counted as an emoji.
+  - 23:59 closings counted as not 24 hours.
+  - A WordPress `?page_id=` menu counted as the home page.
+  - Wikidata Instagram handles were refused.
+  - Landmark facts over 90 characters were cut.
+- **Gate bugs it surfaced, for summarize's `site_trust`** (not patched by QA):
+  - a domain for sale passed as the venue's site ("Own dailysoup.com today");
+  - another business's site was accepted: Rare Candy Co. got Rare The Steakhouse's site, and Mormando's got a martial-arts school's;
+  - directory or CMS pages were used as venue sites (healthgrades, ecatholic, a Wikipedia wordmark as cover);
+  - BentoBox's own marketing line and a "security check" page were taken as quotes.
+
+  QA removes most of these by their symptoms, but the gate should catch them.
+- About 10k tier-3 places are outside the five boroughs (NJ, Long Island, Westchester). Whether the directory should keep them is a question for Robert.
 
 ## Mission widened (Robert via Pinky Project, Dec 3)
 

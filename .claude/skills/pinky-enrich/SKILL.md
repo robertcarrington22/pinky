@@ -12,7 +12,8 @@ Collects legally obtainable public facts for every directory place (~134k shown)
 | Goal | Command |
 |---|---|
 | How is it doing? | `python scripts/enrich/status.py` (add `--log 10` for log lines) |
-| One stage | `python scripts/enrich/run.py <export,opendata,wikidata,commons,osm,web,summarize,coverage>` |
+| One stage | `python scripts/enrich/run.py <export,opendata,wikidata,commons,osm,web,summarize,coverage,qa>` |
+| Are the cards presentable? | `python scripts/enrich/run.py qa`, then read `out/card_qa.md`; for a review, use the `card-qa` agent |
 | Everything | `python scripts/enrich/run.py all --workers 128` |
 | Redo old rows | add `--refresh-days 30` |
 | Try a few | `web --limit 50` or `web --sample 300` |
@@ -32,6 +33,7 @@ Every stage is resumable: `fetch_log` marks done work, and a rerun continues whe
 | Venue websites: robots, HostGate, page parsing, raw store | `web.py` |
 | Place photos: reject menus, prep and people, sort room / food / drink / product, cover + strip of at most 5, logos (art / badge) as a cover fallback (tests: `python -m unittest photos_test`); cover order is `COVER_ORDER` in `summarize.py` | `photos.py` |
 | Best value per field → `place_summary`, CSV/JSONL, closed candidates, coverage | `summarize.py` |
+| Card QA: summary → exactly what the card shows, remove-only checks, report by rule (tests: `python -m unittest card_qa_test`; reviewer: `.claude/agents/card-qa.md`) | `card_qa.py` |
 | Upload card fields to `public.poi_details` (needs Robert's OK) | `upload_details.py` + `supabase/migrations/20261203000070_poi_details.sql` |
 
 Data: `scripts/enrich/out/enrich.sqlite` (gitignored) and the raw store `C:\Users\rober\pinky-enrich\raw.sqlite` (zlib bodies of every page, PDF and cover; env `PINKY_RAW_DB`).

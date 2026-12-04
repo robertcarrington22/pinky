@@ -21,6 +21,8 @@ Stages, in the order `all` runs them:
     summarize   place_summary (best of each field, with its source) -> out/place_summary.csv,
                 .jsonl, and out/closed_candidates.csv
     coverage    % of places with each summary field, overall, by tier and by category
+    qa          card QA (card_qa.py): each summary -> exactly what the card shows, after
+                remove-only presentability checks -> place_card, out/cards.jsonl, out/card_qa.md
 
 Every unit of work is logged in fetch_log, so re-running skips done work (resumable,
 idempotent); --refresh-days D redoes rows older than D days. Ctrl-C stops gracefully after the
@@ -41,7 +43,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from core import STOP, log  # noqa: E402
 
-STAGES = ["export", "opendata", "wikidata", "commons", "osm", "web", "summarize", "coverage"]
+STAGES = ["export", "opendata", "wikidata", "commons", "osm", "web", "summarize", "coverage", "qa"]
+MODULE = {"coverage": "summarize", "qa": "card_qa"}
 
 
 def _sigint(signum, frame) -> None:
@@ -67,12 +70,12 @@ def main() -> None:
     args = ap.parse_args()
     signal.signal(signal.SIGINT, _sigint)
 
-    stages = [s for s in STAGES if s not in ("export", "coverage")] + ["coverage"] if args.stage == "all" else [args.stage]
+    stages = [s for s in STAGES if s not in ("export", "coverage", "qa")] + ["coverage", "qa"] if args.stage == "all" else [args.stage]
     t0 = time.time()
     for stage in stages:
         if STOP.is_set():
             break
-        mod = __import__(stage if stage not in ("summarize", "coverage") else "summarize")
+        mod = __import__(MODULE.get(stage, stage))
         fn = getattr(mod, "coverage" if stage == "coverage" else "run")
         fn(args)
     log(f"finished {','.join(stages)} in {(time.time() - t0) / 60:.1f} min{' (interrupted)' if STOP.is_set() else ''}")
