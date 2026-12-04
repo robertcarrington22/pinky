@@ -26,6 +26,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+import display
 from core import OUT, Run, connect, fold, host_of, jdump, log, now_iso
 from hours import DAYS
 from summarize import CITY, GENERIC_NAME, hours_ok, reg_host
@@ -134,7 +135,7 @@ def low_info(t: str, name: str, category: str) -> bool:
 
 
 # ---------------------------------------------------------------------------------------------- other checks
-TRACKING = re.compile(r"^(utm_|fbclid$|gclid$|mc_|_ga$|igshid$|ref$|ref_src$|si$)", re.I)
+TRACKING = re.compile(r"^(utm_|fbclid$|gclid$|gclsrc$|gad_|gbraid$|wbraid$|msclkid$|mc_|_ga$|igshid$|ref$|ref_src$|si$)", re.I)
 TOLL_FREE = {"800", "833", "844", "855", "866", "877", "888"}
 IG_HANDLE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
 MODERN_IN_DISTRICT = re.compile(r"(?:\b(\d{4}) building|building from (?:around )?(\d{4})).*Historic District", re.I)
@@ -411,12 +412,18 @@ def build_card(s: dict, ctx: dict) -> dict:
             drop("booking", "no link (an id only)", b)
     o = s.get("order_url") or {}
     if o:
-        if o.get("url") and clean_url(o["url"]):
-            links["order"] = {"url": clean_url(o["url"]), "provider": o.get("provider")}
-        else:
+        if not (o.get("url") and clean_url(o["url"])):
             drop("order", "no link", o)
-    m = s.get("menu_url")
-    if m:
+        elif display.RESERVATION_PATH.search(urlsplit(o["url"]).path + "/"):
+            drop("order", "a reservations page, not ordering", o["url"])
+        else:
+            links["order"] = {"url": clean_url(o["url"]), "provider": o.get("provider")}
+    # the menu: one best link for the row (dinner, then a menu page, then a PDF), the rest kept as menu.urls
+    menus = []
+    for m in re.split(r",\s*(?=https?://)", str(s.get("menu_url") or "")):
+        m = m.strip()
+        if not m:
+            continue
         mu = clean_url(m)
         home = (card.get("website") or "").rstrip("/")
         if not mu:
@@ -427,8 +434,10 @@ def build_card(s: dict, ctx: dict) -> dict:
             drop("menu", "the home page, not a menu", mu)
         elif "website" not in card and host_of(mu).removeprefix("www.") == host_of(s.get("website") or "").removeprefix("www."):
             drop("menu", "on a site that failed its check", mu)
-        else:
-            links["menu"] = mu
+        elif mu not in menus:
+            menus.append(mu)
+    if menus:
+        links["menu"] = sorted(menus, key=display.menu_rank)[0]
     seen = set()
     for k in ("booking", "order", "menu"):
         u = links.get(k) if isinstance(links.get(k), str) else (links.get(k) or {}).get("url")
@@ -437,6 +446,14 @@ def build_card(s: dict, ctx: dict) -> dict:
             links.pop(k)
         elif u:
             seen.add(u)
+    for k in ("booking", "order"):
+        if links.get(k):
+            links[k]["provider_name"] = display.provider_name(links[k].get("provider"), links[k]["url"])
+    if links.get("menu"):
+        mu = links["menu"]
+        links["menu"] = {"url": mu, "host": display.site_name(mu)}
+        if len(menus) > 1:
+            links["menu"]["urls"] = sorted(menus, key=display.menu_rank)
     card.update(links)
 
     # ---- cover and photos
@@ -448,7 +465,19 @@ def build_card(s: dict, ctx: dict) -> dict:
         if why:
             drop("cover", why, cover.get("url"))
         else:
-            card["cover"] = {k: cover.get(k) for k in ("url", "role", "credit", "license", "page", "kind", "theme_color") if cover.get(k)}
+            c = {k: cover.get(k) for k in ("url", "role", "credit", "license", "page", "theme_color") if cover.get(k)}
+            role = c.get("role") or ""
+            # kind: what the app draws (full-bleed photo, logo art, or a centred badge); credit bare
+            # ("viacarota.com", "Arnold Gatilao, CC BY 2.0"): the app adds "Photo:" or "Logo:"
+            c["kind"] = role if role in ("logo_art", "logo_badge") else "photo"
+            if role == "commons":
+                # "Jim.henderson / Wikimedia Commons, CC BY-SA 3.0" -> "Jim.henderson, CC BY-SA 3.0"
+                who = re.sub(r"\s*/\s*Wikimedia Commons\b", "", c.get("credit") or "").strip(" ,")
+                lic = c.get("license")
+                c["credit"] = ", ".join(x for x in (who or "Wikimedia Commons", lic if lic and lic not in who else None) if x)
+            else:
+                c["credit"] = display.site_name(c.get("page") or cover.get("url")) if not c.get("credit") else c["credit"]
+            card["cover"] = c
     strip, keys = [], {img_key(card["cover"]["url"])} if card.get("cover") else set()
     for j in s.get("photo_strip") or []:
         why = image_problem(j.get("url"))
@@ -470,7 +499,10 @@ def build_card(s: dict, ctx: dict) -> dict:
     q = s.get("quote")
     if q:
         t = tidy(q["text"])
-        why = text_problem(t, name)
+        calm = display.calm_quote(t)  # no exclamation marks: cut before the first one, or nothing
+        why = None if calm else "every sentence ends in an exclamation mark"
+        t = calm or t
+        why = why or text_problem(t, name)
         if not why and len(t) > QUOTE_MAX:
             why = f"longer than {QUOTE_MAX} characters"
         if not why and len(t.split()) < QUOTE_MIN_WORDS:
@@ -492,7 +524,9 @@ def build_card(s: dict, ctx: dict) -> dict:
         if why:
             drop("quote", why, t[:120])
         else:
-            card["quote"] = {"text": t, "credit": q.get("credit"), "url": clean_url(q.get("url"))}
+            qu = clean_url(q.get("url")) or card.get("website")
+            card["quote"] = {"text": t, "credit": q.get("credit"), "url": qu,
+                             "host": display.site_name(qu)}  # "Read more on <host>"
 
     # ---- Good to know and the small print
     gtk, texts = [], set()
@@ -503,6 +537,8 @@ def build_card(s: dict, ctx: dict) -> dict:
             if f.get("source") == "dohmh":
                 small["health"] = {"grade": f.get("grade"), "month": f.get("month"), "credit": f.get("credit")}
             continue
+        if f.get("source") == "lpc":
+            t = display.landmark_text(t)
         why = text_problem(t)
         yr = MODERN_IN_DISTRICT.search(t)
         if not why and yr and int(yr.group(1) or yr.group(2)) >= 1960:
@@ -516,31 +552,58 @@ def build_card(s: dict, ctx: dict) -> dict:
             continue
         texts.add(fold(t))
         gtk.append({"text": t, "source": f.get("source")})
+    gtk.sort(key=display.gtk_rank)  # drinks, outdoor tables, the year, the building, price, the rest
+    # the phone is Good to know's last row (the venue's site, a directory or OSM; never the health records)
+    if card.get("phone"):
+        gtk.append({"text": display.phone_text(card["phone"]), "source": src.get("phone") or "directory", "kind": "phone"})
     if gtk:
         card["good_to_know"] = gtk
 
-    # ---- sources line: only the sources actually shown
-    shown = []
-    def add(x):
-        if x and x not in shown:
-            shown.append(x)
-    site = host_of(card.get("website") or "").removeprefix("www.")
+    # ---- the small print: the health grade, then what each shown source vouches for
+    site = display.site_name(card.get("website"))
+    names = {"web": site, "wikidata": "Wikidata", "osm": "OpenStreetMap", **CITY["source_names"]}
+    small_print = []
+    h = small.get("health")
+    if h and h.get("grade") and display.month_text(h.get("month")):
+        small_print.append({"label": f"Health inspection: {h['grade']}, {display.month_text(h['month'])}",
+                            "source": CITY["source_names"]["dohmh"]})
+    by_source: dict[str, list] = {}
     for f in gtk:
         sname = (f["source"] or "").split(":")[0]
-        add(CITY["source_names"].get(sname) or {"web": site, "wikidata": "Wikidata", "osm": "OpenStreetMap"}.get(sname))
-    if small.get("health"):
-        add(CITY["source_names"]["dohmh"])
+        if f.get("kind") == "phone":
+            if sname != "web":
+                continue  # the directory's phone needs no credit line
+            label = "phone"
+        else:
+            label = display.fact_label(f)
+        who = names.get(sname)
+        if who and label not in by_source.setdefault(who, []):
+            by_source[who].append(label)
     if card.get("hours"):
-        add(site if (src.get("hours") or "").startswith("web") else "OpenStreetMap")
-    if card.get("cover"):
-        add("Wikimedia Commons" if card["cover"].get("role") == "commons" else card["cover"].get("credit"))
-    if card.get("quote") or card.get("photos"):
-        add(site)
-    small["sources"] = [x for x in shown if x]
-    card["small_print"] = small
+        who = site if (src.get("hours") or "").startswith("web") else "OpenStreetMap"
+        if who and "hours" not in by_source.setdefault(who, []):
+            by_source[who].append("hours")
+    for who, labels in by_source.items():
+        if labels:
+            small_print.append({"label": " and ".join([", ".join(labels[:-1]), labels[-1]] if len(labels) > 1 else labels),
+                                "source": who})
+    card["small_print"] = small_print
+    if h:
+        card["health"] = h  # the grade itself, for the app's own use
+
+    # ---- the header: "Italian · West Village", and the week's pattern under today's hours
+    where = (ctx.get("where") or {}).get(s["place_id"]) or (None, None)
+    line = display.kind_line(s, display.neighborhood(*where))
+    if line:
+        card["kind_line"] = line
+    if card.get("hours"):
+        pat = display.hours_pattern(card["hours"])
+        if pat:
+            card["hours_pattern"] = pat
 
     # ---- how full the card is (for the report, not shown)
-    rich = sum(bool(card.get(k)) for k in ("cover", "quote", "photos", "hours", "good_to_know"))
+    facts = [g for g in card.get("good_to_know") or [] if g.get("kind") != "phone"]
+    rich = sum(bool(card.get(k)) for k in ("cover", "quote", "photos", "hours")) + bool(facts)
     card["fullness"] = "rich" if rich >= 3 else "basic" if rich >= 1 or card.get("website") else "bare"
     if s.get("closed_strength") == "strong":
         card["closed_flag"] = s.get("closed_signals")
@@ -575,6 +638,7 @@ def run(args) -> None:
             log("[qa] place_summary predates the card gates: run summarize first")
             return
         ctx = shared_counts(rows)
+        ctx["where"] = {pid: (lat, lng) for pid, lat, lng in db.execute("select id, lat, lng from places")}
         t = now_iso()
         cards = [build_card(s, ctx) for s in rows]
         db.execute("begin immediate")

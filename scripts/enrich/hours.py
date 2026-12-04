@@ -94,8 +94,17 @@ def parse_osm(s: str | None) -> dict | None:
     # "Mo 11:00-23:00, Tu 11:00-23:00" (JSON-LD written like OSM, with commas): a comma right after a
     # time and before a day starts a new rule. "Mo,We 10:00-12:00" (a day list) is left alone.
     s = re.sub(r"(?<=\d)\s*,\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su)\b)", "; ", s)
-    for rule in re.split(r"\s*;\s*|\s*\|\|\s*", s):
-        rule = rule.strip().strip('"')
+    # "A || B" is a fallback: B fills only the days A left unset (Lilia: the restaurant's evenings,
+    # then "|| Mo-Su 07:00-16:00 \"cafe\"" for its café, which must not replace them).
+    for fallback, group in enumerate(re.split(r"\s*\|\|\s*", s)):
+        _rules(group, week, seen, only_new=bool(fallback))
+    return week if seen else None
+
+
+def _rules(s: str, week: dict, seen: set, only_new: bool) -> None:
+    taken = set(seen)
+    for rule in re.split(r"\s*;\s*", s):
+        rule = re.sub(r'\s*"[^"]*"\s*', " ", rule).strip()  # comments: "restaurant", "kitchen closes 22:00"
         if not rule or MONTHS.search(rule) or re.search(r"\bPH\b|\bSH\b|\[", rule):
             continue
         m = re.match(r"^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)\b(?:\s*-\s*(?:Mo|Tu|We|Th|Fr|Sa|Su)\b)?\s*,?\s*)+)(.*)$", rule, re.I)
@@ -108,6 +117,8 @@ def parse_osm(s: str | None) -> dict | None:
             continue
         if days is None:
             continue
+        if only_new:
+            days = days - taken
         if re.fullmatch(r"(off|closed)", rest, re.I):
             for d in days:
                 week[DAYS[d]] = []
@@ -122,7 +133,6 @@ def parse_osm(s: str | None) -> dict | None:
         for d in days:
             week[DAYS[d]] = sp  # later rules override earlier ones, as in OSM
             seen.add(d)
-    return week if seen else None
 
 
 def parse_ld(ld: dict | None) -> dict | None:
