@@ -504,6 +504,81 @@ It also took 20-40 seconds of tool and web round trips. The model was doing filt
 
 ---
 
+## 19. The place card: swipe to close, nothing cut off, three alternatives (Dec 2)
+
+Robert: swiping a card down should go back to the search bar, and some text gets cut off.
+
+**Status: proposed, waiting on Robert.** This covers all of it, including the changes already on the current card on branch claude/peaceful-tharp-74f10d (not merged). Design changes go by him (CLAUDE.md).
+
+**Swipe down closes the card.** Moving from half or full height down to the peek closes the card and brings back "Search to add a place". The X stays. *Why:* the gesture that hides the sheet already means "I'm done with this". Leaving a card stuck at peek height, then making her find the X, is a second step for the same intent. Small drags and full-to-half still keep the card, so she can't lose it by brushing it. While adding a place, a swipe keeps the draft, because closing would throw away her score.
+
+**Nothing is cut off.** Checked at 375 and 320 px with long names:
+- The name has no line limit and steps down in size (36, 31, then 27 pt). *Why:* the name is the one thing she must be able to read. Three lines beside a 70 pt "10" used to end in "Williamsburg …".
+- Kind · neighborhood and the friends line can take two lines.
+- Line heights leave room for the serif's tall glyphs.
+- Actions are equal tiles (Save, Send, Directions, Share), each with an icon over its word. *Why:* pills of different widths wrapped Share onto its own row at 375 and cut the labels off at 320. Equal tiles can't do either, and every target is the same size under her thumb.
+
+**Three alternatives behind a dev switch** (`?card=ledger|diary|decide` on the web preview, or the chips under the card in a dev build; release builds show the current card). They share the card's logic (`features/place/variants/shared.tsx`), and each keeps every function. What changes is what comes first:
+- **Ledger, the glance card.** Name at full width, then the score on its own line, then the questions she'd ask on the street, as icon rows: is it open, where is it (tap for directions), who went. *Why:* the everyday tap on a pin is a two-second question.
+- **Diary, her words first.** Her newest thought is the biggest text on the card. The score sits a line below it, and the slider folds behind "Change". *Why:* "the score is the summary, the thought is the memory" (§11). Folding the slider also stops accidental rescoring.
+- **Decide, should we go?** One panel holds hours, the address and a filled Directions button. Friends' takes and "Go with" come next, and the slider sits lower. *Why:* for a list place or one a friend sent, the facts that rule a place out come before opinions.
+
+The full why for every placement is in `features/place/variants/WHYS.md`. Robert picks one, then the others are deleted. Decide could also become the card for places she hasn't been, chosen by status rather than by a setting.
+
+**Decided (Robert, Dec 3): Ledger.** His notes for the next pass: the rows under the name are where the scraped place details will live, Add to list moves near the top (he had to scroll to reach it), and the whole card gets cleaner and tighter. That pass isn't built yet.
+
+---
+
+## 20. Edges that dissolve: feathered blur and Liquid Glass (Dec 3)
+
+Robert: "make the navbars, borders or anything else that could cut off text like ios native feather blur with liquid glass icons."
+
+**Decided (Robert, Dec 3): approved.** He saw the before/after screens for each screen and said "Approve it". The glass chrome is now the default everywhere, release builds included. The old chrome stays only as a dev-time fallback for comparison (`?chrome=classic` on the web preview, `EXPO_PUBLIC_CHROME=classic` in a dev build; `features/chrome`). His yes covers the look. Merging, pushing, an over-the-air update and an App Store build each still need his OK.
+
+**The audit (375 and 320 px).** Where content met a hard edge:
+- Home, Friends and a friend's page scroll straight under the status bar. On iPhone the text runs under the clock and the notch with nothing between them.
+- The tab bar is a frosted slab with a hairline on top, so a row scrolling under it meets a line ("Remember this", "Mo went to Lilia").
+- The sheet cuts its content flat under the search field and the handle ("Marufuku Ramen", "You sent it to Mo"), and its bottom meets the tab bar's line.
+- The map's top is a paper-colored paint fade, not a blur, so pins and streets go milky rather than soft.
+
+**What changes:**
+- **Feathered edges** (`components/Feather`). The blur is strongest at the edge and fades to nothing, under a light wash of the paper color. Used at the top of Home, Friends and a friend's page, above the tab bar, and at the top of the map. *Why:* this is how iOS ends a scroll view. Text dissolves as it leaves, so nothing reads as cut, and there's no line to look at.
+- **The tab bar becomes a floating Liquid Glass capsule** with the feather behind it. Same words, same dot. *Why:* iOS 26's tab bars float. Content shows on both sides and under the capsule instead of stopping at a slab.
+- **Liquid Glass on the floating controls.** These are the map controls (locate, 3D), the title's close button and the "Friends' picks" chip. They shimmer under a finger. *Why:* this is the material iOS uses for controls that float over content. Glass bends what's under it, where frost only fogs it.
+- **The sheet feathers its top edge only once you've scrolled.** *Why:* at rest nothing is under the edge, so a blur would only fog the first card.
+
+**Not changed, still open for Robert** (unanswered on Dec 3, so both stay as they are):
+- The sheet's X stays solid ink (his Oct 12 call). In glass mode it's the one solid control. Glass, or keep it?
+- On a friend's page, long place names still end in "…" ("Grand Central Oys…"). Wrapping to two lines would fix it, but that's a layout change, so it's his call.
+
+**Builds.** Liquid Glass needs the `expo-glass-effect` native module, which needs a new build and iOS 26. An older build, or iOS before 26, shows the frosted glass instead (the module is only loaded when it's there). The feather uses expo-blur, which is already in the app, so it can ship as an update.
+
+## 21. The place card with the scraper's data (Dec 3)
+
+Robert reviewed the card spec on Dec 3 (mockups in the "Pinky place cards with new data" canvas). It's built on the Ledger card, behind the dev switch (`?card=ledger` on the web preview); what ships is unchanged until he says yes to the built screens.
+
+**The rule:** a section shows only if its data exists and passes its check. No placeholders, no "unknown", no empty boxes; when data is missing, the card closes up. The section logic is `lib/placeCard.ts` (pure, tested); the summary comes from `data/summaries.ts` (demo summaries for five places in dev builds until `poi_details` is live).
+
+**Top to bottom:**
+1. **Cover:** site photo, then logo art (full bleed), then a Commons photo, then the logo badge (whole, centered on its theme color, never cropped). Credit pill bottom-left ("Photo: viacarota.com", "Photo: Arnold Gatilao, CC BY 2.0"). No cover: the card starts at the grabber.
+2. **Kind line**, 13.5 px, ink2 ("Italian · West Village").
+3. **Name** in the serif, and the **Michelin sticker** on the same line when there is one: an ink pill with a 2 px white edge and a slight shadow, turned -4°, "★★★ Michelin" or "Michelin Bib Gourmand", at most one; it opens the Guide's page. Our own star glyph, never Michelin's logo.
+4. **Instagram** pill under the name: icon and "@handle", fill background, 36 px tall, only with a real handle.
+5. **Score**: the big serif number and its word, with "3 visits · since Sep 14".
+6. **Actions**, equal tiles: Add to list, Send, Website (Directions when there's no trusted site), Call only with the venue's phone. No phone: three tiles, never a filler.
+7. **Rows**, each only if present: hours ("Open · until 11 PM", computed in the app, with the scraper's pattern line under it), address (taps to directions), Book on <provider>, Order pickup <provider>, See the menu <host>, friends' scores.
+8. **Your score** slider, and **Your visits** only after a first visit ("Been again" sits by that label).
+9. **Food and drink:** only with 3 or more good photos, up to 5, no captions, then "5 photos from viacarota.com".
+10. **About:** a line in the venue's own words and "Read more on <host>". No quote, no section.
+11. **Good to know:** plain sentences as hairline rows, never keyword chips; the phone row last.
+12. **Small print**, tiny and gray: the health inspection lives here, never in Good to know, and only the sources shown are named ("Health inspection: A, Oct 2025 (NYC Health) · drinks: State Liquor Authority").
+
+**Kept from the Ledger card, beyond the spec (Robert to confirm):** the X stays, on the cover's corner when there is one; the friends' notes follow the photo strip under "Friends"; "Why you want to go" stays for places on your list; with no summary the card falls back to what the directory knows (website, phone, Instagram, OpenStreetMap hours credited in the small print).
+
+**Open:** the place's score is the average of your scored visits (Robert, Dec 3). Visits don't carry their own scores yet (one score per place in the app and the database), so the card shows the place's score until they do.
+
+---
+
 ## Beyond New York (Robert, Oct 12, 2026)
 
 **Decision:** Pinky debuts in New York, then any city and place in America, then globally. New York is the first city, not the only one. New code keeps city facts in one place; the list below is what's New York-specific today, for the expansion work.
@@ -517,5 +592,6 @@ It also took 20-40 seconds of tool and web round trips. The model was doing filt
 - The "NYC" lens and the leaderboard: one city. Becomes "your city" with a city key on the leaderboard.
 - The AI (supabase/functions/assistant): "pocket guide to New York", NYC sales tax (8.875%) in the price math, the five-borough box that filters picks, web search located in New York.
 - Copy: "Your New York", "every place in New York", "Keep your New York." Fine for launch; make it follow the user's city later.
+- Place-card data (scripts/enrich): `CITY` in summarize.py holds the city's name, state and ZIP ranges, its words ("new york", "manhattan"…, used to test whether a site names this place or just the city), and `source_names` (how the card's small print credits the city's own data: NYC Health, NY State Liquor Authority, NYC Landmarks, Dining Out NYC, NYC Parks). The Open Data sources themselves (opendata.py) are NYC datasets; each city needs its own equivalents.
 
 **Shape of the change:** a `cities` table (id, name, center, bounds, time zone, sales tax, directory source), a `city_id` on pois, neighborhoods and leaderboard rows, the user's home city on their profile (and the city they're in from where the map is looking), and a client `city` config replacing the constants above.

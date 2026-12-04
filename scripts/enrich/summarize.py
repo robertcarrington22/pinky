@@ -48,7 +48,10 @@ CITY = {"name": "New York", "state": "NY",
         "zips": ((10001, 10282), (10301, 10314), (10451, 10475), (11004, 11005), (11101, 11109),
                  (11201, 11256), (11351, 11697)),
         # words of the city's own names: on every local page, so they never identify a place
-        "words": set("new york nyc ny manhattan brooklyn queens bronx staten island".split())}
+        "words": set("new york nyc ny manhattan brooklyn queens bronx staten island".split()),
+        # how the card's small print names the city's own sources
+        "source_names": {"dohmh": "NYC Health", "sla": "NY State Liquor Authority", "lpc": "NYC Landmarks",
+                         "dining_out": "Dining Out NYC", "nyc_parks": "NYC Parks"}}
 STATES = {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
           "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia", "FL": "Florida", "GA": "Georgia",
           "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas",

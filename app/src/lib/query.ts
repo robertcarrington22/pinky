@@ -4,7 +4,8 @@
 // understood piece becomes a tag you can tap off. Pure, so it's tested; panels.tsx filters with it
 // and the directory RPC (search_directory) gets the type and the spot.
 //
-// There's no price yet (no free source has it), so "cheap" isn't read as a filter.
+// There's no price yet (no free source has it), so "cheap" isn't read as a filter; price words are
+// set aside so they don't count as part of a name ("cheap ramen east village open plate").
 //
 // Smarter (Oct 21, 2026): it forgives spelling ("ramne in willamsburg"), but never "corrects" a
 // word that's in the name of a place you know; it reads facts ("outdoor", "takeout", "vegan",
@@ -124,6 +125,10 @@ const FILLER = new Set(
   ),
 );
 
+// Price words: Pinky doesn't know prices yet, so "cheap" is understood and set aside, never matched
+// against names, which would leave nothing.
+const PRICE = /(^| )(cheap|cheaper|cheapest|affordable|inexpensive|budget|expensive|pricey|fancy|splurge|upscale|(under|below|less than) \d+( dollars| bucks)?)(?= |$)/g;
+
 const fold = (s: string) =>
   s
     .toLowerCase()
@@ -207,7 +212,7 @@ export function parseQuery<H extends { name: string }, P extends { name: string 
   opts.people.forEach((x) => addWords(x.name));
   (opts.boroughs ?? []).forEach(addWords);
   const known = new Set((opts.known ?? []).flatMap((n) => fold(n).split(' ')).map((w) => w.replace(/'s$/, '')));
-  const corrected = correct(fold(raw), vocab, known);
+  const corrected = correct(fold(raw).replace(PRICE, ' ').replace(/\s+/g, ' ').trim(), vocab, known);
   let q = corrected.q;
   const out: Query<H, P> = { text: '', features: [], tags: [] };
   const take = (span: [number, number]) => {

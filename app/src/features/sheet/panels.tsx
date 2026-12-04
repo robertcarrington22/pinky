@@ -646,13 +646,17 @@ function UnderstoodResults({
     if (!w) return 0;
     return (q.when === 'now' ? hoursAt(w, now).open : openLate(w, now.day)) ? 2 : -1;
   };
+  const said = (pl: Place) => !text || pl.name.toLowerCase().includes(text) || myWords(pl.id).includes(text);
+  // Once a kind of place is understood, leftover words ("spicy") only put matches first: they're
+  // rarely in a name, and requiring them would leave nothing.
   const keep = (pl: Place) =>
     (!q.type || fitsType(q.type, pl, details.get(pl.id)?.detail)) &&
     inHood(pl) &&
-    (!text || pl.name.toLowerCase().includes(text) || myWords(pl.id).includes(text)) &&
+    (!!q.type || said(pl)) &&
     whenFit(details.get(pl.id)?.hours) >= 0 &&
     hasFeatures(details.get(pl.id));
-  // Near you: nearest first, before anything else.
+  // What you typed, if it's in a name or your words, comes first; near you, nearest first.
+  const first = (a: Place, b: Place) => Number(said(b)) - Number(said(a));
   const byNear = (a: Place, b: Place) => (q.nearMe ? distanceM(near, a.coord) - distanceM(near, b.coord) : 0);
   // Yours (been or on your list; with a friend named, only where they went too), then the rest.
   // Whose places: "friends loved" is friends' 8+ only; "new to you" and "your list" leave out
@@ -661,19 +665,21 @@ function UnderstoodResults({
     .filter((pl) => mine.has(pl.id) && (!q.person || theirs.has(pl.id)))
     .filter((pl) => q.scope !== 'friends' && (q.scope === undefined || mine.get(pl.id)?.status === 'want'))
     .filter(keep)
-    .sort((a, b) => byNear(a, b) || whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || (mine.get(b.id)?.score ?? -1) - (mine.get(a.id)?.score ?? -1));
+    .sort((a, b) => first(a, b) || byNear(a, b) || whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || (mine.get(b.id)?.score ?? -1) - (mine.get(a.id)?.score ?? -1));
   const loved = candidates
     .filter((pl) => !mine.has(pl.id) && theirs.has(pl.id))
     .filter((pl) => q.scope !== 'list' && (q.scope !== 'friends' || theirs.get(pl.id)!.score >= 8))
     .filter(keep)
-    .sort((a, b) => byNear(a, b) || whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || theirs.get(b.id)!.score - theirs.get(a.id)!.score);
+    .sort((a, b) => first(a, b) || byNear(a, b) || whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || theirs.get(b.id)!.score - theirs.get(a.id)!.score);
 
-  // The city: not when you asked about a friend (that's about their map).
-  // The city: not for a friend's map, "friends loved" or your list.
+  // The city: not for a friend's map, "friends loved" or your list. Once a type was understood,
+  // the leftover words aren't a name to match ("cheap"), so the type alone asks.
   const askCity = !q.person && q.scope !== 'friends' && q.scope !== 'list';
   const boroughCenter = q.borough ? centerOf(q.borough) : null;
   const city = useDirectorySearch(
-    askCity ? { text: q.text, type: q.type, near: q.hood?.center ?? boroughCenter ?? near, radiusM: q.hood ? 1300 : q.nearMe ? NEAR_ME_M : boroughCenter ? 7000 : 3000 } : null,
+    askCity
+      ? { text: q.type ? '' : q.text, type: q.type, near: q.hood?.center ?? boroughCenter ?? near, radiusM: q.hood ? 1300 : q.nearMe ? NEAR_ME_M : boroughCenter ? 7000 : 3000 }
+      : null,
   );
   const cityDetails = usePlaceDetails(
     q.features.length ? city.results.slice(0, 30).map((h) => ({ key: h.id, name: h.name, coord: h.coord, category: h.category, poiId: h.id })) : [],

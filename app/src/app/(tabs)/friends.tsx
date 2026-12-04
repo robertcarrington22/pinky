@@ -14,6 +14,7 @@ import { useStore } from '@/data/store';
 import { LivePeople } from '@/features/friends/LivePeople';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { Empty } from '@/features/sheet/ui';
+import { TopEdge } from '@/features/chrome/TopEdge';
 import { heat } from '@/lib/heat';
 import { scoresFor } from '@/lib/lens';
 import { searchPeople } from '@/lib/search';
@@ -52,103 +53,107 @@ export default function Friends() {
   }, [visits, meId]);
 
   return (
-    <ScrollView
-      style={{ backgroundColor: p.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 18, paddingBottom: bottom + 32 }}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.head}>
-        <Text style={[styles.title, { color: p.ink }]}>Friends</Text>
-        <Text style={[styles.lede, { color: p.ink2 }]}>
-          {inCommon > 0 ? `Your maps meet at ${inCommon} ${inCommon === 1 ? 'place' : 'places'}.` : 'Add places, and see where your maps meet.'}
-        </Text>
-      </View>
-
-      {/* Plan with friends (proposal 3): pick who's coming, vote on where to go. */}
-      <Pressable
-        onPress={() => router.push('/plan/new')}
-        style={({ pressed }) => [styles.plan, { backgroundColor: p.fill, opacity: pressed ? 0.8 : 1 }]}
-        accessibilityRole="button"
+    <View style={styles.screen}>
+      <ScrollView
+        style={{ backgroundColor: p.bg }}
+        contentContainerStyle={{ paddingTop: insets.top + 18, paddingBottom: bottom + 32 }}
+        keyboardShouldPersistTaps="handled"
       >
-        <Icon name="vote-outline" size={24} color={p.ink} />
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.planTitle, { color: p.ink }]}>Plan with friends</Text>
-          <Text style={[styles.planSub, { color: p.ink2 }]}>Pick who’s coming, and everyone votes on where to go.</Text>
+        <View style={styles.head}>
+          <Text style={[styles.title, { color: p.ink }]}>Friends</Text>
+          <Text style={[styles.lede, { color: p.ink2 }]}>
+            {inCommon > 0 ? `Your maps meet at ${inCommon} ${inCommon === 1 ? 'place' : 'places'}.` : 'Add places, and see where your maps meet.'}
+          </Text>
         </View>
-        <Icon name="chevron-right" size={20} color={p.ink3} />
-      </Pressable>
-      {(plans ?? []).slice(0, 3).map((pl) => {
-        const chosen = pl.chosenId ? places.get(pl.chosenId)?.name : null;
-        return (
-          <Pressable
-            key={pl.id}
-            onPress={() => router.push({ pathname: '/plan/[id]', params: { id: pl.id } })}
-            style={({ pressed }) => [styles.planRow, { borderBottomColor: p.hairline }, pressed && { backgroundColor: p.fill }]}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.planRowTitle, { color: p.ink }]} numberOfLines={1}>
-              {pl.title}
-            </Text>
-            <Text style={[styles.planRowSub, { color: p.ink2 }]}>{chosen ? `Going to ${chosen}` : `${count(pl.placeIds.length, 'place')} · voting`}</Text>
-          </Pressable>
-        );
-      })}
 
-      <View style={[styles.search, { backgroundColor: p.fill }]}>
-        <Icon name="magnify" size={19} color={p.ink3} />
-        <TextInput
-          value={q}
-          onChangeText={setQ}
-          placeholder="Find a friend"
-          placeholderTextColor={p.ink3}
-          style={[styles.searchInput, { color: p.ink }]}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-      </View>
-
-      {LIVE && <LivePeople q={q} />}
-
-      {shown.map(({ person, o, recent, count: theirCount }) => (
+        {/* Plan with friends (proposal 3): pick who's coming, vote on where to go. */}
         <Pressable
-          key={person.id}
-          onPress={() => router.push({ pathname: '/friend/[id]', params: { id: person.id } })}
-          style={({ pressed }) => [styles.friend, { borderBottomColor: p.hairline }, pressed && { backgroundColor: p.fill }]}
+          onPress={() => router.push('/plan/new')}
+          style={({ pressed }) => [styles.plan, { backgroundColor: p.fill, opacity: pressed ? 0.8 : 1 }]}
           accessibilityRole="button"
         >
-          <Avatar person={person} size={42} />
+          <Icon name="vote-outline" size={24} color={p.ink} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.name, { color: p.ink }]}>{person.name}</Text>
-            <Text style={[styles.sub, { color: p.ink2 }]} numberOfLines={1}>
-              {/* Before your maps meet, how big theirs is is the interesting number. */}
-              {o.inCommon > 0 ? `${count(o.inCommon, 'place')} in common${o.match !== null ? ` · ${o.match}% match` : ''}` : `${count(theirCount, 'place')} · see their map`}
-            </Text>
+            <Text style={[styles.planTitle, { color: p.ink }]}>Plan with friends</Text>
+            <Text style={[styles.planSub, { color: p.ink2 }]}>Pick who’s coming, and everyone votes on where to go.</Text>
           </View>
-          <View style={styles.dots} accessibilityLabel={`Recent scores ${recent.map((v) => v.score).join(', ')}`}>
-            {recent.map((v) => (
-              <View key={v.placeId} style={[styles.dot, { backgroundColor: heat(v.score ?? 5).fill }]} />
-            ))}
-          </View>
+          <Icon name="chevron-right" size={20} color={p.ink3} />
         </Pressable>
-      ))}
-      {shown.length === 0 && !LIVE && <Empty>No friend called “{q.trim()}” yet.</Empty>}
-      {LIVE && friends.length === 0 && !q.trim() && <Empty>Find friends by name or @handle above, or invite them.</Empty>}
+        {(plans ?? []).slice(0, 3).map((pl) => {
+          const chosen = pl.chosenId ? places.get(pl.chosenId)?.name : null;
+          return (
+            <Pressable
+              key={pl.id}
+              onPress={() => router.push({ pathname: '/plan/[id]', params: { id: pl.id } })}
+              style={({ pressed }) => [styles.planRow, { borderBottomColor: p.hairline }, pressed && { backgroundColor: p.fill }]}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.planRowTitle, { color: p.ink }]} numberOfLines={1}>
+                {pl.title}
+              </Text>
+              <Text style={[styles.planRowSub, { color: p.ink2 }]}>{chosen ? `Going to ${chosen}` : `${count(pl.placeIds.length, 'place')} · voting`}</Text>
+            </Pressable>
+          );
+        })}
 
-      <Pressable
-        onPress={() => shareInvite(people.find((x) => x.id === meId)?.handle)}
-        style={({ pressed }) => [styles.invite, { opacity: pressed ? 0.6 : 1 }]}
-        accessibilityRole="button"
-      >
-        <Icon name="plus" size={18} color={p.accent} />
-        <Text style={[styles.inviteText, { color: p.accent }]}>Invite a friend</Text>
-      </Pressable>
+        <View style={[styles.search, { backgroundColor: p.fill }]}>
+          <Icon name="magnify" size={19} color={p.ink3} />
+          <TextInput
+            value={q}
+            onChangeText={setQ}
+            placeholder="Find a friend"
+            placeholderTextColor={p.ink3}
+            style={[styles.searchInput, { color: p.ink }]}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+        </View>
 
-    </ScrollView>
+        {LIVE && <LivePeople q={q} />}
+
+        {shown.map(({ person, o, recent, count: theirCount }) => (
+          <Pressable
+            key={person.id}
+            onPress={() => router.push({ pathname: '/friend/[id]', params: { id: person.id } })}
+            style={({ pressed }) => [styles.friend, { borderBottomColor: p.hairline }, pressed && { backgroundColor: p.fill }]}
+            accessibilityRole="button"
+          >
+            <Avatar person={person} size={42} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.name, { color: p.ink }]}>{person.name}</Text>
+              <Text style={[styles.sub, { color: p.ink2 }]} numberOfLines={1}>
+                {/* Before your maps meet, how big theirs is is the interesting number. */}
+                {o.inCommon > 0 ? `${count(o.inCommon, 'place')} in common${o.match !== null ? ` · ${o.match}% match` : ''}` : `${count(theirCount, 'place')} · see their map`}
+              </Text>
+            </View>
+            <View style={styles.dots} accessibilityLabel={`Recent scores ${recent.map((v) => v.score).join(', ')}`}>
+              {recent.map((v) => (
+                <View key={v.placeId} style={[styles.dot, { backgroundColor: heat(v.score ?? 5).fill }]} />
+              ))}
+            </View>
+          </Pressable>
+        ))}
+        {shown.length === 0 && !LIVE && <Empty>No friend called “{q.trim()}” yet.</Empty>}
+        {LIVE && friends.length === 0 && !q.trim() && <Empty>Find friends by name or @handle above, or invite them.</Empty>}
+
+        <Pressable
+          onPress={() => shareInvite(people.find((x) => x.id === meId)?.handle)}
+          style={({ pressed }) => [styles.invite, { opacity: pressed ? 0.6 : 1 }]}
+          accessibilityRole="button"
+        >
+          <Icon name="plus" size={18} color={p.accent} />
+          <Text style={[styles.inviteText, { color: p.accent }]}>Invite a friend</Text>
+        </Pressable>
+
+      </ScrollView>
+      <TopEdge />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   head: { paddingHorizontal: 20 },
   title: { ...fonts.display, fontSize: 36, lineHeight: 41, letterSpacing: -1.4 },
   lede: { fontSize: 16, lineHeight: 22, marginTop: 4 },

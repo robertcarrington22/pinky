@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/Text';
+import { Feather } from '@/components/Feather';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Glyph';
 import { SheetInput } from '@/components/SheetInput';
@@ -23,6 +24,7 @@ import { processDueArrivals, refreshRegions } from '@/features/autopin/autopin';
 import * as Notifications from 'expo-notifications';
 import { ListPanel } from '@/features/list/ListPanel';
 import { LocationCard } from '@/features/location/LocationCard';
+import { GLASS_CHROME } from '@/features/chrome';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { useMapRequests } from '@/features/map/openOnMap';
 import { useMyLocation } from '@/features/location/useMyLocation';
@@ -32,7 +34,7 @@ import { HoldHint, useHoldHint } from '@/features/map/HoldHint';
 import { useGlide } from '@/features/map/useGlide';
 import { MapControls, NeighborhoodTitle, PicksChip, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
-import { PlaceCard } from '@/features/place/PlaceCard';
+import { PlaceCardAny } from '@/features/place/variants';
 import { PlacePreview } from '@/features/place/PlacePreview';
 import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, PicksPanel, SearchResults } from '@/features/sheet/panels';
 import { SearchStarters, rememberSearch } from '@/features/sheet/SearchStarters';
@@ -179,6 +181,12 @@ export default function MapScreen() {
   // The sheet floats above the tab bar. `peek` is where map chrome sits: the sheet's
   // resting height (handle + search + faces) plus the tab bar under it.
   const tabBar = useTabBarHeight();
+  // The sheet's top edge feathers only once something is under it.
+  const [sheetScrolled, setSheetScrolled] = useState(false);
+  const onSheetScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const under = e.nativeEvent.contentOffset.y > 2;
+    setSheetScrolled((was) => (was === under ? was : under));
+  }, []);
   const peek = SHEET_PEEK + tabBar;
   const snapPoints = useMemo(() => [SHEET_PEEK, '52%', '88%'], []);
   // Where a flown-to place should sit: the middle of the map left above the half-height sheet.
@@ -639,7 +647,15 @@ export default function MapScreen() {
         onChange={setSheetIndex}
         // Follow where the sheet is heading, not only where it lands, so the Save bar leaves as
         // soon as you let go of a swipe down.
-        onAnimate={(_, to) => setSheetIndex(to)}
+        onAnimate={(from, to) => {
+          setSheetIndex(to);
+          // Swiping a place card all the way down closes it, as the X does: the sheet comes to
+          // rest on the search field, not on a sliver of card (Robert, Dec 2, 2026). It closes
+          // on release, so the card is already gone as the sheet settles. A short drag snaps
+          // back to where it was (gorhom), and dragging between half and full never closes.
+          // Adding keeps its draft when swiped down: the X stays right there instead.
+          if (mode === 'place' && from > 0 && to === 0) closeCard();
+        }}
         enableDynamicSizing={false}
         animateOnMount={false}
         keyboardBehavior="extend"
@@ -691,7 +707,11 @@ export default function MapScreen() {
             )}
           </View>
         )}
-        <BottomSheetScrollView contentContainerStyle={{ paddingBottom: mode === 'add' ? 120 : 40 }} keyboardShouldPersistTaps="handled">
+        <BottomSheetScrollView
+          contentContainerStyle={{ paddingBottom: mode === 'add' ? 120 : 40 }}
+          keyboardShouldPersistTaps="handled"
+          onScroll={GLASS_CHROME ? onSheetScroll : undefined}
+        >
           {mode === 'add' && draft && (
             <AddPlace
               key={session}
@@ -729,7 +749,7 @@ export default function MapScreen() {
               }}
             />
           )}
-          {mode === 'place' && selectedId && <PlaceCard key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
+          {mode === 'place' && selectedId && <PlaceCardAny key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
           {/* A pasted link (a TikTok, an Instagram post, a maps link): save the place it's about
               (app/save.tsx). Works until the share sheet's "Save to Pinky" ships. */}
           {mode === 'search' && /https?:\/\//i.test(query) && (
@@ -887,6 +907,11 @@ export default function MapScreen() {
           {mode === 'lens' && lens.kind === 'picks' && <PicksPanel s={s} picks={picks} onSelect={select} />}
           {mode === 'lens' && person && <PersonPanel s={s} person={person} items={items} onSelect={select} onFitShared={fitShared} />}
         </BottomSheetScrollView>
+        {/* What scrolls up under the search field or the handle dissolves
+            instead of being cut flat. */}
+        {GLASS_CHROME && sheetScrolled && (
+          <Feather edge="top" height={22} style={{ top: mode === 'lens' || mode === 'search' ? SEARCH_H + SEARCH_GAP : 0 }} />
+        )}
       </BottomSheet>
       {canGoBack && <SwipeBack onBack={goBack} bottom={tabBar} />}
     </View>

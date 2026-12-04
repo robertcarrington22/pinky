@@ -11,6 +11,10 @@ export type Palette = {
   hairline: string;
   glass: string;
   glassStrong: string;
+  /** Liquid Glass (floating controls): a clearer fill, the bright rim light catches, its shadow. */
+  glassClear: string;
+  glassRim: string;
+  glassShadow: string;
   fill: string;
   /** A place on your list you haven't been to yet: a light grey pin with a darker glyph. */
   unvisited: string;
@@ -36,6 +40,9 @@ const light: Palette = {
   hairline: 'rgba(28,26,23,0.10)',
   glass: 'rgba(250,248,245,0.66)',
   glassStrong: 'rgba(252,251,249,0.92)',
+  glassClear: 'rgba(252,251,249,0.42)',
+  glassRim: 'rgba(255,255,255,0.75)',
+  glassShadow: 'rgba(28,26,23,0.14)',
   fill: 'rgba(28,26,23,0.05)',
   unvisited: '#DEDAD3',
   unvisitedInk: '#8A857C',
@@ -56,6 +63,9 @@ const dark: Palette = {
   hairline: 'rgba(255,255,255,0.10)',
   glass: 'rgba(24,24,26,0.62)',
   glassStrong: 'rgba(28,28,30,0.92)',
+  glassClear: 'rgba(40,40,44,0.42)',
+  glassRim: 'rgba(255,255,255,0.18)',
+  glassShadow: 'rgba(0,0,0,0.40)',
   fill: 'rgba(255,255,255,0.07)',
   unvisited: '#55524C',
   unvisitedInk: '#C9C4BA',
@@ -142,6 +152,12 @@ export const onColor = { dark: '#1B1A17', light: '#FFFFFF' };
 
 /** The full-screen photo viewer: black behind photos in either theme, like Photos. */
 export const viewer = { bg: '#000000', ink: '#FFFFFF', ink2: 'rgba(255,255,255,0.7)', button: 'rgba(255,255,255,0.15)' };
+
+/** On a place card's cover photo, in either theme: the credit pill and the grabber. */
+export const onPhoto = { scrim: 'rgba(28,26,23,0.55)', ink: '#FFFFFF' };
+
+/** The Michelin sticker: ink with a white die-cut edge, in either theme (docs/DESIGN.md §21). */
+export const sticker = { bg: '#1C1A17', ink: '#F6F4F0', edge: '#FFFFFF', shadow: '#1C1A17' };
 
 // Type: Hedvig Letters, one weight, two voices. The serif for names of places and
 // neighborhoods, big scores, and your own words; the sans for everything else (the

@@ -1058,6 +1058,30 @@ describe('a search that understands how you ask', () => {
     const q = read('ramen east village open late');
     assert.equal(withoutTag('ramen east village open late', q.tags.find((t) => t.kind === 'when')!), 'ramen east village');
   });
+  it('reads "cheap ramen east village open plate" (a typo and a price word)', () => {
+    const q = read('cheap ramen east village open plate');
+    assert.deepEqual(q.tags.map((t) => t.label), ['Open late', 'East Village', 'Ramen']);
+    assert.equal(q.text, '');
+    const raw = 'cheap ramen east village open plate';
+    assert.equal(withoutTag(raw, q.tags.find((t) => t.kind === 'when')!), 'cheap ramen east village');
+  });
+  it('forgives one typo in longer words, once the search is clearly a thought', () => {
+    assert.equal(read('raman in williamsburg').type?.label, 'Ramen');
+    assert.equal(read('ramen williamsbrug').hood?.name, 'Williamsburg');
+    assert.equal(read('itallian in chelsea').type?.label, 'Italian');
+    assert.equal(read('open now').when, 'now');
+    assert.equal(read('wings').type?.label, 'Wings');
+    assert.equal(read('bat in chelsea').type, undefined);
+  });
+  it('never reads a name you know as a typo', () => {
+    assert.equal(parseQuery('kings county imperial', { hoods, people, known: ['Kings County Imperial'] }).tags.length, 0);
+    assert.equal(read('lilia').tags.length, 0);
+  });
+  it('sets price words aside instead of matching names', () => {
+    assert.equal(read('cheap thai').text, '');
+    assert.equal(read('pizza under 20').text, '');
+    assert.equal(read('fancy dinner chelsea').hood?.name, 'Chelsea');
+  });
 });
 
 describe("you're at", () => {
