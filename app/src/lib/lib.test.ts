@@ -14,16 +14,31 @@ import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
-import { bubbleGroup, neighborhoodAt, scopeFor } from './neighborhoods.ts';
-import { categoryFromOsm, classifyOsm, formatDistance, mergeNearby } from './poi.ts';
+import { bubbleGroup, neighborhoodAt, scopeFor, scopeForView } from './neighborhoods.ts';
+import { categoryFromOsm, classifyOsm, formatDistance, holdReachM, mergeNearby, samePlace } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
 import { guessCategory, highlight, searchPeople, searchPlaces } from './search.ts';
-import { inviteText, planText, referText } from './share.ts';
+import { goWithText, inviteText, planText, referText, thanksText } from './share.ts';
 import { buildSnapshot } from './snapshot.ts';
 import { agreement, overlap } from './taste.ts';
+import { putBack, takePlace } from './undo.ts';
+import { PICK_SCORE, friendsPicks } from './picks.ts';
+import { editDistance, fitsType, parseQuery, withoutTag } from './query.ts';
+import { placeYoureAt } from './youreAt.ts';
+import { addSend, answerSend, cleanNote, completeSends, names, sentTo, sentToYou, theyWent } from './sends.ts';
+import { expertLine, whoKnows } from './experts.ts';
+import { insightLine, mockInsights, mockTrending } from './insights.ts';
+import { lastMonth, monthRecap, showRecapCard } from './recap.ts';
+import { namesList, planCandidates, planShareText } from './plan.ts';
+import { momentDay, pickPlace, toMoments, withoutRoutine } from './moments.ts';
+import { cleanTitle, listShareText, listsWith, slugFrom, toggled } from './lists.ts';
+import { clock, hoursAt, hoursLine, openLate, openNowLabel, parseHours, whenIn } from './hours.ts';
+import { bestFirst, fromMapsLink, hoodMentioned, namesInCaption, parseShared, savedNote, sourceOf } from './shared.ts';
 import { count } from './words.ts';
-import type { Neighborhood, Place, Thought, Visit } from './types.ts';
+import { HASH_PREFIX, batches, contactKeys, normalizeEmail, normalizePhone } from './contacts.ts';
+import { createHash } from 'node:crypto';
+import type { Neighborhood, Place, PlaceList, Send, Thought, Visit } from './types.ts';
 
 describe('score', () => {
   it('answers back with a word', () => {
@@ -273,6 +288,18 @@ describe("what's here", () => {
     const close = [ring('a', 0.0001), ring('b', 0.0002), ring('c', 0.00025), ring('far', 0.0006)]; // 11, 22, 28, 67 m
     assert.deepEqual(mergeNearby(at, [], close).map((p) => p.id), ['a', 'b', 'c']);
     assert.deepEqual(mergeNearby(at, [], [close[0], close[3]]).map((p) => p.id), ['a', 'far']);
+  });
+  it('reaches a fingertip at the zoom you held at, notable places first from further out', () => {
+    assert.equal(Math.round(holdReachM(17, at.latitude)), 20); // street level: floor
+    assert.ok(Math.abs(holdReachM(15, at.latitude) - 79) < 2); // a few blocks up
+    assert.equal(holdReachM(11, at.latitude), 250); // capped
+    const ring = (id: string, dLat: number, tier?: number) => ({ id, name: id, category: 'food' as const, tier, coord: { latitude: at.latitude + dLat, longitude: at.longitude } });
+    const pois = [ring('near', 0.0001), ring('mid', 0.0003), ring('notable', 0.0006, 3), ring('x', 0.0004), ring('y', 0.00045), ring('z', 0.0005), ring('w', 0.00055)];
+    const far = mergeNearby(at, [], pois, 80);
+    assert.equal(far.length, 6);
+    assert.equal(far[0].id, 'notable');
+    assert.equal(far[1].id, 'near');
+    assert.equal(mergeNearby(at, [], pois, 30)[0].id, 'near'); // street level stays nearest first
   });
   it('maps OSM tags to categories', () => {
     assert.equal(categoryFromOsm({ amenity: 'cafe' }), 'coffee');
@@ -748,6 +775,14 @@ describe('refer a friend', () => {
     assert.equal(inviteText('jesspark'), "Join me on Pinky so we can compare places. I'm @jesspark.");
     assert.equal(inviteText(null), 'Join me on Pinky so we can compare places.');
   });
+  it('asks a friend to go, and thanks the one who loved it', () => {
+    assert.equal(goWithText({ name: 'Via Carota' }), "Want to try Via Carota this week? It's on both our lists.");
+    assert.equal(thanksText({ name: 'Tatiana', score: 9.2 }), 'Finally went to Tatiana because of you. I gave it a 9.2.');
+  });
+  it('puts the invite link on its own line', () => {
+    assert.equal(inviteText('jesspark', 'https://pinky.expo.app/i/?c=abc'), "Join me on Pinky so we can compare places. I'm @jesspark.\nhttps://pinky.expo.app/i/?c=abc");
+    assert.equal(inviteText(null, null), 'Join me on Pinky so we can compare places.');
+  });
 });
 
 describe('count', () => {
@@ -769,5 +804,570 @@ describe('send the plan', () => {
   it('reads as ideas when there is no order', () => {
     assert.equal(planText({ picks: [{ name: 'Lucali', hood: 'Carroll Gardens' }, { name: 'Dante' }] }), ['A few ideas:', 'Lucali, Carroll Gardens', 'Dante', '', 'Planned on Pinky'].join('\n'));
     assert.equal(planText({ picks: [{ name: 'Lucali', slot: ' ' }] }).split('\n')[0], 'Let’s go here:');
+  });
+});
+
+describe('undo a removal', () => {
+  const v = (userId: string, placeId: string, status: Visit['status'] = 'want'): Visit => ({ userId, placeId, status, score: null, visitCount: 0, firstVisitedOn: null, updatedAt: '2026-10-01' });
+  const t = (id: string, userId: string, placeId: string): Thought => ({ id, userId, placeId, visitedOn: '2026-10-01', body: id, shared: false });
+  const visits = [v('me', 'a'), v('mo', 'a', 'been'), v('me', 'b')];
+  const thoughts = [t('t1', 'me', 'a'), t('t2', 'mo', 'a'), t('t3', 'me', 'b')];
+
+  it('takes only your visit and notes for that place', () => {
+    const r = takePlace('me', 'a', visits, thoughts);
+    assert.deepEqual(r.visits.map((x) => `${x.userId}:${x.placeId}`), ['mo:a', 'me:b']);
+    assert.deepEqual(r.thoughts.map((x) => x.id), ['t2', 't3']);
+    assert.equal(r.taken.visit?.userId, 'me');
+    assert.deepEqual(r.taken.thoughts.map((x) => x.id), ['t1']);
+  });
+
+  it('puts it all back', () => {
+    const r = takePlace('me', 'a', visits, thoughts);
+    const back = putBack('me', r.taken, r.visits, r.thoughts);
+    assert.equal(back.visits.length, 3);
+    assert.deepEqual(back.thoughts.map((x) => x.id).sort(), ['t1', 't2', 't3']);
+  });
+
+  it('keeps what you did since, and never doubles a note', () => {
+    const r = takePlace('me', 'a', visits, thoughts);
+    const again = [...r.visits, v('me', 'a', 'been')];
+    const back = putBack('me', r.taken, again, [...r.thoughts, t('t1', 'me', 'a')]);
+    assert.equal(back.visits.filter((x) => x.userId === 'me' && x.placeId === 'a')[0].status, 'been');
+    assert.equal(back.thoughts.filter((x) => x.id === 't1').length, 1);
+  });
+});
+
+describe("friends' picks", () => {
+  const place = (id: string, lat: number): Place => ({ id, name: id, category: 'food', coord: { latitude: lat, longitude: -73.99 }, neighborhoodId: 'x' });
+  const places = new Map([place('near', 40.7301), place('far', 40.76), place('been', 40.73), place('meh', 40.73), place('listed', 40.75)].map((p) => [p.id, p]));
+  const v = (userId: string, placeId: string, score: number | null, status: Visit['status'] = 'been'): Visit => ({ userId, placeId, status, score, visitCount: 1, firstVisitedOn: null, updatedAt: '2026-10-01' });
+  const visits = [
+    v('mo', 'near', 8.5), v('priya', 'near', 9.4), v('mo', 'far', 10), v('mo', 'been', 9), v('me', 'been', 7),
+    v('sam', 'meh', 7.9), v('priya', 'listed', 8), v('me', 'listed', null, 'want'), v('dani', 'far', 6),
+  ];
+  const here = { latitude: 40.73, longitude: -73.99 };
+
+  it("is friends' 8s and up that you haven't been to, nearest first", () => {
+    const picks = friendsPicks('me', visits, places, here);
+    assert.deepEqual(picks.map((p) => p.place.id), ['near', 'listed', 'far']);
+    assert.equal(PICK_SCORE, 8);
+  });
+  it('keeps the friends who loved it, best first, and the best score', () => {
+    const near = friendsPicks('me', visits, places, here)[0];
+    assert.deepEqual(near.lovers.map((l) => l.userId), ['priya', 'mo']);
+    assert.equal(near.best, 9.4);
+    assert.ok(near.distanceM < 50);
+  });
+  it('a place on your list is still a pick, marked as listed; a 6 never counts', () => {
+    const picks = friendsPicks('me', visits, places, here);
+    assert.equal(picks.find((p) => p.place.id === 'listed')?.listed, true);
+    assert.deepEqual(picks.find((p) => p.place.id === 'far')?.lovers.map((l) => l.userId), ['mo']);
+  });
+  it('shows on the map as their places, with yours as quiet context', () => {
+    const items = itemsForLens({ kind: 'picks' }, { meId: 'me', places, visits });
+    assert.deepEqual(items.filter((i) => i.role === 'theirs').map((i) => i.place.id).sort(), ['far', 'listed', 'near']);
+    assert.deepEqual(items.filter((i) => i.role === 'context').map((i) => i.place.id), ['been']);
+  });
+});
+
+describe('share to Pinky', () => {
+  it('knows where a link came from', () => {
+    assert.equal(sourceOf('https://www.tiktok.com/@eats/video/123'), 'tiktok');
+    assert.equal(sourceOf('https://vm.tiktok.com/ZM123/'), 'tiktok');
+    assert.equal(sourceOf('https://www.instagram.com/p/Cx1/?igsh=abc'), 'instagram');
+    assert.equal(sourceOf('https://maps.apple.com/?q=Lilia&ll=40.71,-73.95'), 'apple_maps');
+    assert.equal(sourceOf('https://maps.app.goo.gl/AbC123'), 'google_maps');
+    assert.equal(sourceOf('https://www.google.com/maps/place/Lilia/@40.71,-73.95,17z'), 'google_maps');
+    assert.equal(sourceOf('https://www.eater.com/maps/best-nyc'), 'web');
+    assert.equal(sourceOf(undefined), 'text');
+  });
+  it('reads the name and spot from maps links', () => {
+    assert.deepEqual(fromMapsLink('https://maps.apple.com/?q=Lilia&ll=40.7175,-73.9524'), { name: 'Lilia', coord: { latitude: 40.7175, longitude: -73.9524 } });
+    assert.deepEqual(fromMapsLink('https://maps.apple.com/place?address=567%20Union%20Ave&coordinate=40.7175,-73.9524&name=Lilia'), { name: 'Lilia', coord: { latitude: 40.7175, longitude: -73.9524 } });
+    assert.deepEqual(fromMapsLink('https://www.google.com/maps/place/Via+Carota/@40.7333,-74.0036,17z/data=x'), { name: 'Via Carota', coord: { latitude: 40.7333, longitude: -74.0036 } });
+  });
+  it('finds the place in a caption', () => {
+    assert.deepEqual(namesInCaption('best pasta of my life 😭\n📍 Lilia, Williamsburg #nyceats').names, ['Lilia']);
+    assert.deepEqual(namesInCaption('Dinner at Via Carota was everything. Get the cacio e pepe').names, ['Via Carota']);
+    assert.deepEqual(namesInCaption('📍: Thai Diner | 186 Mott St').names, ['Thai Diner']);
+    assert.deepEqual(namesInCaption('omg @liliabrooklyn did it again').handles, ['liliabrooklyn']);
+    assert.deepEqual(namesInCaption('The best bagel in New York is Russ & Daughters').names, ['Russ & Daughters']);
+  });
+  it('reads a whole share: link plus caption', () => {
+    const s = parseShared('NYC’s best soup dumplings 📍 Nan Xiang Xiao Long Bao, Flushing https://www.tiktok.com/@a/video/1');
+    assert.equal(s.source, 'tiktok');
+    assert.equal(s.url, 'https://www.tiktok.com/@a/video/1');
+    assert.deepEqual(s.names, ['Nan Xiang Xiao Long Bao']);
+    const ig = parseShared('https://www.instagram.com/p/Cx1/');
+    assert.equal(ig.source, 'instagram');
+    assert.deepEqual(ig.names, []);
+    assert.equal(ig.caption, undefined);
+  });
+  it('puts the exact name first', () => {
+    const r = bestFirst([{ name: 'Lilia Beach' }, { name: 'Lilia Caffé' }, { name: 'Lilia' }, { name: 'Kit & Lili' }], 'lilia');
+    assert.deepEqual(r.map((x) => x.name), ['Lilia', 'Lilia Beach', 'Lilia Caffé', 'Kit & Lili']);
+  });
+  it('notices the neighborhood a caption names', () => {
+    const hoods = [{ name: 'Village' }, { name: 'East Village' }, { name: 'Williamsburg' }];
+    assert.equal(hoodMentioned('best ramen in the east village!!', hoods)?.name, 'East Village');
+    assert.equal(hoodMentioned('Lilia, Williamsburg', hoods)?.name, 'Williamsburg');
+    assert.equal(hoodMentioned('nothing here', hoods), undefined);
+  });
+  it('keeps a private note of where you saw it', () => {
+    const s = parseShared('📍 Lilia https://www.tiktok.com/@a/video/1');
+    assert.equal(savedNote(s), 'Saved from TikTok. “📍 Lilia”\nhttps://www.tiktok.com/@a/video/1');
+  });
+});
+
+describe('opening hours (OpenStreetMap)', () => {
+  const at = (day: number, h: number, m = 0) => ({ day, minute: h * 60 + m });
+  it('reads the usual week', () => {
+    const w = parseHours('Mo-Sa 16:30-23:00; Su 11:00-15:00,16:30-22:00')!;
+    assert.deepEqual(w[0], [[990, 1380]]);
+    assert.deepEqual(w[6], [[660, 900], [990, 1320]]);
+  });
+  it('keeps going past midnight', () => {
+    const w = parseHours('Mo-Su 18:00-04:00')!;
+    assert.equal(hoursLine(w, at(4, 23, 30)), 'Open · until 4 AM');
+    assert.equal(hoursLine(w, at(5, 2)), 'Open · until 4 AM'); // Friday's night, Saturday 2am
+    assert.equal(hoursLine(w, at(5, 5)), 'Closed · opens 6 PM');
+    assert.equal(openLate(w, 0), true);
+  });
+  it('tells day lists from new rules', () => {
+    const joes = parseHours('Mo-Th, Su 10:00-04:00; Fr, Sa 10:00-05:00')!;
+    assert.deepEqual(joes[6], [[600, 1680]]);
+    assert.deepEqual(joes[4], [[600, 1740]]);
+    const pedros = parseHours('Mo-We 12:00-22:00, Th-Sa 12:00-24:00, Su 12:00-22:00')!;
+    assert.deepEqual(pedros[3], [[720, 1440]]);
+    assert.deepEqual(pedros[6], [[720, 1320]]);
+  });
+  it('takes the first schedule and drops labels', () => {
+    const lilia = parseHours('Mo-Fr 17:30-23:00; Sa-Su 17:00-23:00 "restaurant"||Mo-Su 07:00-16:00 "cafe"')!;
+    assert.deepEqual(lilia[0], [[1050, 1380]]);
+    assert.deepEqual(lilia[5], [[1020, 1380]]);
+  });
+  it('labels a list row only when it is open now', () => {
+    assert.equal(openNowLabel('Mo-Su 18:00-04:00', at(5, 2)), 'open until 4 AM');
+    assert.equal(openNowLabel('Mo-Su 18:00-04:00', at(5, 12)), null);
+    assert.equal(openNowLabel('24/7', at(2, 3)), 'open 24 hours');
+    assert.equal(openNowLabel(undefined, at(2, 3)), null);
+    assert.equal(openNowLabel('sunrise-sunset', at(2, 12)), null);
+  });
+  it('says when it opens next', () => {
+    const w = parseHours('Mo off; Tu-Su 17:00-22:00')!;
+    assert.equal(hoursLine(w, at(0, 12)), 'Closed · opens tomorrow 5 PM');
+    assert.equal(hoursLine(w, at(1, 12)), 'Closed · opens 5 PM');
+    assert.equal(hoursLine(w, at(6, 23)), 'Closed · opens Tue 5 PM');
+  });
+  it('knows all day, and doesn’t guess at the unusual', () => {
+    assert.equal(hoursLine(parseHours('24/7')!, at(2, 3)), 'Open 24 hours');
+    assert.equal(hoursLine(parseHours('05:00-24:00')!, at(2, 23)), 'Open · until midnight');
+    assert.equal(parseHours('Jan-Mar Mo-Fr 10:00-16:00'), null);
+    assert.equal(parseHours('Mo-Fr sunrise-sunset'), null);
+    assert.equal(parseHours(''), null);
+    assert.ok(parseHours('Mo-Fr 09:00-17:00; PH off'));
+  });
+  it('says the time the way people do', () => {
+    assert.equal(clock(23 * 60), '11 PM');
+    assert.equal(clock(4 * 60 + 30 + 1440), '4:30 AM');
+    assert.equal(clock(720), 'noon');
+    assert.equal(hoursAt(parseHours('Mo-Su 11:00-22:00')!, at(0, 10)).open, false);
+  });
+  it('reads the time in the city, not on the phone', () => {
+    // 2026-10-20 03:30 UTC is Monday 11:30 PM in New York.
+    assert.deepEqual(whenIn(new Date('2026-10-20T03:30:00Z'), 'America/New_York'), { day: 0, minute: 23 * 60 + 30 });
+  });
+});
+
+describe('a search that understands how you ask', () => {
+  const hoods = [{ name: 'Village' }, { name: 'East Village' }, { name: 'Williamsburg' }, { name: 'Chelsea' }];
+  const people = [{ name: 'Sam' }, { name: 'Priya' }];
+  const read = (q: string) => parseQuery(q, { hoods, people });
+  it('reads a whole thought', () => {
+    const q = read('ramen east village sam open late');
+    assert.equal(q.type?.label, 'Ramen');
+    assert.equal(q.hood?.name, 'East Village');
+    assert.equal(q.person?.name, 'Sam');
+    assert.equal(q.when, 'late');
+    assert.equal(q.text, '');
+    assert.deepEqual(q.tags.map((t) => t.label), ['Open late', 'East Village', 'Sam', 'Ramen']);
+  });
+  it('leaves a name alone', () => {
+    const q = read('lilia');
+    assert.equal(q.tags.length, 0);
+    assert.equal(q.text, 'lilia');
+  });
+  it('keeps the rest of a name next to a type', () => {
+    const q = read("Joe's Pizza");
+    assert.equal(q.type?.label, 'Pizza');
+    assert.equal(q.text, "joe's");
+  });
+  it('reads "that ramen place in the East Village Sam liked"', () => {
+    const q = read('that ramen place in the East Village Sam liked');
+    assert.equal(q.type?.label, 'Ramen');
+    assert.equal(q.hood?.name, 'East Village');
+    assert.equal(q.person?.name, "Sam");
+    assert.equal(q.text, '');
+  });
+  it('knows cuisines and the longest phrase', () => {
+    assert.equal(read('natural wine williamsburg').type?.label, 'Wine');
+    assert.equal(read('korean bbq').type?.label, 'Korean BBQ');
+    assert.equal(read('italian in chelsea').type?.label, 'Italian');
+    assert.equal(read("priya's thai").person?.name, 'Priya');
+  });
+  it('fits a type by the directory or the name, whole words only', () => {
+    const ramen = read('ramen').type!;
+    assert.equal(fitsType(ramen, { name: 'Ivan Ramen', category: 'food' }, 'Japanese'), true);
+    assert.equal(fitsType(ramen, { name: 'Minca', category: 'food' }, 'Ramen'), true);
+    assert.equal(fitsType(ramen, { name: 'Lilia', category: 'food' }, 'Italian'), false);
+    const art = read('art').type!;
+    assert.equal(fitsType(art, { name: 'Martini Bar', category: 'bar' }), false);
+    const thai = read('thai').type!;
+    assert.equal(fitsType(thai, { name: 'Thai Diner', category: 'food' }), true);
+    assert.equal(fitsType(read('bars').type!, { name: 'Attaboy', category: 'bar' }), true);
+  });
+  it('forgives spelling, but not in a name you know', () => {
+    const q = read('ramne in willamsburg');
+    assert.equal(q.type?.label, 'Ramen');
+    assert.equal(q.hood?.name, 'Williamsburg');
+    assert.equal(q.text, '');
+    assert.equal(read('itallian').type?.label, 'Italian');
+    assert.equal(editDistance('ramne', 'ramen'), 1);
+    const named = parseQuery("raman's", { hoods, people, known: ["Raman's Deli"] });
+    assert.equal(named.type, undefined);
+    assert.equal(named.text, "raman's");
+    const typo = read('ramne east village');
+    assert.equal(withoutTag('ramne east village', typo.tags.find((t) => t.kind === 'type')!), 'east village');
+  });
+  it('reads facts, whose places, near me and boroughs', () => {
+    const boroughs = ['Brooklyn', 'Queens', 'Manhattan'];
+    const a = parseQuery('outdoor pizza friends loved', { hoods, people, boroughs });
+    assert.deepEqual(a.features, ['outdoor']);
+    assert.equal(a.scope, 'friends');
+    assert.equal(a.type?.label, 'Pizza');
+    const b = parseQuery("bars i haven't been near me", { hoods, people, boroughs });
+    assert.equal(b.scope, 'new');
+    assert.equal(b.nearMe, true);
+    assert.equal(b.type?.label, 'Bars');
+    const c = parseQuery('tacos brooklyn', { hoods, people, boroughs });
+    assert.equal(c.borough, 'Brooklyn');
+    assert.equal(parseQuery('new york pizza', { hoods, people, boroughs }).scope, undefined);
+    assert.equal(parseQuery('coffee on my list', { hoods, people, boroughs }).scope, 'list');
+  });
+  it('takes a tag back off', () => {
+    const q = read('ramen east village open late');
+    assert.equal(withoutTag('ramen east village open late', q.tags.find((t) => t.kind === 'when')!), 'ramen east village');
+  });
+});
+
+describe("you're at", () => {
+  const poi = (name: string, distanceM: number, category: Place['category'] = 'food') => ({ id: name, name, category, coord: { latitude: 0, longitude: 0 }, distanceM });
+  it('names the place you are in', () => {
+    assert.equal(placeYoureAt([poi('Lilia', 8), poi('Lilia Caffé', 25, 'coffee')], 10)?.name, 'Lilia');
+  });
+  it('prefers a place to go out over the shop next door', () => {
+    assert.equal(placeYoureAt([poi('Duane Reade', 9, 'shop'), poi('Attaboy', 14, 'bar')], 10)?.name, 'Attaboy');
+  });
+  it('says nothing when it can’t tell', () => {
+    assert.equal(placeYoureAt([poi('Lilia', 8)], 120), null);
+    assert.equal(placeYoureAt([poi('Lilia', 80)], 10), null);
+    assert.equal(placeYoureAt([], 5), null);
+  });
+});
+
+
+describe('send a place to a friend', () => {
+  const mo = { id: 'mo', handle: 'mo.k', name: 'Mo', color: 0 };
+  const priya = { id: 'priya', handle: 'priyaeats', name: 'Priya', color: 2 };
+  const send = (id: string, over: Partial<Send>): Send => ({ id, fromMe: false, other: priya, placeId: 'russ', message: null, status: 'open', score: null, week: '2026-10-12', ...over });
+
+  it('sending the same place again only changes the note', () => {
+    const one = addSend([], send('a', { fromMe: true, other: mo, placeId: 'lilia', message: 'Sit at the bar' }));
+    const two = addSend(one, send('b', { fromMe: true, other: mo, placeId: 'lilia', message: 'Get the mafaldini' }));
+    assert.equal(two.length, 1);
+    assert.equal(two[0].id, 'a');
+    assert.equal(two[0].message, 'Get the mafaldini');
+    // Once it's done, sending it again is a new send.
+    assert.equal(addSend([{ ...two[0], status: 'completed' }], send('c', { fromMe: true, other: mo, placeId: 'lilia' })).length, 2);
+  });
+
+  it('what waits on you, and only you answer', () => {
+    const all = [send('a', {}), send('b', { fromMe: true, other: mo }), send('c', { status: 'declined' })];
+    assert.deepEqual(sentToYou(all).map((x) => x.id), ['a']);
+    assert.equal(answerSend(all, 'a', true)[0].status, 'accepted');
+    assert.equal(answerSend(all, 'a', false)[0].status, 'declined');
+    assert.equal(answerSend(all, 'b', true)[1].status, 'open', "not yours to answer");
+  });
+
+  it('scoring it completes it, unless the visit is Just me', () => {
+    const all = [send('a', {}), send('b', { status: 'accepted' }), send('c', { fromMe: true, other: mo })];
+    assert.deepEqual(completeSends(all, 'russ', false).map((x) => x.status), ['completed', 'completed', 'open']);
+    assert.equal(completeSends(all, 'russ', true), all);
+    assert.equal(completeSends(all, 'lilia', false), all);
+  });
+
+  it('they went: your sends a friend scored', () => {
+    const all = [send('a', { fromMe: true, other: mo, status: 'completed', score: 9 }), send('b', { fromMe: true, status: 'completed', score: null }), send('c', { status: 'completed' })];
+    assert.deepEqual(theyWent(all).map((x) => x.id), ['a']);
+    assert.deepEqual(sentTo([...all, send('d', { fromMe: true, other: mo, status: 'declined' })], 'russ').map((x) => x.id), ['a', 'b']);
+  });
+
+  it('names and notes', () => {
+    assert.equal(names(['Mo']), 'Mo');
+    assert.equal(names(['Mo', 'Dani']), 'Mo and Dani');
+    assert.equal(names(['Mo', 'Dani', 'Sam']), 'Mo, Dani and Sam');
+    assert.equal(cleanNote('   '), null);
+    assert.equal(cleanNote('x'.repeat(200))?.length, 140);
+  });
+});
+
+describe('who knows it best', () => {
+  const v = (userId: string, placeId: string, score: number | null, extra: Partial<Visit> = {}): Visit => ({
+    userId, placeId, status: 'been', score, visitCount: 1, firstVisitedOn: null, updatedAt: '', ...extra,
+  });
+  const flushing = new Set(['a', 'b', 'c', 'd']);
+  const fits = (id: string) => flushing.has(id);
+  it('picks the friend with the most loved places that fit', () => {
+    const visits = [
+      v('sam', 'a', 9), v('sam', 'b', 8.5), v('sam', 'c', 6),
+      v('mo', 'a', 7), v('mo', 'b', 7), v('mo', 'c', 7), v('mo', 'd', 8),
+      v('me', 'a', 10), v('me', 'b', 10), v('me', 'c', 10),
+    ];
+    assert.deepEqual(whoKnows(visits, 'me', fits), { personId: 'sam', count: 3, loved: 2 });
+  });
+  it('needs a few places, skips lists and Just me', () => {
+    const visits = [v('sam', 'a', 9), v('sam', 'b', 9), v('sam', 'c', 9, { onlyMe: true }), v('sam', 'd', null, { status: 'want' })];
+    assert.equal(whoKnows(visits, 'me', fits), null);
+  });
+  it('says it plainly', () => {
+    assert.equal(expertLine({ personId: 's', count: 8, loved: 6 }, 'places here'), '8 places here, 6 of them 8+');
+    assert.equal(expertLine({ personId: 's', count: 3, loved: 3 }, 'ramen places'), '3 ramen places, all 8+');
+    assert.equal(expertLine({ personId: 's', count: 4, loved: 0 }, 'places here'), '4 places here');
+  });
+});
+
+describe('your lists', () => {
+  const list: PlaceList = { id: 'l1', title: 'Coffee to work from', slug: 'a1b2c3d4e5f6', placeIds: ['sey', 'abraco'], createdAt: '' };
+  it('keeps titles tidy', () => {
+    assert.equal(cleanTitle('  Date   spots \n'), 'Date spots');
+    assert.equal(cleanTitle('x'.repeat(80)).length, 60);
+    assert.equal(cleanTitle('   '), '');
+  });
+  it('adds at the end and takes out again', () => {
+    assert.deepEqual(toggled(list, 'devocion').placeIds, ['sey', 'abraco', 'devocion']);
+    assert.deepEqual(toggled(list, 'sey').placeIds, ['abraco']);
+    assert.deepEqual(listsWith([list], 'abraco').map((l) => l.id), ['l1']);
+  });
+  it('shares a plain link', () => {
+    assert.equal(listShareText(list), 'Coffee to work from, my list on Pinky: https://pinky.expo.app/l/?s=a1b2c3d4e5f6');
+    assert.equal(slugFrom(new Uint8Array([0, 15, 16, 255, 1, 2, 9])), '000f10ff0102');
+  });
+});
+
+describe('places from your photos', () => {
+  const NY = 'America/New_York';
+  const at = (iso: string) => new Date(iso).getTime();
+  const lilia = { latitude: 40.7175, longitude: -73.9524 };
+  const near = (c: { latitude: number; longitude: number }, m: number) => ({ latitude: c.latitude + m / 111_000, longitude: c.longitude });
+  it('groups a day at one spot into one moment', () => {
+    const ms = toMoments(
+      [
+        { id: 'a', at: at('2026-10-18T23:10:00Z'), coord: lilia },
+        { id: 'b', at: at('2026-10-18T23:40:00Z'), coord: near(lilia, 20) },
+        { id: 'c', at: at('2026-10-19T15:00:00Z'), coord: lilia },
+        { id: 'd', at: at('2026-10-18T22:00:00Z'), coord: near(lilia, 400) },
+      ],
+      NY,
+    );
+    assert.equal(ms.length, 3);
+    assert.deepEqual(ms.find((m) => m.day === '2026-10-18' && m.shots.length === 2)?.shots, ['b', 'a']);
+  });
+  it('leaves out home and work', () => {
+    const home = { latitude: 40.76, longitude: -73.92 };
+    const days = ['10-12', '10-13', '10-14', '10-15'].map((d, i) => ({ id: `h${i}`, at: at(`2026-${d}T14:00:00Z`), coord: home }));
+    const ms = withoutRoutine(toMoments([...days, { id: 'l', at: at('2026-10-18T23:00:00Z'), coord: lilia }], NY));
+    assert.deepEqual(ms.map((m) => m.shots), [['l']]);
+  });
+  it('only suggests a close outing place', () => {
+    const pois = [
+      { name: 'Laundromat', category: 'shop' as const, distanceM: 5 },
+      { name: 'Lilia', category: 'food' as const, distanceM: 18 },
+      { name: 'Far bar', category: 'bar' as const, distanceM: 80 },
+    ];
+    assert.equal(pickPlace(pois)?.name, 'Lilia');
+    assert.equal(pickPlace(pois.filter((p) => p.name !== 'Lilia')), null);
+  });
+  it('says the day plainly', () => {
+    assert.equal(momentDay('2026-10-18', '2026-10-21'), 'Sunday');
+    assert.equal(momentDay('2026-10-20', '2026-10-21'), 'yesterday');
+    assert.equal(momentDay('2026-10-04', '2026-10-21'), 'Oct 4');
+  });
+});
+
+describe('plan with friends', () => {
+  const v = (userId: string, placeId: string, status: 'been' | 'want', score: number | null = null, extra: Partial<Visit> = {}): Visit => ({
+    userId, placeId, status, score, visitCount: status === 'been' ? 1 : 0, firstVisitedOn: null, updatedAt: '', ...extra,
+  });
+  const names: Record<string, string> = { mo: 'Mo', priya: 'Priya' };
+  const nameOf = (id: string) => names[id] ?? '?';
+  it('puts shared list places first, then one person’s love', () => {
+    const visits = [
+      v('me', 'lilia', 'want'), v('mo', 'lilia', 'want'),
+      v('priya', 'dhamaka', 'been', 9), v('mo', 'dhamaka', 'want'),
+      v('me', 'joes', 'been', 8.5),
+      v('me', 'katz', 'been', 9), v('mo', 'katz', 'been', 9), v('priya', 'katz', 'been', 8),
+      v('mo', 'meh', 'been', 6),
+    ];
+    const c = planCandidates(['me', 'mo', 'priya'], 'me', visits, nameOf);
+    assert.deepEqual(c.map((x) => x.placeId), ['lilia', 'dhamaka', 'joes']);
+    assert.equal(c[0].why, 'On your list and Mo’s');
+    assert.equal(c[1].why, 'Priya’s 9 · new to you and Mo');
+    assert.equal(c[2].why, 'Your 8.5 · new to Mo and Priya');
+  });
+  it('never offers your Just me places', () => {
+    const visits = [v('me', 'secret', 'been', 9, { onlyMe: true })];
+    assert.deepEqual(planCandidates(['me', 'mo'], 'me', visits, nameOf), []);
+  });
+  it('words', () => {
+    assert.equal(namesList(['you', 'Mo', 'Priya']), 'you, Mo and Priya');
+    assert.equal(planShareText('Out with Mo', 'aaaaaaaaaaaa'), 'Out with Mo: pick where we go on Pinky https://pinky.expo.app/p/?s=aaaaaaaaaaaa');
+  });
+});
+
+describe('your month', () => {
+  const pl = (id: string, hood: string): Place => ({ id, name: id, category: 'food', coord: { latitude: 0, longitude: 0 }, neighborhoodId: hood });
+  const places = new Map([pl('a', 'ev'), pl('b', 'gp'), pl('c', 'ev'), pl('d', 'wb'), pl('s', 'ev')].map((p) => [p.id, p]));
+  const v = (placeId: string, first: string | null, score: number | null, extra: Partial<Visit> = {}): Visit => ({
+    userId: 'me', placeId, status: score === null && !first ? 'want' : 'been', score, visitCount: 1, firstVisitedOn: first, updatedAt: '', ...extra,
+  });
+  const visits = [
+    v('a', '2026-09-02', 8),
+    v('b', '2026-10-03', 9),
+    v('c', '2026-10-12', 10, { checkedOffOn: '2026-10-12' }),
+    v('d', '2026-10-20', 9.5, { onlyMe: true }),
+  ];
+  const thoughts: Thought[] = [
+    { id: 't1', userId: 'me', placeId: 'a', visitedOn: '2026-10-05', body: 'again', shared: false },
+    { id: 't2', userId: 'me', placeId: 'a', visitedOn: '2026-10-19', body: 'again', shared: false },
+    { id: 't3', userId: 'me', placeId: 'c', visitedOn: '2026-10-12', body: 'wow', shared: false },
+  ];
+  const names: Record<string, string> = { ev: 'East Village', gp: 'Greenpoint', wb: 'Williamsburg' };
+  it('counts the month, leaving out Just me', () => {
+    const r = monthRecap('me', visits, thoughts, places, '2026-10', (id) => names[id]);
+    assert.equal(r.newPlaces, 2);
+    assert.deepEqual(r.newHoods, ['Greenpoint']);
+    assert.equal(r.best?.place.id, 'c');
+    assert.equal(r.checkedOff, 1);
+    assert.equal(r.notes, 3);
+    assert.deepEqual([r.back?.place.id, r.back?.times], ['a', 2]);
+  });
+  it('shows last month in the first week', () => {
+    assert.equal(lastMonth('2026-01-03'), '2025-12');
+    const r = monthRecap('me', visits, thoughts, places, '2026-10', (id) => names[id]);
+    assert.equal(showRecapCard('2026-11-02', r), true);
+    assert.equal(showRecapCard('2026-11-12', r), false);
+  });
+});
+
+describe('what Pinky learns from everyone', () => {
+  const v = (userId: string, placeId: string, extra: Partial<Visit> = {}): Visit => ({
+    userId, placeId, status: 'been', score: 9, visitCount: 1, firstVisitedOn: '2026-10-15', updatedAt: '', ...extra,
+  });
+  it('needs three people for anything to show', () => {
+    const two = [v('a', 'p', { priceLevel: 2, goodFor: ['dates'] }), v('b', 'p', { priceLevel: 2, goodFor: ['dates'] })];
+    const i2 = mockInsights('p', two, [], '2026-10-22');
+    assert.equal(i2.priceLevel, null);
+    assert.deepEqual(i2.goodFor, []);
+    assert.equal(insightLine(i2), null);
+    const three = [...two, v('c', 'p', { priceLevel: 3, goodFor: ['dates', 'groups'] })];
+    const i3 = mockInsights('p', three, [], '2026-10-22');
+    assert.equal(i3.priceLevel, 2);
+    assert.deepEqual(i3.goodFor, ['dates']);
+    assert.equal(insightLine(i3), 'About $$ · good for dates · 3 people on Pinky');
+  });
+  it('leaves out Just me', () => {
+    const vs = [v('a', 'p', { priceLevel: 2 }), v('b', 'p', { priceLevel: 2 }), v('c', 'p', { priceLevel: 2, onlyMe: true })];
+    assert.equal(mockInsights('p', vs, [], '2026-10-22').priceLevel, null);
+  });
+  it('finds what is trending', () => {
+    const places = new Map([['p', { id: 'p', name: 'P', category: 'food' as const, coord: { latitude: 0, longitude: 0 }, neighborhoodId: 'x' }]]);
+    const vs = [v('a', 'p'), v('b', 'p', { status: 'want', listedOn: '2026-10-20', firstVisitedOn: null }), v('c', 'p')];
+    assert.deepEqual(mockTrending(vs, places, '2026-10-22').map((t) => [t.place.id, t.people]), [['p', 3]]);
+    assert.deepEqual(mockTrending(vs, places, '2026-11-30'), []);
+  });
+});
+
+describe('find friends from contacts', () => {
+  it('writes emails and phones the way the server does', () => {
+    assert.equal(normalizeEmail('  Jess@Example.COM '), 'jess@example.com');
+    assert.equal(normalizeEmail('not an email'), null);
+    assert.equal(normalizePhone('(212) 228-9682'), '+12122289682');
+    assert.equal(normalizePhone('+1 212 228 9682'), '+12122289682');
+    assert.equal(normalizePhone('020 7946 0018', 'GB'), '+442079460018');
+    assert.equal(normalizePhone('12'), null);
+  });
+  it('hashes to the same value as the database', () => {
+    // private.contact_hash('+12122289682') and ('jess@example.com') on the live database.
+    const h = (k: string) => createHash('sha256').update(HASH_PREFIX + k).digest('hex');
+    assert.equal(h('+12122289682'), '2692b0fd8e551a12b9ba9e25ed72e09643ea7db502fe17eb57ceef9c449ead33');
+    assert.equal(h('jess@example.com'), 'f9813466d0131e252ff54ba953600977f89837b05abbae340bb819b573ca8c02');
+  });
+  it('collects each key once and splits big address books', () => {
+    const keys = contactKeys([
+      { emails: ['Jess@example.com', 'jess@example.com '], phones: ['212-228-9682', undefined] },
+      { phones: ['+1 (212) 228-9682', 'nope'] },
+      { phones: [{ number: '020 7946 0018', country: 'gb' }, { number: undefined }] },
+    ]);
+    assert.deepEqual(keys.sort(), ['+12122289682', '+442079460018', 'jess@example.com']);
+    assert.deepEqual(batches([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  });
+});
+
+describe('the same place under two spellings', () => {
+  const at = { latitude: 40.7265, longitude: -73.9786 };
+  const near = { latitude: 40.7267, longitude: -73.9787 };
+  const far = { latitude: 40.74, longitude: -73.99 };
+  it('matches apostrophes, "the", & and a longer name', () => {
+    assert.ok(samePlace({ name: "Pop's Pizza", coord: at }, { name: 'Pop’s Pizza', coord: near }));
+    assert.ok(samePlace({ name: 'Pops Pizza', coord: at }, { name: "Pop's Pizza", coord: near }));
+    assert.ok(samePlace({ name: 'The Met', coord: at }, { name: 'Met', coord: near }));
+    assert.ok(samePlace({ name: 'The Strand', coord: at }, { name: 'Strand', coord: near }));
+    assert.ok(samePlace({ name: 'Fanelli', coord: at }, { name: 'Fanelli Cafe', coord: near }));
+    assert.ok(samePlace({ name: 'Barnes & Noble', coord: at }, { name: 'Barnes and Noble', coord: near }));
+  });
+  it('keeps different places apart', () => {
+    assert.equal(samePlace({ name: "Pop's Pizza", coord: at }, { name: "Pop's Pizza", coord: far }), false);
+    assert.equal(samePlace({ name: 'Joe', coord: at }, { name: "Joe's Pizza", coord: near }), false);
+    assert.equal(samePlace({ name: 'Mokyo', coord: at }, { name: 'Sunny & Annie', coord: near }), false);
+  });
+});
+
+describe('the title names what is on screen', () => {
+  it('says Manhattan when all of Manhattan fits', () => {
+    const t = scopeForView({ latitude: 40.7831, longitude: -73.9712 }, 10_000, 25_000);
+    assert.equal(t.kind, 'borough');
+    assert.equal(t.name, 'Manhattan');
+  });
+  it('says Brooklyn for all of Brooklyn, New York City for all five boroughs', () => {
+    assert.equal(scopeForView({ latitude: 40.65, longitude: -73.95 }, 16_000, 30_000).name, 'Brooklyn');
+    assert.equal(scopeForView({ latitude: 40.7, longitude: -73.93 }, 45_000, 95_000).kind, 'city');
+  });
+  it('names the neighborhood up close', () => {
+    const t = scopeForView({ latitude: 40.7265, longitude: -73.9815 }, 400, 800);
+    assert.equal(t.kind, 'hood');
+    assert.equal(t.name, neighborhoodAt({ latitude: 40.7265, longitude: -73.9815 })?.name);
+  });
+  it('says Manhattan when all of it is on screen, even centered over the river', () => {
+    // The demo's view: Manhattan whole, with Brooklyn, Queens and the Bronx around it.
+    assert.equal(scopeForView({ latitude: 40.745, longitude: -73.955 }, 18_000, 29_000).name, 'Manhattan');
+  });
+  it('says Queens or the Bronx when most of what you see is there', () => {
+    assert.equal(scopeForView({ latitude: 40.72, longitude: -73.82 }, 18_000, 30_000).name, 'Queens');
+    assert.equal(scopeForView({ latitude: 40.845, longitude: -73.87 }, 12_000, 20_000).name, 'Bronx');
+  });
+  it('over the river, names the land you can see', () => {
+    // The middle of the East River off Midtown, Manhattan and Queens on either side.
+    const t = scopeForView({ latitude: 40.752, longitude: -73.962 }, 2_000, 4_000);
+    assert.notEqual(t.kind, 'city');
   });
 });

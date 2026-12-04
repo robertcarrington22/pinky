@@ -2,7 +2,7 @@
   "expo": {
     "name": "Pinky",
     "slug": "places",
-    "scheme": "places",
+    "scheme": ["pinky", "places"],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -12,6 +12,7 @@
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "bundleIdentifier": "com.robertcarrington.places",
+      "associatedDomains": ["applinks:pinky.expo.app"],
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Pinky centers the map on you. Your location is never saved; only the places you choose to add.",
         "ITSAppUsesNonExemptEncryption": false
@@ -68,6 +69,18 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-share-intent",
+        {
+          "iosShareExtensionName": "Save to Pinky",
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+            "NSExtensionActivationSupportsWebPageWithMaxCount": 1,
+            "NSExtensionActivationSupportsText": true
+          },
+          "androidIntentFilters": ["text/*"]
+        }
+      ],
       "expo-apple-authentication",
       "expo-sqlite",
       "expo-font",
@@ -77,6 +90,14 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "backgroundColor": "#F6F4F0"
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Pinky looks at where your recent photos were taken to suggest the places you've been. Nothing about your photos is saved, only the places you add.",
+          "savePhotosPermission": false,
+          "isAccessMediaLocationEnabled": true
         }
       ],
       [
@@ -99,6 +120,12 @@
           "cameraPermission": "Take a photo of your meal or the room to keep with your notes. Photos stay private unless you share them.",
           "photosPermission": "Pick a photo from your visit to keep with your notes. Photos stay private unless you share them.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Pinky checks which of your contacts are already on Pinky so you can follow them. Your contacts stay on your phone and are never saved."
         }
       ]
     ],

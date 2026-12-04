@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where should we go? · Pinky</title>
+<meta name="description" content="A friend wants to pick a place together. Tap the ones you'd go to.">
+<meta property="og:title" content="Where should we go?">
+<meta property="og:description" content="Tap the places you'd go to. No app needed.">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .asked { color: var(--ink2); font-size: 15px; margin: 6px 0 22px; }
+  .who { display: grid; gap: 8px; margin: 0 0 22px; max-width: 360px; }
+  .who label { font-size: 14.5px; color: var(--ink2); }
+  .who input { height: 48px; border-radius: 14px; border: 1px solid var(--rule); background: transparent; color: var(--ink); font: inherit; font-size: 17px; padding: 0 14px; }
+  .opt { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--rule); }
+  .opt:last-of-type { border-bottom: 1px solid var(--rule); }
+  .name { font-family: Gloock, Georgia, serif; font-size: 22px; line-height: 1.2; }
+  .where { color: var(--ink2); font-size: 14px; }
+  .voters { font-size: 14px; grid-column: 1 / -1; }
+  .vote { grid-row: span 2; height: 44px; min-width: 92px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink); font: inherit; font-size: 15.5px; cursor: pointer; }
+  .vote.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .vote:disabled { opacity: .4; cursor: default; }
+  .going { font-family: Gloock, Georgia, serif; font-size: 22px; margin: 0 0 18px; }
+  .cta { display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 999px; text-decoration: none; font-size: 17px; border: 1px solid var(--rule); margin-top: 36px; max-width: 360px; }
+  .why { color: var(--ink2); font-size: 15px; margin-top: 14px; max-width: 460px; }
+</style>
+</head>
+<body>
+<!-- A plan with friends: pinky.expo.app/p/?s=SLUG (migration *_plans.sql). Anyone with the link
+     votes with a first name; a random key kept in this browser says which votes are yours (the
+     server shows others only a short fingerprint of it). Places and votes only: never anyone's
+     scores or notes. Everything from the server goes in as text, never as HTML. -->
+<main>
+  <a class="logo" href="../">Pinky.</a>
+  <h1 id="title">Where should we go?</h1>
+  <p class="asked" id="asked"></p>
+  <p class="going" id="going" hidden></p>
+  <div class="who" id="who">
+    <label for="name">Your first name, so they know who voted</label>
+    <input id="name" maxlength="30" autocomplete="given-name" placeholder="First name">
+  </div>
+  <div id="options"></div>
+  <a class="cta" href="https://apps.apple.com/app/id6820272885">Get Pinky</a>
+  <p class="why">Pinky is your map of New York: every place you've been, what you thought, and the places your friends love.</p>
+  <p class="foot"><a href="../privacy/">Privacy</a> · <a href="../terms/">Terms</a> · <a href="../support/">Support</a></p>
+</main>
+<script>
+  const URL_BASE = 'https://trtxtjilbucfbscdftej.supabase.co';
+  const KEY = 'sb_publishable_Io_bG6QYCq90s5jDQLvPRg_h4XygEPM';
+  const slug = (new URLSearchParams(location.search).get('s') || '').toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 12);
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  let voterKey = store.get('pinky.voterKey');
+  if (!voterKey) { voterKey = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); store.set('pinky.voterKey', voterKey); }
+  let myPrint = '';
+  const nameInput = $('name');
+  nameInput.value = store.get('pinky.voterName') || '';
+  nameInput.addEventListener('input', () => { store.set('pinky.voterName', nameInput.value.trim()); render(); });
+  const names = (xs) => xs.length <= 1 ? (xs[0] || '') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+  let plan = null;
+
+  async function rpc(fn, body) {
+    const res = await fetch(URL_BASE + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    return res && res.ok ? res.json() : null;
+  }
+
+  function render() {
+    if (!plan) return;
+    const me = nameInput.value.trim();
+    const box = $('options');
+    box.textContent = '';
+    for (const o of plan.options) {
+      const mine = o.votes.some((v) => v.key === myPrint);
+      const row = el('div', 'opt');
+      row.append(el('div', 'name', o.name));
+      const btn = el('button', 'vote' + (mine ? ' on' : ''), mine ? 'You’re in' : 'I’d go');
+      btn.disabled = !me || !!plan.chosen;
+      btn.title = me ? '' : 'Add your first name first';
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        await rpc('vote_plan', { p_slug: slug, p_place: o.id, p_voter_key: voterKey, p_name: me, p_on: !mine });
+        await load();
+      });
+      row.append(btn);
+      row.append(el('div', 'where', o.address || ''));
+      const who = o.votes.map((v) => v.name);
+      row.append(el('div', 'voters', who.length ? names(who) : 'No votes yet'));
+      box.append(row);
+    }
+  }
+
+  async function load() {
+    if (slug.length !== 12) { $('title').textContent = 'This plan isn’t here.'; $('who').hidden = true; return; }
+    const data = await rpc('public_plan', { p_slug: slug });
+    if (!data) { $('title').textContent = 'This plan isn’t here.'; $('asked').textContent = 'It may have been deleted, or the link is missing a letter.'; $('who').hidden = true; return; }
+    plan = data;
+    document.title = plan.title + ' · Pinky';
+    $('title').textContent = plan.title;
+    $('asked').textContent = plan.by + ' asked where to go. Tap the places you’d go to.';
+    const chosen = plan.chosen && plan.options.find((o) => o.id === plan.chosen);
+    $('going').hidden = !chosen;
+    if (chosen) { $('going').textContent = 'It’s ' + chosen.name + '.'; $('who').hidden = true; }
+    render();
+  }
+
+  crypto.subtle.digest('SHA-256', new TextEncoder().encode(voterKey)).then((h) => {
+    myPrint = [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+    load();
+  });
+</script>
+</body>
+</html>

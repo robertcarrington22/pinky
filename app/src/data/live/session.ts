@@ -1,4 +1,4 @@
-// Who's signed in, and the account actions: sign in with Apple or a 6-digit email code,
+// Who's signed in, and the account actions: sign in with Apple or an email and password,
 // make your profile (name, handle, color, picture), sign out, delete your account, and follow,
 // block or report people. In the demo build (not LIVE) you're always "ready" and none of this runs.
 import { useSyncExternalStore } from 'react';
@@ -11,6 +11,7 @@ import { supabase } from './client';
 import { LIVE } from './config';
 import { plus } from '../plus';
 import { photoBytes } from './photoBytes';
+import { registerPush } from './push';
 import { remote } from './remote';
 import { PROFILE_COLUMNS, type ProfileRow, refresh, rememberAvatar, signAvatars, startSync, toPerson } from './sync';
 
@@ -53,6 +54,8 @@ async function settle() {
   }
   set({ status: 'ready' });
   startSync();
+  // Notifications already allowed (data/live/push): keep this phone's token current.
+  void registerPush().catch(() => undefined);
   void plus.refresh();
 }
 
@@ -68,14 +71,19 @@ if (LIVE) {
   });
 }
 
-const friendly = (msg: string) =>
-  /rate limit|security purposes|after \d+ seconds/i.test(msg)
-    ? 'Too many tries. Wait a minute and try again.'
-    : /invalid|expired/i.test(msg)
-      ? 'That code didn’t work. Check it, or send a new one.'
-      : /fetch|network/i.test(msg)
-        ? 'No connection. Try again when you’re back online.'
-        : msg;
+export const MIN_PASSWORD = 8;
+/** signUp's answer when the email already has an account: the screen switches to Sign in. */
+export const ACCOUNT_EXISTS = 'That email already has an account. Sign in instead.';
+
+const FRIENDLY: [RegExp, string][] = [
+  [/rate limit|security purposes|after \d+ seconds/i, 'Too many tries. Wait a minute and try again.'],
+  [/invalid login credentials/i, 'That email and password don’t match.'],
+  [/email not confirmed/i, 'Confirm your email first: open the link we sent you, then sign in.'],
+  [/password should|weak password|password is known/i, `Pick a stronger password: at least ${MIN_PASSWORD} characters, not one you use elsewhere.`],
+  [/invalid|expired/i, 'That code didn’t work. Check it, or send a new one.'],
+  [/fetch|network/i, 'No connection. Try again when you’re back online.'],
+];
+const friendly = (msg: string) => FRIENDLY.find(([re]) => re.test(msg))?.[1] ?? msg;
 
 /** Upload a profile picture and point your profile at it; the old one is deleted. */
 async function uploadAvatar(me: string, photo: string): Promise<string | null> {
@@ -95,31 +103,56 @@ async function uploadAvatar(me: string, photo: string): Promise<string | null> {
 }
 
 /**
- * The App Review account (docs/APP_STORE.md): Apple's reviewer can't read an inbox, so this one
- * address gets no email and signs in with a fixed code checked by the review-login function.
- * Not a secret; the code is (it lives only in the database as a hash, and in App Store Connect).
+ * The App Review account (docs/APP_STORE.md): its password is a fixed code checked by the
+ * review-login function (stored only as a hash, and in App Store Connect), so the account never
+ * needs a real password or an inbox. Not a secret; the code is.
  */
 const REVIEW_EMAIL = 'appreview@example.com';
 const isReview = (email: string) => email.trim().toLowerCase() === REVIEW_EMAIL;
 
+
 export type Reason = 'spam' | 'offensive' | 'harassment' | 'impersonation' | 'other';
 
 export const account = {
-  /** Email a 6-digit code. Creates the account the first time. */
-  async sendEmailCode(email: string): Promise<string | null> {
-    if (isReview(email)) return null;
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } });
-    return error ? friendly(error.message) : null;
-  },
-
-  async verifyEmailCode(email: string, code: string): Promise<string | null> {
-    if (isReview(email)) {
-      const { data } = await supabase.functions.invoke<{ ok: boolean; token_hash?: string }>('review-login', { body: { email, code } });
-      if (!data?.ok || !data.token_hash) return 'That code didn’t work. Check it, or send a new one.';
+  /** Sign in with your email and password. */
+  async signIn(email: string, password: string): Promise<string | null> {
+    const e = email.trim().toLowerCase();
+    if (isReview(e)) {
+      const { data } = await supabase.functions.invoke<{ ok: boolean; token_hash?: string }>('review-login', { body: { email: e, code: password.trim() } });
+      if (!data?.ok || !data.token_hash) return 'That email and password don’t match.';
       const { error } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
       return error ? friendly(error.message) : null;
     }
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' });
+    const { error } = await supabase.auth.signInWithPassword({ email: e, password });
+    return error ? friendly(error.message) : null;
+  },
+
+  /** Make an account with an email and password. You're signed in right away (no email to confirm). */
+  async signUp(email: string, password: string): Promise<string | null> {
+    const e = email.trim().toLowerCase();
+    if (isReview(e)) return ACCOUNT_EXISTS;
+    const { data, error } = await supabase.auth.signUp({ email: e, password });
+    if (error) return /already (registered|exists)/i.test(error.message) ? ACCOUNT_EXISTS : friendly(error.message);
+    // The project still asks new emails to confirm: no session yet.
+    if (!data.session) return data.user?.identities?.length === 0 ? ACCOUNT_EXISTS : 'Check your email: open the link we sent, then sign in here.';
+    return null;
+  },
+
+  /** Forgot your password: email a 6-digit code to set a new one. */
+  async sendPasswordReset(email: string): Promise<string | null> {
+    const e = email.trim().toLowerCase();
+    if (isReview(e)) return null;
+    const { error } = await supabase.auth.resetPasswordForEmail(e);
+    return error ? friendly(error.message) : null;
+  },
+
+  /** The code from that email plus a new password: signs you in with the new password set. */
+  async resetPassword(email: string, code: string, password: string): Promise<string | null> {
+    const e = email.trim().toLowerCase();
+    if (isReview(e)) return 'This account’s password can’t be changed here.';
+    const v = await supabase.auth.verifyOtp({ email: e, token: code.trim(), type: 'recovery' });
+    if (v.error) return friendly(v.error.message);
+    const { error } = await supabase.auth.updateUser({ password });
     return error ? friendly(error.message) : null;
   },
 
@@ -140,7 +173,7 @@ export const account = {
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === 'ERR_REQUEST_CANCELED') return null;
-      return 'Sign in with Apple isn’t available right now. Use your email instead.';
+      return 'Sign in with Apple isn’t available right now. Use your email and a password instead.';
     }
   },
 

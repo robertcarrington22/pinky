@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You're invited to Pinky</title>
+<meta name="description" content="A friend wants to compare places with you on Pinky.">
+<meta property="og:title" content="You're invited to Pinky">
+<meta property="og:description" content="A friend wants to compare places with you.">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .actions { display: grid; gap: 12px; margin-top: 32px; max-width: 360px; }
+  .btn { display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 999px; text-decoration: none; font-size: 17px; }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn.quiet { border: 1px solid var(--rule); }
+  .steps { color: var(--ink2); font-size: 15px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<!-- An invite link: pinky.expo.app/i/?c=CODE. With Pinky installed on an iPhone the link opens
+     the app directly (universal link, .well-known/apple-app-site-association) and this page never
+     shows. Otherwise: get Pinky, then come back and open the invite in it. The page never shows
+     who sent it; the app does, once you're signed in. -->
+<main>
+  <a class="logo" href="../">Pinky.</a>
+  <h1>A friend invited you.</h1>
+  <p class="lede">Pinky is your map of the city: every place you've been, what you thought of it, and the places your friends love.</p>
+  <div class="actions">
+    <a class="btn primary" id="open" href="pinky://i">Open the invite in Pinky</a>
+    <a class="btn quiet" href="https://apps.apple.com/app/id6820272885">Get Pinky on the App Store</a>
+  </div>
+  <p class="steps">New to Pinky? Get the app and sign in, then come back to this page and tap <b>Open the invite in Pinky</b>. You'll land on your friend's map.</p>
+  <p class="foot"><a href="../privacy/">Privacy</a> · <a href="../terms/">Terms</a> · <a href="../support/">Support</a></p>
+</main>
+<script>
+  // Carry the code into the app link; only URL-safe characters are kept.
+  const code = (new URLSearchParams(location.search).get('c') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+  if (code) document.getElementById('open').href = 'pinky://i?c=' + encodeURIComponent(code);
+</script>
+</body>
+</html>

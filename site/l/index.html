@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A list on Pinky</title>
+<meta name="description" content="A friend's list of places on Pinky, with their scores and notes.">
+<meta property="og:title" content="A list on Pinky">
+<meta property="og:description" content="A friend's places, with their scores and notes.">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .by { color: var(--ink2); font-size: 15px; margin: 6px 0 28px; }
+  .place { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 18px 0; border-top: 1px solid var(--rule); }
+  .place:last-of-type { border-bottom: 1px solid var(--rule); }
+  .name { font-family: Gloock, Georgia, serif; font-size: 22px; line-height: 1.2; }
+  .score { font-family: Gloock, Georgia, serif; font-size: 34px; line-height: 1; grid-row: span 2; align-self: start; text-align: right; }
+  .score small { display: block; font-family: "Instrument Sans", system-ui, sans-serif; font-size: 12.5px; color: var(--ink2); margin-top: 4px; }
+  .where { color: var(--ink2); font-size: 14.5px; }
+  .note { grid-column: 1 / -1; font-family: Gloock, Georgia, serif; font-size: 17px; line-height: 1.4; margin: 6px 0 0; }
+  .maps { grid-column: 1 / -1; font-size: 14px; color: var(--ink2); }
+  .cta { display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 999px; text-decoration: none; font-size: 17px; background: var(--ink); color: var(--paper); margin-top: 36px; max-width: 360px; }
+  .why { color: var(--ink2); font-size: 15px; margin-top: 14px; max-width: 460px; }
+  .gone { color: var(--ink2); }
+</style>
+</head>
+<body>
+<!-- A shared list: pinky.expo.app/l/?s=SLUG. Read with the public key through public_list
+     (migration *_lists.sql): the owner's scores where they've been, "on their list" where they
+     haven't, a note only if they shared it, never a Just me place, no dates. Everything from
+     the server goes in as text, never as HTML. -->
+<main>
+  <a class="logo" href="../">Pinky.</a>
+  <h1 id="title">A list on Pinky</h1>
+  <p class="by" id="by"></p>
+  <div id="places"></div>
+  <a class="cta" href="https://apps.apple.com/app/id6820272885">Get Pinky</a>
+  <p class="why">Pinky is your map of New York: every place you've been, what you thought, and the places your friends love.</p>
+  <p class="foot"><a href="../privacy/">Privacy</a> · <a href="../terms/">Terms</a> · <a href="../support/">Support</a></p>
+</main>
+<script>
+  const URL_BASE = 'https://trtxtjilbucfbscdftej.supabase.co';
+  const KEY = 'sb_publishable_Io_bG6QYCq90s5jDQLvPRg_h4XygEPM';
+  const slug = (new URLSearchParams(location.search).get('s') || '').toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 12);
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const gone = () => { $('title').textContent = 'This list isn’t here.'; $('by').textContent = 'It may have been deleted, or the link is missing a letter.'; };
+  const fmt = (n) => (Math.round(Number(n) * 10) / 10).toFixed(1).replace(/\.0$/, '');
+
+  async function load() {
+    if (slug.length !== 12) return gone();
+    const res = await fetch(URL_BASE + '/rest/v1/rpc/public_list', {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_slug: slug }),
+    }).catch(() => null);
+    const list = res && res.ok ? await res.json() : null;
+    if (!list) return gone();
+    document.title = list.title + ' · Pinky';
+    $('title').textContent = list.title;
+    $('by').textContent = list.owner.name + ' (@' + list.owner.handle + ') · ' + list.places.length + (list.places.length === 1 ? ' place' : ' places');
+    const box = $('places');
+    for (const p of list.places) {
+      const row = el('div', 'place');
+      row.append(el('div', 'name', p.name));
+      const score = el('div', 'score');
+      if (p.score != null) {
+        score.textContent = fmt(p.score);
+        score.append(el('small', null, list.owner.name.split(' ')[0] + '’s score'));
+      } else {
+        score.append(el('small', null, p.status === 'want' ? 'on their list' : ''));
+      }
+      row.append(score);
+      row.append(el('div', 'where', p.address || ''));
+      if (p.note) row.append(el('p', 'note', '“' + p.note + '”'));
+      const maps = el('a', 'maps', 'Open in Apple Maps');
+      maps.href = 'https://maps.apple.com/?q=' + encodeURIComponent(p.name) + '&ll=' + p.lat + ',' + p.lng;
+      row.append(maps);
+      box.append(row);
+    }
+    if (!list.places.length) box.append(el('p', 'gone', 'Nothing on it yet.'));
+  }
+  load();
+</script>
+</body>
+</html>

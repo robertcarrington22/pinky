@@ -22,6 +22,8 @@ type Props = {
   onChange?: (v: number | null) => void;
   /** Once, when you let go (or tap). */
   onCommit?: (v: number | null) => void;
+  /** Off for a place on your list: scoring checks it off, so it takes a slide, not a stray tap. */
+  tapToScore?: boolean;
   /** Show the "Not yet" choice (want to go). */
   allowNotYet?: boolean;
   /** No big readout: the screen already shows the score. */
@@ -39,7 +41,7 @@ const tick = () => {
   if (Platform.OS !== 'web') Haptics.selectionAsync();
 };
 
-export function ScoreRow({ value, onChange, onCommit, allowNotYet = false, compact = false }: Props) {
+export function ScoreRow({ value, onChange, onCommit, allowNotYet = false, compact = false, tapToScore = true }: Props) {
   const p = usePalette();
   // The step under your finger while sliding; null when you're not touching it.
   const [live, setLive] = useState<number | null>(null);
@@ -96,7 +98,9 @@ export function ScoreRow({ value, onChange, onCommit, allowNotYet = false, compa
       step.value = -1;
       whole.value = -1;
     });
-  const tap = Gesture.Tap().onEnd((e) => {
+  const tap = Gesture.Tap()
+    .enabled(tapToScore)
+    .onEnd((e) => {
     const w = width.value;
     if (w <= 0) return;
     const v = Math.round((Math.max(0, Math.min(w, e.x - THUMB / 2)) / w) * 100) / 10;

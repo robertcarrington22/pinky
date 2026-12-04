@@ -28,7 +28,7 @@ In order of what blocks submission:
 1. **Agreements, tax and banking** (App Store Connect > Business). The Free Apps agreement is enough for v1. The **Paid Apps agreement + banking + tax forms** are needed before Pinky+ (1.1).
 2. **EU trader status** (App Store Connect > Business > Compliance, DSA). It must be declared before submitting. Recommendation: make v1 available in the **United States only** (Pinky's directory and neighborhoods are New York's), and declare honestly. If you're a trader (you will be once Pinky+ charges money), Apple publishes your address, phone and email on EU product pages, so use a business address or mailbox and a business number, not your home.
 3. **Contact email.** The pages use robertcarrington22@gmail.com (Robert, Oct 13). Switch to an address on your domain once it exists (`/site`, then redeploy).
-4. **Domain + Resend SMTP** for sign-in codes: buy the domain, verify it in Resend, paste Resend's SMTP settings into Supabase (Authentication > Emails > SMTP), then the code template gets the 6-digit `{{ .Token }}`. Supabase's built-in sender allows only a few emails an hour, which real users will hit on day one. Later, move the legal pages to this domain (change `BASE` in `app/src/data/links.ts` and the URLs in App Store Connect).
+4. **Domain + Resend SMTP** for password-reset emails (sign-in is Apple or email + password since Oct 19, so email is only sent when someone forgets their password): buy the domain, verify it in Resend, paste Resend's SMTP settings into Supabase (Authentication > Emails > SMTP). Supabase's built-in sender allows only a few emails an hour; fine for resets at launch, not at scale. Later, move the legal pages to this domain (change `BASE` in `app/src/data/links.ts` and the URLs in App Store Connect).
 5. **Sign in with Apple key, for revocation.** Apple requires revoking the Sign in with Apple token when an account is deleted. In the Apple Developer portal: Keys > + > Sign in with Apple (primary App ID `com.robertcarrington.places`), download the `.p8` once. In Supabase > Edge Functions > Secrets set `APPLE_TEAM_ID` (L99SY4NPKT), `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (the whole .p8 text). Until then, deleting still works and the app tells Apple users how to remove Pinky from their Apple ID.
 6. **Test on a real iPhone** before submitting (the next TestFlight build): Sign in with Apple, the review account sign-in (section 9), delete an account (make a throwaway one), block and report the demo friend.
 7. **Record a short screen video of auto check-in** (turn it on in Your list, show the "Always" prompt). Apple often asks for one for the location background mode.
@@ -159,15 +159,17 @@ From the code and schema (`supabase/migrations`, `app/src/data/live`), v1 with P
 
 | Category > type | Collected? | What it is |
 |---|---|---|
-| Contact Info > Email Address | Yes | Sign-in (email code or Apple's relay address) |
+| Contact Info > Email Address | Yes | Sign-in (email and password, or Apple's relay address) |
 | Contact Info > Name | Yes | Your display name and handle |
+| Contact Info > Phone Number | Yes | Only if you add it (Friends > Edit), so friends can find you from their contacts; stored as a hash, never shown |
 | Identifiers > User ID | Yes | Your account id |
 | User Content > Photos or Videos | Yes | Photos on notes, profile picture |
 | User Content > Other User Content | Yes | Places you add, scores, notes, your list, follows, blocks and reports |
 | Location > Precise Location | Yes | The places you save, and visits auto check-in records, with their coordinates. The phone's own location isn't stored |
 | Location > Coarse Location | No | Search uses the map's position for that request only |
 | Search History | No | Searches aren't stored |
-| Contacts, Health, Financial, Browsing, Purchases, Diagnostics, Usage Data, Sensitive Info, Other | No | |
+| Contacts | No | "Find friends from your contacts" sends one-way hashes, matches them and keeps nothing (only the time, for the rate limit), so not collected under Apple's definition. The policy discloses it |
+| Health, Financial, Browsing, Purchases, Diagnostics, Usage Data, Sensitive Info, Other | No | |
 
 **For 1.1 (Pinky+):** add **Purchases > Purchase History** (App Functionality) and the AI's memory (short facts you tell it) under **Other User Content**. Questions and the map summary go to Anthropic only to answer and aren't stored, so they're not "collected" under Apple's definition, but the consent screen and policy disclose them (5.1.2(i)).
 
@@ -185,10 +187,10 @@ From the code and schema (`supabase/migrations`, `app/src/data/live`), v1 with P
 
 ## 9. Demo account for App Review
 
-Pinky signs in with an emailed code, and the reviewer can't read the inbox. So:
+Pinky signs in with Apple or an email and password. The review account's password is a fixed code, so it never needs an inbox:
 
 - **Account:** `appreview@example.com` ("Alex Rivera", @pinky.review), seeded with 12 real NYC places, 10 notes, 2 on the list, and a mutual follow with **Mo Demo** (@pinky.demo, 7 places). Seed: `supabase/seed/review_account.sql`.
-- **Sign-in:** enter the email, tap **Email me a code** (no email is sent for this address), then enter the fixed 6-digit code. The `review-login` edge function checks it against a sha256 in `private.review_login` and returns a one-time sign-in token; 10 failed tries an hour lock it.
+- **Sign-in:** tap **Have an account? Sign in**, enter the email and the fixed 6-digit code as the password. The `review-login` edge function checks it against a sha256 in `private.review_login` and returns a one-time sign-in token; 10 failed tries an hour lock it.
 - **The code** is in `docs/review-account.local.md` (gitignored). In App Store Connect > App Review Information: Sign-in required, User name `appreview@example.com`, Password = the code. To rotate it, the file has the SQL.
 - Keep both accounts after launch: every update is reviewed.
 
@@ -196,7 +198,7 @@ Pinky signs in with an emailed code, and the reviewer can't read the inbox. So:
 
 > Pinky is a personal map of the places people choose to remember, with a 0-10 score and notes, shared only with friends they approve.
 >
-> SIGN IN: Use the demo account. Enter appreview@example.com, tap "Email me a code", then enter the code in the Password field above. No email is sent for this account. Sign in with Apple also works.
+> SIGN IN: Use the demo account. Tap "Have an account? Sign in", then enter appreview@example.com and the password above. Sign in with Apple also works.
 >
 > TO TRY: Map tab: tap a pin to see its notes; press and hold anywhere to add a place and score it. Home: your places and notes. Friends tab: Mo Demo, a demo friend; tap him, then "See Mo's map" to compare places.
 >

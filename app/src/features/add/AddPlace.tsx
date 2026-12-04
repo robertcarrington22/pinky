@@ -15,6 +15,8 @@ import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';
 import { SheetInput } from '@/components/SheetInput';
 import { JustMe } from '@/features/place/JustMe';
+import { Links } from '@/features/place/Links';
+import { usePlaceDetails } from '@/data/details';
 import { Postmark } from '@/components/Signature';
 import { api, type State } from '@/data/store';
 import { pickPhoto } from '@/features/photo/pickPhoto';
@@ -60,6 +62,13 @@ function Glyph({ category, kind }: { category: Category; kind?: Poi['kind'] }) {
       <CategoryGlyph category={category} kind={kind} size={16} color={c} />
     </View>
   );
+}
+
+/** The picked place's website, phone and Instagram, so you can check it before you save it. */
+function PickedLinks({ poi }: { poi: Poi }) {
+  const asks = [{ key: poi.id, name: poi.name, coord: poi.coord, category: poi.category, poiId: poi.id.startsWith('fsq:') ? poi.id : undefined }];
+  const details = usePlaceDetails(asks).get(poi.id);
+  return <Links place={poi} details={details} />;
 }
 
 export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, onPick, onCancel, onBar, onWrite, onSaved }: Props) {
@@ -124,7 +133,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
   useEffect(() => {
     saveRef.current = save;
   });
-  const label = wantToGo ? 'Save for later' : `Save · ${formatScore(score!)}`;
+  const label = wantToGo ? 'Add to your list' : `Save · ${formatScore(score!)}`;
   const hint = onlyMe
     ? 'Just you: friends won’t see this place.'
     : wantToGo
@@ -163,6 +172,7 @@ export function AddPlace({ s, coord, nearby, lookFailed, onRetryLook, picked, on
             <Text style={[styles.poiMeta, { color: p.ink2 }]} numberOfLines={1}>
               {[kindLabel(picked.kind, picked.category, categoryLabel), formatDistance(picked.distanceM), picked.address].filter(Boolean).join(' · ')}
             </Text>
+            <PickedLinks poi={picked} />
           </View>
           <Pressable onPress={() => onPick(null)} hitSlop={10} accessibilityRole="button">
             <Text style={[styles.change, { color: p.ink2 }]}>Change</Text>

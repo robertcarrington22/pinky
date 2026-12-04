@@ -7,7 +7,7 @@
 //     reads a PostGIS copy of the Foursquare Open Source Places dataset for NYC
 //     via the `nearby_pois` RPC (see docs/DESIGN.md §12): free, owned, no API quota.
 
-import { distanceM } from './geo.ts';
+import { distanceM, metersPerPoint } from './geo.ts';
 import { KINDS, kindFromName, type Kind } from './kinds.ts';
 import type { Category, LatLng, Place } from './types.ts';
 
@@ -21,6 +21,8 @@ export type Poi = {
   address?: string;
   /** Set when this is an existing Places place. */
   placeId?: string;
+  /** Directory tier: 3 = notable (its own site or Instagram, or saved by someone). */
+  tier?: number;
   distanceM: number;
 };
 
@@ -96,20 +98,54 @@ const key = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
 
-/** "Within about 100 ft": the first ring searched. */
-export const NEAR_M = 30;
-/** Widened ring when fewer than three places are within NEAR_M (quiet blocks, parks). */
-export const WIDE_M = 80;
+const nameKey = (s: string) => key(s.replace(/&/g, ' and ').replace(/^\s*the\s+/i, ''));
 
 /**
- * Merge known places and directory POIs around `at`: nearest first, at most
- * `limit`, and a directory POI that matches a known place by name collapses into it.
- * Searches ~100 ft first and widens only when that finds fewer than three.
+ * The same place under two spellings, close together: "Pop's Pizza" and "Pop’s Pizza",
+ * "The Met" and "Met", "Fanelli" and "Fanelli Cafe" (Robert, Oct 22, 2026: search offered a place
+ * he'd already scored as a new place).
  */
-export function mergeNearby(at: LatLng, known: Place[], directory: Omit<Poi, 'distanceM'>[], limit = 8): Poi[] {
-  const near = within(at, known, directory, NEAR_M);
-  return (near.length >= 3 ? near : within(at, known, directory, WIDE_M)).slice(0, limit);
+export function samePlace(a: { name: string; coord: LatLng }, b: { name: string; coord: LatLng }, maxM = 80): boolean {
+  if (distanceM(a.coord, b.coord) > maxM) return false;
+  const ka = nameKey(a.name);
+  const kb = nameKey(b.name);
+  if (!ka || !kb) return false;
+  if (ka === kb) return true;
+  const [short, long] = ka.length <= kb.length ? [ka, kb] : [kb, ka];
+  return short.length >= 5 && long.startsWith(short);
 }
+
+/** "Within about 100 ft": the first ring searched. */
+export const NEAR_M = 30;
+/** Widened ring when fewer than three places are within reach (quiet blocks, parks). */
+export const WIDE_M = 80;
+/** A fingertip is about 22 points wide. */
+const FINGER_PT = 22;
+
+/**
+ * How far a press and hold reaches: a fingertip's width on the map, so a hold from a few blocks
+ * up (zoom 15: ~80 m) finds the places under your finger without zooming in first (Robert,
+ * Dec 2, 2026: "users have to scroll too much"). 20–250 m.
+ */
+export function holdReachM(zoom: number, latitude: number): number {
+  return Math.min(250, Math.max(20, FINGER_PT * metersPerPoint(zoom, latitude)));
+}
+
+/**
+ * Merge known places and directory POIs around `at`, at most `limit` (6: a short list you
+ * can read at a glance), and a directory POI that matches a known place by name collapses into
+ * it. Searches `reachM` first and widens to WIDE_M only when that finds fewer than three.
+ * Nearest first at street level; from further out your own places and notable ones come first,
+ * then nearest.
+ */
+export function mergeNearby(at: LatLng, known: Place[], directory: Omit<Poi, 'distanceM'>[], reachM = NEAR_M, limit = 6): Poi[] {
+  const near = within(at, known, directory, reachM);
+  const got = near.length >= 3 ? near : within(at, known, directory, Math.max(reachM, WIDE_M));
+  if (reachM > 40) got.sort((a, b) => rank(b) - rank(a) || a.distanceM - b.distanceM);
+  return got.slice(0, limit);
+}
+
+const rank = (p: Poi) => (p.placeId ? 2 : p.tier !== undefined && p.tier >= 3 ? 1 : 0);
 
 function within(at: LatLng, known: Place[], directory: Omit<Poi, 'distanceM'>[], radiusM: number): Poi[] {
   const out: Poi[] = [];

@@ -8,7 +8,7 @@ import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
 import { LINK_SECONDS, isLocal, toSign, type Link } from '@/lib/links';
 import { PAGE, readAll, readChunks } from '@/lib/paging';
 import { neighborhoodAt } from '@/lib/neighborhoods';
-import type { Category, Person, Place, Thought, Visit } from '@/lib/types';
+import type { Category, Person, Place, PlaceList, Plan, Send, Thought, Visit } from '@/lib/types';
 
 import { EMPTY, getState, replaceState } from '../store';
 import { supabase } from './client';
@@ -31,6 +31,26 @@ type VisitRow = {
   listed_on: string | null;
   checked_off_on: string | null;
   only_me: boolean;
+};
+/** my_sends rows (supabase/migrations/*_sends.sql): each send with its place and the friend. */
+type SendRow = {
+  id: string;
+  from_me: boolean;
+  other_id: string;
+  other_name: string;
+  other_handle: string;
+  other_color: number;
+  place_id: string;
+  place_name: string;
+  category: Category;
+  kind: string | null;
+  address: string | null;
+  lat: number;
+  lng: number;
+  message: string | null;
+  status: Send['status'] | 'expired';
+  score: number | string | null;
+  week: string;
 };
 type ThoughtRow = { id: string; user_id: string; place_id: string; visited_on: string; body: string; shared: boolean; photo_path: string | null; created_at: string };
 
@@ -90,27 +110,61 @@ export async function refresh(): Promise<SyncResult> {
 
   // Visits and notes come through sync_visits_page / sync_thoughts_page: the same row rules,
   // and other people's dates only to the week (their exact dates aren't readable; S-06).
-  const [profs, visitRows, thoughtRows] = await Promise.all([
+  const [profs, visitRows, thoughtRows, sendRows, listRows, itemRows, planRows, optionRows, mineRows] = await Promise.all([
     readChunks(others, 100, (chunk) => supabase.from('profiles').select(PROFILE_COLUMNS).in('id', chunk)),
     readAll<VisitRow>((after) =>
       supabase.rpc('sync_visits_page', { p_users: ids, p_after_user: after?.user_id ?? null, p_after_place: after?.place_id ?? null, p_limit: PAGE }),
     ),
     readAll<ThoughtRow>((after) => supabase.rpc('sync_thoughts_page', { p_users: ids, p_after: after?.id ?? null, p_limit: PAGE })),
+    supabase.rpc('my_sends'),
+    // Your lists (row rules: only yours).
+    supabase.from('lists').select('id, title, slug, created_at').eq('user_id', me).order('created_at', { ascending: false }),
+    supabase.from('list_items').select('list_id, place_id, position, added_at').order('position').order('added_at'),
+    // Plans you started (row rules: only yours).
+    supabase.from('plans').select('id, title, slug, friend_ids, chosen_place_id, created_at').eq('user_id', me).order('created_at', { ascending: false }).limit(20),
+    supabase.from('plan_options').select('plan_id, place_id, position').order('position'),
+    // What you gave everyone: price, good-for, photos shared with everyone (lib/insights).
+    supabase.rpc('my_contributions'),
   ]);
   if (profs.error || visitRows.error || thoughtRows.error) return 'offline';
+  // Sends are new (Oct 20, 2026): if the server doesn't have them yet, the rest still syncs.
+  const srows = (sendRows.error ? [] : (sendRows.data ?? [])) as SendRow[];
   const vrows = visitRows.data;
   const trows = thoughtRows.data;
+  // Lists are new (Oct 21, 2026): if the server doesn't have them yet, the rest still syncs.
+  const lrows = (listRows.error ? [] : (listRows.data ?? [])) as { id: string; title: string; slug: string; created_at: string }[];
+  const irows = (itemRows.error ? [] : (itemRows.data ?? [])) as { list_id: string; place_id: string }[];
+  const prows = (planRows.error ? [] : (planRows.data ?? [])) as { id: string; title: string; slug: string; friend_ids: string[]; chosen_place_id: string | null; created_at: string }[];
+  const orows = (optionRows.error ? [] : (optionRows.data ?? [])) as { plan_id: string; place_id: string }[];
+  const crows = (mineRows.error ? [] : (mineRows.data ?? [])) as { place_id: string; price_level: number | null; good_for: string[]; public_photo_ids: string[] }[];
+  const mineFacts = new Map(crows.map((c) => [c.place_id, c]));
+  const publicPhotos = new Set(crows.flatMap((c) => c.public_photo_ids ?? []));
 
-  const placeIds = [...new Set([...vrows.map((v) => v.place_id), ...trows.map((t) => t.place_id)])];
+  const placeIds = [...new Set([...vrows.map((v) => v.place_id), ...trows.map((t) => t.place_id), ...irows.map((i) => i.place_id), ...orows.map((o) => o.place_id)])];
   const info = await readChunks(placeIds, PAGE, (chunk) => supabase.rpc('places_info', { p_ids: chunk }));
   if (info.error) return 'offline';
 
   const places = new Map<string, Place>();
-  for (const r of info.data as { id: string; name: string; category: Category; kind: string | null; address: string | null; lat: number; lng: number }[]) {
+  const addPlace = (r: { id: string; name: string; category: Category; kind: string | null; address: string | null; lat: number; lng: number }) => {
     const coord = { latitude: r.lat, longitude: r.lng };
     const kind = r.kind && (KINDS as Record<string, { category: Category }>)[r.kind]?.category === r.category ? (r.kind as Kind) : kindFromName(r.name, r.category);
     places.set(r.id, { id: r.id, name: r.name, category: r.category, kind, coord, address: r.address ?? undefined, neighborhoodId: neighborhoodAt(coord)?.id ?? 'unknown' });
-  }
+  };
+  for (const r of (info.data ?? []) as Parameters<typeof addPlace>[0][]) addPlace(r);
+  // A place sent to you may be on nobody's map you can see yet: it comes with the send.
+  for (const r of srows) if (!places.has(r.place_id)) addPlace({ id: r.place_id, name: r.place_name, category: r.category, kind: r.kind, address: r.address, lat: r.lat, lng: r.lng });
+  const sends: Send[] = srows
+    .filter((r) => r.status !== 'expired')
+    .map((r) => ({
+      id: r.id,
+      fromMe: r.from_me,
+      other: { id: r.other_id, handle: r.other_handle, name: r.other_name, color: r.other_color },
+      placeId: r.place_id,
+      message: r.message,
+      status: r.status as Send['status'],
+      score: r.score === null ? null : Number(r.score),
+      week: r.week,
+    }));
 
   const visits: Visit[] = vrows
     .filter((v) => places.has(v.place_id))
@@ -125,6 +179,9 @@ export async function refresh(): Promise<SyncResult> {
       listedOn: v.listed_on,
       checkedOffOn: v.checked_off_on,
       onlyMe: !!v.only_me,
+      ...(v.user_id === me && mineFacts.has(v.place_id)
+        ? { priceLevel: mineFacts.get(v.place_id)!.price_level, goodFor: mineFacts.get(v.place_id)!.good_for ?? [] }
+        : {}),
     }));
 
   // Photos: keep the copy already on this phone; otherwise a short private link (above).
@@ -134,7 +191,7 @@ export async function refresh(): Promise<SyncResult> {
     .filter((t) => places.has(t.place_id))
     .map((t) => {
       const photo = local.get(t.id) ?? (t.photo_path ? photoLinks.get(t.photo_path)?.url : undefined);
-      return { id: t.id, userId: t.user_id, placeId: t.place_id, visitedOn: t.visited_on, body: t.body, shared: t.shared, ...(photo ? { photo } : {}) };
+      return { id: t.id, userId: t.user_id, placeId: t.place_id, visitedOn: t.visited_on, body: t.body, shared: t.shared, ...(photo ? { photo } : {}), ...(publicPhotos.has(t.id) ? { photoPublic: true } : {}) };
     });
 
   await signAvatars([prof.data as ProfileRow, ...((profs.data ?? []) as ProfileRow[])]);
@@ -142,7 +199,26 @@ export async function refresh(): Promise<SyncResult> {
   const people = [toPerson(prof.data as ProfileRow), ...following.map((id) => byId.get(id)).filter((p): p is Person => !!p)];
   const requests = askers.map((id) => byId.get(id)).filter((p): p is Person => !!p);
 
-  replaceState({ ...EMPTY, meId: me, people, places, visits, thoughts, movedIn: prof.data.moved_in_on ?? null, requests, requested });
+  // Friends' faces where we have them (their photo); the send's own row otherwise.
+  const known = new Map([...people, ...requests].map((x) => [x.id, x]));
+  for (const x of sends) x.other = known.get(x.other.id) ?? x.other;
+  const lists: PlaceList[] = lrows.map((l) => ({
+    id: l.id,
+    title: l.title,
+    slug: l.slug,
+    placeIds: irows.filter((i) => i.list_id === l.id && places.has(i.place_id)).map((i) => i.place_id),
+    createdAt: l.created_at,
+  }));
+  const plans: Plan[] = prows.map((x) => ({
+    id: x.id,
+    title: x.title,
+    slug: x.slug,
+    friendIds: x.friend_ids ?? [],
+    placeIds: orows.filter((o) => o.plan_id === x.id && places.has(o.place_id)).map((o) => o.place_id),
+    chosenId: x.chosen_place_id,
+    createdAt: x.created_at,
+  }));
+  replaceState({ ...EMPTY, meId: me, people, places, visits, thoughts, movedIn: prof.data.moved_in_on ?? null, requests, requested, sends, lists, plans });
   return 'ok';
 }
 

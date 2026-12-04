@@ -2,10 +2,12 @@
 // what this is, location (it starts where you are), your favorite places (search, slide a
 // score; as many as you like), and one friend. Then Home; the map's short guide shows what
 // you can do the first time you open it (features/map/MapGuide). `?step=places` jumps straight to adding (Home's empty state).
+// Arriving from a friend's invite (data/invite), the first screen says who invited you; saying
+// yes makes you friends, then location, then straight onto their map: no places or invite steps.
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useEffect, useState } from 'react';
 import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,17 +19,21 @@ import { ScoreRow } from '@/components/ScoreRow';
 import { ScoreChip } from '@/components/Signature';
 import { Text, TextInput } from '@/components/Text';
 import { useCitySearch } from '@/data/citySearch';
+import { invites, shareInvite, type Inviter } from '@/data/invite';
 import { onboarding } from '@/data/onboarding';
+import { requestOnMap } from '@/features/map/openOnMap';
 import { api, useStore } from '@/data/store';
+import { CITY } from '@/lib/city';
+import { distanceM } from '@/lib/geo';
 import { heat } from '@/lib/heat';
-import { kindLabel } from '@/lib/kinds';
+import { isKind, kindLabel } from '@/lib/kinds';
 import type { Poi } from '@/lib/poi';
 import type { LatLng } from '@/lib/types';
 import { count } from '@/lib/words';
-import { inviteText } from '@/lib/share';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
 
 type Step = 'hello' | 'location' | 'places' | 'friend';
+const STARTER_DETAIL = new Map(CITY.starters.map((st) => [st.id, st.detail]));
 const NYC: LatLng = { latitude: 40.7306, longitude: -73.9866 };
 
 const success = () => {
@@ -44,13 +50,47 @@ export default function Welcome() {
   const [step, setStep] = useState<Step>(params.step === 'places' ? 'places' : 'hello');
   const [near, setNear] = useState<LatLng>(NYC);
   const [added, setAdded] = useState<{ id: string; name: string; score: number }[]>([]);
+  // An invite you opened: who sent it (undefined while asking), and the friend once you said yes.
+  const [code] = useState(() => invites.pending());
+  const [inviter, setInviter] = useState<Inviter | null | undefined>(code ? undefined : null);
+  const [friend, setFriend] = useState<Inviter | null>(null);
+  const [joining, setJoining] = useState(false);
+  useEffect(() => {
+    if (!code) return;
+    let live = true;
+    invites.preview(code).then((who) => {
+      if (!live) return;
+      setInviter(who);
+      if (!who) invites.forget();
+    });
+    return () => {
+      live = false;
+    };
+  }, [code]);
 
   const finish = () => {
     onboarding.finish();
     // Replace first run with the tabs (so swiping back can't return here). First run ends on
-    // Home, never on a place card (Robert, Oct 12, 2026).
-    router.replace('/home');
+    // Home, never on a place card (Robert, Oct 12, 2026); after an invite, on your friend's map.
+    if (friend) {
+      requestOnMap({ person: friend.id });
+      router.replace('/');
+    } else router.replace('/home');
   };
+
+  const join = async () => {
+    if (!code) return;
+    setJoining(true);
+    const who = await invites.accept(code).catch(() => null);
+    invites.forget();
+    setJoining(false);
+    if (!who) return setInviter(null); // gone stale: the usual first run
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setFriend(who);
+    setStep('location');
+  };
+  // After location: your friend's map if you came by invite, otherwise your favorite places.
+  const afterLocation = () => (friend ? finish() : setStep('places'));
 
   const askLocation = async () => {
     try {
@@ -62,7 +102,7 @@ export default function Welcome() {
     } catch {
       // Carry on: search still works from the middle of the city.
     }
-    setStep('places');
+    afterLocation();
   };
 
   // Swipe in from the left edge to go back a step (Robert, Oct 12, 2026). Opened straight
@@ -77,7 +117,7 @@ export default function Welcome() {
 
   return (
     <View style={[styles.root, { backgroundColor: p.bg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
-      {step !== 'hello' && (
+      {step !== 'hello' && !friend && (
         <View style={styles.dots}>
           {(['location', 'places', 'friend'] as Step[]).map((s) => (
             <View key={s} style={[styles.dot, { backgroundColor: s === step ? p.ink : p.hairline }]} />
@@ -85,7 +125,37 @@ export default function Welcome() {
         </View>
       )}
 
-      {step === 'hello' && (
+      {step === 'hello' && inviter === undefined && (
+        <View style={[styles.flex, styles.center]}>
+          <ActivityIndicator color={p.ink3} />
+        </View>
+      )}
+
+      {step === 'hello' && inviter && (
+        <Animated.View entering={FadeIn.duration(400)} style={styles.flex}>
+          <Pins />
+          <View style={styles.pad}>
+            <Logo size={34} />
+            <Text style={[styles.hero, { color: p.ink }]}>{inviter.name} invited you.</Text>
+            <Text style={[styles.body, { color: p.ink2 }]}>
+              Say yes and you’re friends on Pinky: you’ll see {inviter.name}’s map, and {inviter.name} will see yours. Places you mark Just me stay yours.
+            </Text>
+          </View>
+          <View style={styles.flex} />
+          <View style={styles.pad}>
+            <Primary label={joining ? '…' : `See ${inviter.name}’s map`} onPress={join} />
+            <Secondary
+              label="Not now"
+              onPress={() => {
+                invites.forget();
+                setInviter(null);
+              }}
+            />
+          </View>
+        </Animated.View>
+      )}
+
+      {step === 'hello' && inviter === null && (
         <Animated.View entering={FadeIn.duration(400)} style={styles.flex}>
           <Pins />
           <View style={styles.pad}>
@@ -119,7 +189,7 @@ export default function Welcome() {
               label="Not now"
               onPress={() => {
                 onboarding.skipLocation();
-                setStep('places');
+                afterLocation();
               }}
             />
           </View>
@@ -140,11 +210,7 @@ export default function Welcome() {
           <View style={styles.pad}>
             <Primary
               label="Invite a friend"
-              onPress={() =>
-                Share.share({ message: inviteText(me?.handle) })
-                  .catch(() => undefined)
-                  .finally(finish)
-              }
+              onPress={() => shareInvite(me?.handle).finally(finish)}
             />
             <Secondary label="Skip for now" onPress={finish} />
           </View>
@@ -161,7 +227,14 @@ function AddLoved({ near, added, onAdded, onNext }: { near: LatLng; added: { id:
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Poi | null>(null);
   const { results, loading } = useCitySearch(q, near);
-  const shown = q.trim().length >= 3 ? results.filter((r) => !added.some((a) => a.name === r.name)) : [];
+  const searching = q.trim().length >= 3;
+  // Before you type: places most people here have been, nearest first, one tap to score.
+  const starters: Poi[] = CITY.starters
+    .filter((st) => !added.some((a) => a.name === st.name))
+    .map((st) => ({ id: st.id, name: st.name, category: st.category, kind: isKind(st.kind) ? st.kind : undefined, coord: st.coord, address: st.address, distanceM: distanceM(near, st.coord) }))
+    .sort((a, b) => a.distanceM - b.distanceM)
+    .slice(0, 10);
+  const shown = searching ? results.filter((r) => !added.some((a) => a.name === r.name)) : q.trim().length === 0 ? starters : [];
 
   const add = (poi: Poi, score: number) => {
     const id = api.pinPlace({ name: poi.name, category: poi.category, kind: poi.kind, coord: poi.coord, address: poi.address, score, existingPlaceId: poi.placeId, poiId: poi.id });
@@ -207,6 +280,7 @@ function AddLoved({ near, added, onAdded, onNext }: { near: LatLng; added: { id:
       </View>
 
       <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
+        {!searching && shown.length > 0 && <Text style={[styles.startersLabel, { color: p.ink3 }]}>{CITY.startersLabel}</Text>}
         {shown.map((poi) => {
           const c = categoryColor[poi.category];
           const isOpen = open?.id === poi.id;
@@ -221,7 +295,7 @@ function AddLoved({ near, added, onAdded, onNext }: { near: LatLng; added: { id:
                     {poi.name}
                   </Text>
                   <Text style={[styles.resultMeta, { color: p.ink2 }]} numberOfLines={1}>
-                    {[kindLabel(poi.kind, poi.category, categoryLabel), poi.address].filter(Boolean).join(' · ')}
+                    {[STARTER_DETAIL.get(poi.id) ?? kindLabel(poi.kind, poi.category, categoryLabel), poi.address].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
                 <Icon name={isOpen ? 'chevron-up' : 'plus'} size={19} color={p.ink3} />
@@ -358,6 +432,7 @@ const styles = StyleSheet.create({
   resultMeta: { fontSize: 13.5, marginTop: 1 },
   scoreBox: { paddingBottom: 14, paddingTop: 8 },
   none: { paddingHorizontal: 24, paddingVertical: 16, fontSize: 15 },
+  startersLabel: { paddingHorizontal: 24, paddingTop: 18, paddingBottom: 4, fontSize: 13.5 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10 },
   progress: { fontSize: 14.5 },
 });

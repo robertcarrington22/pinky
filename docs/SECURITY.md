@@ -74,10 +74,12 @@ Status: **fixed (live)** = applied to the live project and re-tested there; **fi
 2. Apply `20261019000035_sync_paging` (new functions only), `20261019000036_cost_guards`
    (trial closed, daily AI cap; the current build hides Pinky+) and
    `20261019000037_review_login_per_email`. All three are safe for builds already out. The
-   next build reads through them, so it must be live first.
+   next build reads through them, so it must be live first. By file name they sort before
+   the `040`–`073` migrations already live, but they depend on none of them and none of those
+   touch what they change, so apply them as they are (the MCP tool, or `db push --include-all`).
 3. Ship the app build with the new `sync.ts` / `remote.ts`.
-4. Once that build is what people run, apply `20261019000034_hide_exact_times`. Older builds
-   would stop syncing after it.
+4. ~~Apply `20261019000034_hide_exact_times`~~ Applied Oct 21 (live builds read through
+   `sync_visits` / `sync_thoughts`, which stay).
 
 `supabase/tests/privacy.test.sql` (30 checks) passed against the live project with both
 migrations applied inside a transaction that was rolled back (Oct 19); each check's failure

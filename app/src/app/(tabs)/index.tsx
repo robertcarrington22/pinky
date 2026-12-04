@@ -1,6 +1,7 @@
 // The app is one screen: the map, floating chrome, and one sheet.
 import BottomSheet, { BottomSheetFooter, BottomSheetScrollView, type BottomSheetFooterProps } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -29,16 +30,20 @@ import { lensKey } from '@/features/lens/FaceRow';
 import { MapGuide, useMapGuide } from '@/features/map/MapGuide';
 import { HoldHint, useHoldHint } from '@/features/map/HoldHint';
 import { useGlide } from '@/features/map/useGlide';
-import { MapControls, NeighborhoodTitle, TopFade } from '@/features/map/Overlay';
+import { MapControls, NeighborhoodTitle, PicksChip, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCard } from '@/features/place/PlaceCard';
-import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, SearchResults } from '@/features/sheet/panels';
+import { PlacePreview } from '@/features/place/PlacePreview';
+import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, PicksPanel, SearchResults } from '@/features/sheet/panels';
+import { SearchStarters, rememberSearch } from '@/features/sheet/SearchStarters';
 import { SwipeBack } from '@/features/sheet/SwipeBack';
 import { nextTierZoom, type MergedBubble } from '@/lib/bubbles';
-import { BUBBLE_ZOOM, boundsCenter, distanceM, longitudeDeltaForZoom, zoomToFit } from '@/lib/geo';
+import { BUBBLE_ZOOM, boundsCenter, distanceM, longitudeDeltaForZoom, metersPerPoint, zoomToFit } from '@/lib/geo';
 import { itemsForLens } from '@/lib/lens';
-import { neighborhoodAt, neighborhoodById, scopeFor, scopeOfNeighborhood } from '@/lib/neighborhoods';
-import { mergeNearby, type Poi } from '@/lib/poi';
+import { neighborhoodAt, neighborhoodById, scopeForView, scopeOfNeighborhood } from '@/lib/neighborhoods';
+import { friendsPicks } from '@/lib/picks';
+import { sourceLabel, sourceOf } from '@/lib/shared';
+import { NEAR_M, holdReachM, mergeNearby, samePlace, type Poi } from '@/lib/poi';
 import type { LatLng, Lens } from '@/lib/types';
 import { count } from '@/lib/words';
 import { fonts, radius, usePalette } from '@/theme';
@@ -68,7 +73,9 @@ export default function MapScreen() {
   const places = useStore((s) => s.places);
   const visits = useStore((s) => s.visits);
   const thoughts = useStore((s) => s.thoughts);
-  const s: State = useMemo(() => ({ meId, people, places, visits, thoughts }), [meId, people, places, visits, thoughts]);
+  const sends = useStore((s) => s.sends);
+  const lists = useStore((s) => s.lists);
+  const s: State = useMemo(() => ({ meId, people, places, visits, thoughts, sends, lists }), [meId, people, places, visits, thoughts, sends, lists]);
 
   const [lens, setLens] = useState<Lens>({ kind: 'me' });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -108,29 +115,52 @@ export default function MapScreen() {
   const [paywall, setPaywall] = useState<{ query?: string } | null>(null);
   // The add sheet's Save, pinned to the bottom of the sheet so it's always in reach.
   const [addBar, setAddBar] = useState<AddBar | null>(null);
+  // A place from search that isn't on your map yet (features/place/PlacePreview).
+  const [preview, setPreview] = useState<Poi | null>(null);
   // Where the map was looking when you started typing, for nearest-first search results.
   const [searchFrom, setSearchFrom] = useState<LatLng>(FALLBACK.center);
+  // In the search box with nothing typed: recent searches and ways in (SearchStarters).
+  const [searching, setSearching] = useState(false);
 
   const ranking = useMemo(() => mockRanking(s), [s]);
+  // Friends' picks: what friends gave 8+ that you haven't been to, nearest to where the map looks.
+  const picks = useMemo(() => friendsPicks(meId, visits, places, viewCenter), [meId, visits, places, viewCenter]);
+  const pickFaces = useMemo(() => {
+    const ids = [...new Set(picks.flatMap((pk) => pk.lovers.map((l) => l.userId)))];
+    return ids.map((id) => people.find((x) => x.id === id)).filter((x): x is (typeof people)[number] => !!x);
+  }, [picks, people]);
   const lensItems = useMemo(() => itemsForLens(lens, { meId, places, visits, ranking }), [lens, meId, places, visits, ranking]);
   // While your list is open, the map shows only what's on it.
   const items = useMemo(() => (listFrom ? lensItems.filter((i) => i.role === 'want') : lensItems), [lensItems, listFrom]);
-  // The title names what holds the view, one level above the bubbles: New York City,
-  // then the borough, then the neighborhood, then the micro-neighborhood. While adding or
-  // viewing a place, it names that place's neighborhood.
-  const focusHoodId = draft ? neighborhoodAt(draft)?.id : selectedId ? places.get(selectedId)?.neighborhoodId : undefined;
-  const scope = (focusHoodId && scopeOfNeighborhood(focusHoodId)) || scopeFor(zoom, viewCenter);
-  const { layer, tier } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
+  // The title names what's on screen (lib/neighborhoods scopeForView): the neighborhood, the
+  // area, the borough when most of the land you see is in it (all of Manhattan says Manhattan),
+  // New York City otherwise. While adding or viewing a place, it names that place's neighborhood.
   const screen = useWindowDimensions();
+  const focusHoodId = draft ? neighborhoodAt(draft)?.id : selectedId ? places.get(selectedId)?.neighborhoodId : undefined;
+  const viewScope = useMemo(() => {
+    const m = metersPerPoint(zoom, viewCenter.latitude);
+    // The map you see sits above the resting sheet and tab bar (about 190 pt), so its middle is
+    // above the camera's center, which hides behind the sheet.
+    const seen = Math.max(200, screen.height - 190);
+    const middle = { latitude: viewCenter.latitude + ((screen.height - seen) / 2) * (m / 111_320), longitude: viewCenter.longitude };
+    return scopeForView(middle, m * screen.width, m * seen);
+  }, [zoom, viewCenter, screen.width, screen.height]);
+  const scope = (focusHoodId && scopeOfNeighborhood(focusHoodId)) || viewScope;
+  const { layer, tier } = useMapLayer({ items, zoom, selectedId, people, lensKey: lensKey(lens) });
+
+  // How far "What's here?" reaches: a fingertip at the zoom you held at (set by onLongPress);
+  // street level once the pin is dragged or dropped some other way.
+  const holdReach = useRef(NEAR_M);
 
   // "What's here?": name the real places around the press so you can pick one.
   useEffect(() => {
     if (!draft) return;
     let live = true;
-    fetchDirectoryPois(draft).then((dir) => {
+    const reach = holdReach.current;
+    fetchDirectoryPois(draft, reach).then((dir) => {
       if (!live) return;
       setLookFailed(dir === null);
-      setNearby(mergeNearby(draft, [...getState().places.values()], dir ?? []));
+      setNearby(mergeNearby(draft, [...getState().places.values()], dir ?? [], reach));
     });
     return () => {
       live = false;
@@ -138,6 +168,8 @@ export default function MapScreen() {
   }, [draft, lookTry]);
 
   const startDraft = useCallback((coord: LatLng | null, preset: Poi | null = null) => {
+    holdReach.current = NEAR_M;
+    setPreview(null);
     setDraft(coord);
     setNearby(null);
     setPicked(preset);
@@ -186,10 +218,22 @@ export default function MapScreen() {
     })().catch(() => undefined);
   }, [locStatus, locFix, locGlance]);
 
+  // A card opened from Home closes back to Home (openOnMap's `back`); anything else you do
+  // on the map, or leaving it, forgets that.
+  const backTo = useRef<string | null>(null);
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        backTo.current = null;
+      },
+      [],
+    ),
+  );
   const select = useCallback(
     (placeId: string) => {
       const place = places.get(placeId);
       if (!place) return;
+      backTo.current = null;
       tookOver.current = true;
       startDraft(null);
       setSelectedId(placeId);
@@ -224,9 +268,13 @@ export default function MapScreen() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const open = (r: Notifications.NotificationResponse | null) => {
-      const placeId = r?.notification.request.content.data?.placeId;
+      const data = r?.notification.request.content.data;
+      // Your week on Pinky (data/live/push): Home.
+      if (data?.type === 'weekly') return router.navigate('/home');
+      const placeId = data?.placeId;
       if (typeof placeId !== 'string') return;
-      api.arrive(placeId);
+      // A friend sent you a place: open it. Auto check-in's nudge also pins it.
+      if (data?.type !== 'send') api.arrive(placeId);
       select(placeId);
     };
     Notifications.getLastNotificationResponseAsync().then(open).catch(() => undefined);
@@ -243,6 +291,7 @@ export default function MapScreen() {
     setSelectedId(null);
     setQuery('');
     startDraft(coord);
+    holdReach.current = holdReachM(zoom, coord.latitude);
     setSession((n) => n + 1);
     sheet.current?.snapToIndex(1); // 68%: the dropped pin stays visible above the form
     // Close enough that the places around your finger spread out and can be named.
@@ -275,8 +324,12 @@ export default function MapScreen() {
     setSelectedId(null);
     startDraft(null);
     sheet.current?.snapToIndex(0);
-    if (is3d) return;
-    map.current?.setPitch(0);
+    if (!is3d) map.current?.setPitch(0);
+    if (backTo.current) {
+      const to = backTo.current;
+      backTo.current = null;
+      router.navigate(to as '/home');
+    }
   }, [is3d, startDraft]);
 
   const changeLens = (l: Lens) => {
@@ -324,6 +377,20 @@ export default function MapScreen() {
     if (f) map.current?.flyTo(f.coord, { zoom: Math.max(zoom, HOME_ZOOM), pitch: is3d ? 55 : 0 });
   };
 
+  // Tap the Map tab while you're on the map: back to where you are (Robert, Oct 22, 2026).
+  const navigation = useNavigation();
+  const locateRef = useRef(locate);
+  useEffect(() => {
+    locateRef.current = locate;
+  });
+  useEffect(
+    () =>
+      navigation.addListener('tabPress' as never, () => {
+        if (navigation.isFocused()) void locateRef.current();
+      }),
+    [navigation],
+  );
+
   const askable = loc.status === 'undetermined' || (loc.status === 'denied' && loc.canAskAgain);
   const needsIt = !snoozed && (loc.status === 'undetermined' || loc.status === 'denied');
   const locCard: 'ask' | 'off' | null = offCard ? 'off' : askCard ? 'ask' : needsIt ? (askable ? 'ask' : 'off') : null;
@@ -332,7 +399,7 @@ export default function MapScreen() {
   const hoodCount = items.filter((i) => i.role !== 'context' && scope.has(i.place.neighborhoodId)).length;
   const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : hoodCount === 1 ? 'place' : 'places';
 
-  const mode = draft ? 'add' : selectedId ? 'place' : paywall ? 'plus' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : openBubble ? 'bubble' : 'lens';
+  const mode = draft ? 'add' : preview ? 'preview' : selectedId ? 'place' : paywall ? 'plus' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : openBubble ? 'bubble' : 'lens';
 
   // Your places in view right now (what the pulled-up sheet lists).
   const inView = useMemo(() => {
@@ -345,10 +412,21 @@ export default function MapScreen() {
 
   // Anything opened in the sheet (a place, your list, Ask, a search) raises it to fit; at
   // rest it's only the search field.
+  const sheetAt = useRef(0);
   useEffect(() => {
-    if (mode !== 'lens' && mode !== 'search' && sheetIndex === 0) sheet.current?.snapToIndex(1);
+    sheetAt.current = sheetIndex;
+  }, [sheetIndex]);
+  useEffect(() => {
+    if (mode === 'lens' || mode === 'search') return;
+    const raise = () => {
+      if (sheetAt.current === 0) sheet.current?.snapToIndex(1);
+    };
+    raise();
+    // The first time the map mounts (a place opened from Home), the sheet isn't laid out yet
+    // and ignores the first ask: ask again once it is.
+    const again = setTimeout(raise, 350);
+    return () => clearTimeout(again);
     // Only when what's open changes, not when you drag the sheet.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
   // The assistant's picks as named dots on the map (matched to your places when they're yours).
   const askGhosts = useMemo(
@@ -408,14 +486,14 @@ export default function MapScreen() {
   // What the open sheet's X does; the left-edge swipe does the same (SwipeBack).
   // Searching goes back to the map; a friend's map (or the NYC or friends view) goes back to yours.
   const canGoBack =
-    mode === 'add' || mode === 'place' || mode === 'plus' || mode === 'ask' || mode === 'list' || mode === 'bubble' || mode === 'search' || (mode === 'lens' && lens.kind !== 'me');
+    mode === 'add' || mode === 'preview' || mode === 'place' || mode === 'plus' || mode === 'ask' || mode === 'list' || mode === 'bubble' || mode === 'search' || (mode === 'lens' && lens.kind !== 'me');
   const goBack = () => {
     if (mode === 'search') {
       Keyboard.dismiss();
       setQuery('');
       sheet.current?.snapToIndex(0);
     } else if (mode === 'lens') changeLens({ kind: 'me' });
-    else if (mode === 'add' || mode === 'place') closeCard();
+    else if (mode === 'add' || mode === 'preview' || mode === 'place') closeCard();
     else if (mode === 'plus') closePaywall();
     else if (mode === 'ask') closeAsk();
     else if (mode === 'list') closeList();
@@ -449,17 +527,35 @@ export default function MapScreen() {
   const bothCount = person ? items.filter((i) => i.role === 'both').length : 0;
   const title = person
     ? { name: `${person.name}’s map`, sub: `${count(theirCount, 'place')} · ${bothCount} you’ve both been`, onClose: () => changeLens({ kind: 'me' }), closeLabel: 'Back to your map' }
-    : { name: scope.name, sub: hoodCount > 0 ? `${hoodCount} ${noun}` : scope.borough };
+    : lens.kind === 'picks'
+      ? { name: 'Friends’ picks', sub: `${count(picks.length, 'place')} friends loved`, onClose: () => changeLens({ kind: 'me' }), closeLabel: 'Back to your map' }
+      : { name: scope.name, sub: hoodCount > 0 ? `${hoodCount} ${noun}` : scope.borough };
+
+  // Friends' picks: the map shows what friends loved that you haven't been to, the nearest few
+  // in view, and the sheet lists them nearest first.
+  const showPicks = () => {
+    Keyboard.dismiss();
+    setQuery('');
+    setListFrom(null);
+    setOpenBubble(null);
+    changeLens({ kind: 'picks' });
+    sheet.current?.snapToIndex(1);
+    const near = friendsPicks(meId, visits, places, cameraCenter.current).slice(0, 6).map((pk) => pk.place.coord);
+    if (near.length) map.current?.fitTo(near, { bottomInset: Math.round(screen.height * 0.52) });
+  };
 
   // Arriving from Home or Friends: open a place, lay a friend's map over yours, open your
   // list, ask, or fly to a neighborhood.
   useMapRequests((r) => {
     if (r.person) showPerson(r.person, !r.place);
-    if (r.place) select(r.place);
-    else if (r.list) {
+    if (r.place) {
+      select(r.place);
+      if (r.back) backTo.current = '/home';
+    } else if (r.list) {
       setListFrom(cameraCenter.current);
       sheet.current?.snapToIndex(1);
     } else if (r.ask) openAsk(typeof r.ask === 'string' ? r.ask : undefined);
+    else if (r.add) onLongPress(r.add);
     else if (r.hood) {
       const n = neighborhoodById(r.hood);
       if (n) map.current?.flyTo(n.center, { zoom: BUBBLE_ZOOM + 0.6, offsetY: peek / 2 - 40 });
@@ -475,13 +571,15 @@ export default function MapScreen() {
         draftPin={draftShown}
         // Places already on your map have their own marker; don't name them twice.
         ghosts={
-          draft
+          preview
+            ? [preview]
+            : draft
             ? (nearby ?? []).filter((g) => !g.placeId || !visits.some((v) => v.userId === meId && v.placeId === g.placeId))
             : mode === 'ask'
               ? askGhosts
               : []
         }
-        pickedGhostId={picked?.id ?? null}
+        pickedGhostId={preview?.id ?? picked?.id ?? null}
         onPressGhost={(poi) => {
           if (draft) return pick(picked?.id === poi.id ? null : poi);
           // An assistant pick: open it if it's yours, otherwise start adding it.
@@ -505,9 +603,13 @@ export default function MapScreen() {
 
       <TopFade />
       <NeighborhoodTitle {...title} />
+      {lens.kind === 'me' && mode === 'lens' && sheetIndex === 0 && picks.length > 0 && (
+        <PicksChip count={picks.length} faces={pickFaces} onPress={showPicks} />
+      )}
       {/* Drop a pin where you're standing; press-and-hold anywhere does the same at your finger. */}
-      {showGuide && sheetIndex === 0 && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
-      {showHold && !showGuide && sheetIndex === 0 && !draft && !selectedId && !locCard && <HoldHint bottom={peek + 12} onDone={holdDone} />}
+      {/* Only on your own map: arriving on a friend's map (an invite) or Friends' picks, let them look first. */}
+      {showGuide && lens.kind === 'me' && sheetIndex === 0 && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
+      {showHold && !showGuide && lens.kind === 'me' && sheetIndex === 0 && !draft && !selectedId && !locCard && <HoldHint bottom={peek + 12} onDone={holdDone} />}
       {sheetIndex === 0 && !draft && !selectedId && locCard && (
         <LocationCard
           variant={locCard}
@@ -564,7 +666,13 @@ export default function MapScreen() {
                 placeholder="Search"
                 placeholderTextColor={p.ink3}
                 style={[styles.searchInput, { color: p.ink }]}
-                onFocus={() => sheet.current?.snapToIndex(2)}
+                onFocus={() => {
+                  setSearching(true);
+                  sheet.current?.snapToIndex(2);
+                }}
+                // A beat later, so tapping a starter lands first.
+                onBlur={() => setTimeout(() => setSearching(false), 200)}
+                onSubmitEditing={() => rememberSearch(query)}
                 returnKeyType="search"
               />
               {query.length > 0 && (
@@ -573,6 +681,14 @@ export default function MapScreen() {
                 </Pressable>
               )}
             </View>
+            {searching && !query && mode === 'lens' && (
+              <SearchStarters
+                onPick={(q) => {
+                  setSearchFrom(cameraCenter.current);
+                  setQuery(q);
+                }}
+              />
+            )}
           </View>
         )}
         <BottomSheetScrollView contentContainerStyle={{ paddingBottom: mode === 'add' ? 120 : 40 }} keyboardShouldPersistTaps="handled">
@@ -600,9 +716,47 @@ export default function MapScreen() {
               }}
             />
           )}
+          {mode === 'preview' && preview && (
+            <PlacePreview
+              key={preview.id}
+              poi={preview}
+              onClose={closeCard}
+              onPinned={(id) => {
+                setPreview(null);
+                setLens({ kind: 'me' });
+                setSelectedId(id);
+                sheet.current?.snapToIndex(1);
+              }}
+            />
+          )}
           {mode === 'place' && selectedId && <PlaceCard key={selectedId} s={s} placeId={selectedId} onClose={closeCard} />}
+          {/* A pasted link (a TikTok, an Instagram post, a maps link): save the place it's about
+              (app/save.tsx). Works until the share sheet's "Save to Pinky" ships. */}
+          {mode === 'search' && /https?:\/\//i.test(query) && (
+            <Pressable
+              onPress={() => {
+                Keyboard.dismiss();
+                const text = query.trim();
+                setQuery('');
+                router.push({ pathname: '/save', params: { text } });
+              }}
+              style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}
+              accessibilityRole="button"
+            >
+              <Icon name="bookmark-plus-outline" size={19} color={p.ink} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.askRowText, { color: p.ink }]}>Save from this link</Text>
+                <Text style={[styles.askRowQuery, { color: p.ink2 }]} numberOfLines={1}>
+                  {(() => {
+                    const src = sourceOf(query.match(/https?:\/\/\S+/i)?.[0]);
+                    return src === 'web' || src === 'text' ? 'Find the place it’s about' : `The place from ${sourceLabel(src)}`;
+                  })()}
+                </Text>
+              </View>
+            </Pressable>
+          )}
           {/* A request, not a name: offer to plan it (Pinky+). */}
-          {PLUS_ON && mode === 'search' && looksLikeQuestion(query) && (
+          {PLUS_ON && mode === 'search' && looksLikeQuestion(query) && !/https?:\/\//i.test(query) && (
             <Pressable onPress={() => openAsk(query)} style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}>
               <Icon name="creation" size={19} color={p.ink} />
               <View style={{ flex: 1 }}>
@@ -672,18 +826,26 @@ export default function MapScreen() {
               s={s}
               query={query}
               near={searchFrom}
+              me={loc.status === 'granted' ? loc.here : null}
               onSelect={(id) => {
+                rememberSearch(query);
                 setQuery('');
                 select(id);
               }}
               onSelectPerson={(id) => showPerson(id)}
+              onChangeQuery={setQuery}
               onPickCity={(poi) => {
-                // A place from the city search: open the add sheet with it already picked.
                 Keyboard.dismiss();
                 setQuery('');
+                // Already on your map (or a friend's) under another spelling: open that card.
+                const mine = new Set(visits.filter((v) => v.userId === meId).map((v) => v.placeId));
+                const known = [...places.values()].filter((pl) => samePlace(pl, poi)).sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)));
+                if (known[0]) return select(known[0].id);
+                // New to you: a card like the place card, with "Been?" and "Add to your list".
+                tookOver.current = true;
                 setSelectedId(null);
-                startDraft(poi.coord, { ...poi, distanceM: 0 });
-                setSession((n) => n + 1);
+                startDraft(null);
+                setPreview({ ...poi, distanceM: 0 });
                 sheet.current?.snapToIndex(1);
                 map.current?.flyTo(poi.coord, { zoom: 17.2, offsetY: halfOffset });
               }}
@@ -722,6 +884,7 @@ export default function MapScreen() {
           )}
           {mode === 'lens' && lens.kind === 'friends' && <FriendsPanel s={s} items={items} onSelect={select} />}
           {mode === 'lens' && lens.kind === 'nyc' && <NycPanel items={items} neighborhoodId={hoodId} onSelect={select} />}
+          {mode === 'lens' && lens.kind === 'picks' && <PicksPanel s={s} picks={picks} onSelect={select} />}
           {mode === 'lens' && person && <PersonPanel s={s} person={person} items={items} onSelect={select} onFitShared={fitShared} />}
         </BottomSheetScrollView>
       </BottomSheet>

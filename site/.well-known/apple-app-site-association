@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["L99SY4NPKT.com.robertcarrington.places"],
+        "components": [
+          { "/": "/i", "comment": "An invite link" },
+          { "/": "/i/", "comment": "An invite link" }
+        ]
+      }
+    ]
+  }
+}

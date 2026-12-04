@@ -1,5 +1,6 @@
 // Your list: everything you've saved to try. Check one off by scoring it, right in
-// the row; it joins your map and moves down to "Checked off".
+// the row; it joins your map and moves down to "Checked off". "Open now" keeps only the
+// places open this minute (hours from OpenStreetMap, in the city's time), each with until when.
 import * as Haptics from 'expo-haptics';
 import { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
@@ -7,10 +8,14 @@ import { Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-na
 import { Text } from '@/components/Text';
 import { CategoryGlyph, Icon } from '@/components/Glyph';
 import { ScoreRow } from '@/components/ScoreRow';
+import { usePlaceDetails } from '@/data/details';
 import { api, type State } from '@/data/store';
 import { disableAutopin, enableAutopin, isAutopinOn } from '@/features/autopin/autopin';
+import { removeWithUndo } from '@/features/undo/UndoBar';
 import { shortDate } from '@/lib/dates';
+import { CITY } from '@/lib/city';
 import { heat } from '@/lib/heat';
+import { openNowLabel, whenIn } from '@/lib/hours';
 import { formatScore } from '@/lib/score';
 import { formatMiles, listView, type ListEntry, type ListSort } from '@/lib/list';
 import { neighborhoodById } from '@/lib/neighborhoods';
@@ -42,6 +47,11 @@ export function ListPanel({ s, from, onSelect, onClose }: Props) {
     () => listView({ meId: s.meId, visits: s.visits, places: s.places, sort, from }),
     [s.meId, s.visits, s.places, sort, from],
   );
+  const [openOnly, setOpenOnly] = useState(false);
+  const details = usePlaceDetails(toTry.map((e) => ({ key: e.place.id, name: e.place.name, coord: e.place.coord, category: e.place.category })));
+  const now = whenIn(new Date(), CITY.timeZone);
+  const openLabel = (id: string) => openNowLabel(details.get(id)?.hours, now);
+  const shown = openOnly ? toTry.filter((e) => openLabel(e.place.id)) : toTry;
 
   const checkOff = (placeId: string, score: number | null) => {
     if (score === null) return;
@@ -76,6 +86,15 @@ export function ListPanel({ s, from, onSelect, onClose }: Props) {
             <Text style={[styles.sortText, { color: sort === k ? p.bg : p.ink }]}>{k === 'nearest' ? 'Nearest' : 'Recently added'}</Text>
           </Pressable>
         ))}
+        <Pressable
+          onPress={() => setOpenOnly((o) => !o)}
+          style={[styles.sort, styles.openChip, { backgroundColor: openOnly ? p.ink : p.fill }]}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: openOnly }}
+        >
+          <Icon name="clock-outline" size={15} color={openOnly ? p.bg : p.ink} />
+          <Text style={[styles.sortText, { color: openOnly ? p.bg : p.ink }]}>Open now</Text>
+        </Pressable>
       </View>
 
       <View style={[styles.auto, { backgroundColor: p.fill, borderColor: p.hairline }]}>
@@ -105,16 +124,19 @@ export function ListPanel({ s, from, onSelect, onClose }: Props) {
       </View>
 
       {toTry.length === 0 && (
-        <Empty>Nothing to try yet. When you add a place, tap “Not yet”, or tap “Want to go” on a friend’s place.</Empty>
+        <Empty>Nothing to try yet. Tap Add to your list on any place, or on one a friend loves.</Empty>
       )}
-      {toTry.map((e) => (
+      {openOnly && toTry.length > 0 && shown.length === 0 && (
+        <Empty>Nothing on your list is open right now, as far as we know. Hours come from OpenStreetMap, so some places have none.</Empty>
+      )}
+      {shown.map((e) => (
         <View key={e.place.id}>
-          <Row entry={e} onSelect={onSelect} checked={false} onCheck={() => setChecking(checking === e.place.id ? null : e.place.id)} />
+          <Row entry={e} onSelect={onSelect} checked={false} open={openOnly ? openLabel(e.place.id) : null} onCheck={() => setChecking(checking === e.place.id ? null : e.place.id)} />
           {checking === e.place.id && (
             <View style={[styles.checkIn, { backgroundColor: p.fill, borderColor: p.hairline }]}>
               <Text style={[styles.checkInTitle, { color: p.ink }]}>You went! How was it?</Text>
               <ScoreRow value={undefined} compact onCommit={(v) => checkOff(e.place.id, v)} />
-              <Pressable onPress={() => api.removePlace(e.place.id)} hitSlop={8} style={{ alignSelf: 'flex-start' }}>
+              <Pressable onPress={() => removeWithUndo(e.place.id, e.place.name)} hitSlop={8} style={{ alignSelf: 'flex-start' }}>
                 <Text style={[styles.remove, { color: p.ink2 }]}>Remove from list</Text>
               </Pressable>
             </View>
@@ -130,11 +152,12 @@ export function ListPanel({ s, from, onSelect, onClose }: Props) {
   );
 }
 
-function Row({ entry, checked, onSelect, onCheck }: { entry: ListEntry; checked: boolean; onSelect: (id: string) => void; onCheck?: () => void }) {
+function Row({ entry, checked, open, onSelect, onCheck }: { entry: ListEntry; checked: boolean; open?: string | null; onSelect: (id: string) => void; onCheck?: () => void }) {
   const p = usePalette();
   const { place, visit, distanceM } = entry;
   const h = visit.score !== null ? heat(visit.score) : null;
   const meta = [
+    open ?? null,
     neighborhoodById(place.neighborhoodId)?.name,
     !checked && distanceM !== null ? formatMiles(distanceM) : null,
     checked && visit.checkedOffOn ? `checked off ${shortDate(visit.checkedOffOn)}` : visit.listedOn ? `added ${shortDate(visit.listedOn)}` : null,
@@ -192,6 +215,7 @@ const styles = StyleSheet.create({
   sorts: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 14, marginBottom: 6 },
   sort: { height: 32, paddingHorizontal: 14, borderRadius: radius.pill, justifyContent: 'center' },
   sortText: { fontSize: 13.5, fontWeight: '600' },
+  openChip: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 'auto' },
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 12, minHeight: 56 },
   box: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
