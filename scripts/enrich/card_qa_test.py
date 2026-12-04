@@ -135,7 +135,7 @@ class Cards(unittest.TestCase):
         c = build_card(summ(menu_url="https://www.viacarota.com/"), EMPTY)
         self.assertNotIn("menu", c)
         c = build_card(summ(menu_url="https://www.viacarota.com/menu"), EMPTY)
-        self.assertEqual(c["menu"], "https://www.viacarota.com/menu")
+        self.assertEqual(c["menu"], {"url": "https://www.viacarota.com/menu", "host": "viacarota.com"})
 
     def test_booking_id_only(self):
         c = build_card(summ(booking_url={"url": None, "provider": "resy", "id": "123"}), EMPTY)
@@ -154,8 +154,10 @@ class Cards(unittest.TestCase):
                   "grade": "A", "month": "2025-10", "credit": "NYC Health"}]
         c = build_card(summ(facts=facts), EMPTY)
         self.assertEqual([f["text"] for f in c["good_to_know"]], ["Beer, wine and spirits", "Tables outside on the sidewalk"])
-        self.assertEqual(c["small_print"]["health"]["grade"], "A")
-        self.assertEqual(c["small_print"]["sources"], ["NY State Liquor Authority", "Dining Out NYC", "NYC Health"])
+        self.assertEqual(c["health"]["grade"], "A")
+        self.assertEqual(c["small_print"], [{"label": "Health inspection: A, Oct 2025", "source": "NYC Health"},
+                                            {"label": "drinks", "source": "NY State Liquor Authority"},
+                                            {"label": "outdoor tables", "source": "Dining Out NYC"}])
 
     def test_instagram_from_wikidata(self):
         c = build_card(summ(name="El Museo del Barrio", instagram="elmuseo", sources={"instagram": "wikidata"}), EMPTY)
@@ -171,7 +173,8 @@ class Cards(unittest.TestCase):
         old = "In a 1901 building in the Gansevoort Market Historic District, designed by Trowbridge & Livingston"
         new = "In a building from around 2007 in the South Village Historic District"
         c = build_card(summ(facts=[{"text": old, "source": "lpc"}, {"text": new, "source": "lpc"}]), EMPTY)
-        self.assertEqual([f["text"] for f in c["good_to_know"]], [old])
+        # the architect goes: the sentence is past one short line
+        self.assertEqual([f["text"] for f in c["good_to_know"]], ["In a 1901 building in the Gansevoort Market Historic District"])
 
     def test_quote_shared_or_seo(self):
         q = {"text": "Classic American comfort food and late-night drinks in the heart of Greenwich Village.", "credit": "x"}

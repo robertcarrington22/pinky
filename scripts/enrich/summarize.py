@@ -51,7 +51,9 @@ CITY = {"name": "New York", "state": "NY",
         "words": set("new york nyc ny manhattan brooklyn queens bronx staten island".split()),
         # how the card's small print names the city's own sources
         "source_names": {"dohmh": "NYC Health", "sla": "NY State Liquor Authority", "lpc": "NYC Landmarks",
-                         "dining_out": "Dining Out NYC", "nyc_parks": "NYC Parks"}}
+                         "dining_out": "Dining Out NYC", "nyc_parks": "NYC Parks"},
+        # the app's neighborhood shapes (app/src/lib), for the card's "Italian · West Village" line
+        "neighborhoods_file": "neighborhoods.data.ts"}
 STATES = {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
           "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia", "FL": "Florida", "GA": "Georgia",
           "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas",
