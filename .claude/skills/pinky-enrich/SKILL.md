@@ -34,6 +34,8 @@ Every stage is resumable: `fetch_log` marks done work, and a rerun continues whe
 | Place photos: reject menus, prep and people, sort room / food / drink / product, cover + strip of at most 5, logos (art / badge) as a cover fallback (tests: `python -m unittest photos_test`); cover order is `COVER_ORDER` in `summarize.py` | `photos.py` |
 | Best value per field → `place_summary`, CSV/JSONL, closed candidates, coverage | `summarize.py` |
 | Card QA: summary → exactly what the card shows, remove-only checks, report by rule (tests: `python -m unittest card_qa_test`; reviewer: `.claude/agents/card-qa.md`) | `card_qa.py` |
+| Card display fields in the app's `PlaceSummary` shape (kind line with neighborhood, hours pattern, cover kind and credit, menu pick, provider names, calm quote, small print); pure formatting, never adds a fact (tests: `display_test`) | `display.py` |
+| What the web stage may fetch: redirects to platforms or logins refused, subpages on the never-fetch list skipped (tests: `web_test`) | `web.py` |
 | Upload card fields to `public.poi_details` (needs Robert's OK) | `upload_details.py` + `supabase/migrations/20261203000070_poi_details.sql` |
 
 Data: `scripts/enrich/out/enrich.sqlite` (gitignored) and the raw store `C:\Users\rober\pinky-enrich\raw.sqlite` (zlib bodies of every page, PDF and cover; env `PINKY_RAW_DB`).
@@ -48,6 +50,7 @@ Throughput is about workers ÷ seconds per site. A site is robots + home + up to
 
 - **Sources:** NYC Open Data, Wikidata, Wikipedia and Commons (credited), OSM (ODbL), and the venue's **own** site. **Never** fetch Google, Yelp, Instagram, TikTok, Facebook, Resy, OpenTable, Tock or other platforms (`NO_FETCH`; links and IDs only). Never get around blocks, logins or CAPTCHAs.
 - **Politeness:** robots.txt obeyed; one request at a time per venue host, ≥ 1 s apart; honest user agent; no login, cart or account pages.
+- **Redirects and links count too:** a venue site that redirects to Facebook, Instagram, Google, Resy… is not followed (`_NoBadRedirect`), and every subpage passes `_fetchable()`. After a run, check the raw store for platform hosts (Dec 4: 18 pages had slipped through before this fix).
 - **Not the venue's own site:** generated directory pages (edan.io and look-alikes, NetWaiter…) are in `NO_FETCH`; Google Maps photos (`MAPS_PHOTO`) are never fetched; a redirect to cujo.io is the home ISP's security filter (`isp_blocked`), not the site.
 - **Venue content:** a venue's own photos and wording may be stored and shown (credited, tap through, removed on request). This is Robert's Dec 3 call, and it never extends to platforms.
 - **No personal data about individuals** in extracted fields, and no photos of people (faces): `photos.py` drops them.
