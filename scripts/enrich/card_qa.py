@@ -247,14 +247,49 @@ def _light(hexcolor: str | None) -> bool | None:
     return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6
 
 
-def picture_problem(j: dict, name: str) -> str | None:
+# A site's promo graphics: text on a picture ("Holiday-Cards-2-Banner-1800x800.jpg" at Clic, Dec 4).
+# Not "header" or "slider" (often the site's best room or plate photo), nor "ad"/"sale" (hash
+# fragments and product names); audited Dec 4 on 134k cards: about 750 photos.
+BANNER = re.compile(r"(?<![a-z])(banners?|promos?|flyers?|posters?)(?![a-z])")
+# Another company's logo used as the venue's (an App Store badge, a press logo, the POS maker's):
+# audited Dec 4, ~200 covers. Not "clover" (Clover Hospitality is a restaurant group), "square",
+# "slice" or "toast" alone (logo-square.jpg, newyorker-slice.jpg).
+THIRD_PARTY_LOGO = re.compile(
+    r"(?<![a-z])(b-?corp|app-?store|google-?play|play-?store|uber-?eats|door-?dash|grub-?hub|seamless|postmates|"
+    r"yelp|trip-?advisor|open-?table|zagat|michelin|eater|infatuation|time-?out|new-?york-?times|nyt|new-?yorker|"
+    r"bon-?app[eé]tit|allure|vogue|forbes|miami-?herald|food-?network|white-?claw|visa|mastercard|paypal|venmo|"
+    r"klarna|afterpay|toast-?logo|bbb|better-?business|wedding-?wire|the-?knot|houzz)s?(?![a-z])")
+
+
+def picture_problem(j: dict, name: str, site: str = "") -> str | None:
     """What the file name says the picture is, when it isn't the place."""
     f = fname(j.get("url"))
+    words = re.sub(r"[_+\s]", "-", f)
+    role = str(j.get("role") or "")
     if AI_IMAGE.search(f):
         return "an AI-generated picture (file name)"
     if PERSON_IMAGE.search(f) and not any(w in name.lower() for w in ("portrait", "headshot", "selfie")):
         return "a picture of a person (file name)"
+    if role != "commons" and not role.startswith("logo") and BANNER.search(words):
+        return "a banner or promo graphic (file name)"
+    m = THIRD_PARTY_LOGO.search(words) if role.startswith("logo") else None
+    if m:
+        brand = m.group(1).replace("-", "")
+        if brand not in re.sub(r"[^a-z]", "", (name + site).lower()):
+            return "another company's logo (file name)"
     return None
+
+
+SHOPIFY_WIDTH = re.compile(r"\{width\}|%7Bwidth%7D", re.I)
+
+
+def fill_width(u: str | None) -> str | None:
+    """Shopify image addresses copied from a page's script before it fills in the size
+    ("..._{width}x.jpg", By Mara, Dec 4): the size the page would ask for. Any other host's
+    template stays as it is and fails image_problem."""
+    if u and SHOPIFY_WIDTH.search(u) and ("/cdn/shop/" in u or "cdn.shopify.com" in u):
+        return SHOPIFY_WIDTH.sub("1200", u)
+    return u
 
 
 def white_logo_on_light(j: dict) -> bool:
@@ -318,6 +353,29 @@ def hours_problem(h: dict, src: str | None) -> str | None:
     return None
 
 
+def _opens(day: list) -> int | None:
+    return int(day[0][0][:2]) * 60 + int(day[0][0][3:]) if day else None
+
+
+def early_bar_problem(s: dict) -> str | None:
+    """A bar whose OSM hours open in the morning while its own pages say 4+ hours later, on 2+ days:
+    a café's or a former tenant's hours (Orient Express, Dec 4: OSM 7 AM, its site 5 PM). A bar
+    that really opens early (Irish Haven, Bar Pisellino at 8) has no page saying otherwise."""
+    t = s.get("hours_site_text") or {}
+    h = s.get("hours") or {}
+    if (s.get("sources") or {}).get("hours") != "osm" or not t:
+        return None
+    days = [d for d in DAYS if _opens(h.get(d)) is not None and _opens(t.get(d)) is not None
+            and _opens(h[d]) < 11 * 60 and _opens(t[d]) - _opens(h[d]) >= 4 * 60]
+    return "a bar's morning opening its own site doesn't list" if len(days) >= 2 else None
+
+
+DELIVERY_STORE = re.compile(r"(doordash\.com/store/|ubereats\.com/.*store/|grubhub\.com/restaurant/|seamless\.com/menu/|"
+                            r"postmates\.com/store/|trycaviar\.com/)", re.I)
+MENU_IMAGE = re.compile(r"\.(jpe?g|png|webp|gif|avif|heic)$", re.I)
+CATERING = re.compile(r"cater", re.I)
+
+
 def image_problem(u: str | None) -> str | None:
     if not u:
         return "no url"
@@ -325,6 +383,8 @@ def image_problem(u: str | None) -> str | None:
         return "not https (iOS won't load it)"
     if re.search(r"\.svg(\?|$)", u, re.I):
         return "SVG (the app's image view can't draw it)"
+    if re.search(r"[{}]|%7b|%7d", u, re.I):
+        return "an unfilled template address (won't load)"
     return None
 
 
@@ -396,7 +456,7 @@ def build_card(s: dict, ctx: dict) -> dict:
 
     # ---- hours
     if s.get("hours"):
-        why = hours_problem(s["hours"], src.get("hours"))
+        why = hours_problem(s["hours"], src.get("hours")) or (early_bar_problem(s) if cat == "bar" else None)
         if why:
             drop("hours", why, json.dumps(s["hours"])[:120])
         else:
@@ -416,6 +476,10 @@ def build_card(s: dict, ctx: dict) -> dict:
             drop("order", "no link", o)
         elif display.RESERVATION_PATH.search(urlsplit(o["url"]).path + "/"):
             drop("order", "a reservations page, not ordering", o["url"])
+        elif DELIVERY_STORE.search(o["url"]) and ctx.get("order_spots", {}).get(o["url"], 0) >= 2:
+            # one store page on a chain's site, shown at every branch (Burger Village, Dec 4:
+            # the Hicksville DoorDash store on the Tribeca card)
+            drop("order", "one delivery store's page on places at different spots", o["url"])
         else:
             links["order"] = {"url": clean_url(o["url"]), "provider": o.get("provider")}
     # the menu: one best link for the row (dinner, then a menu page, then a PDF), the rest kept as menu.urls
@@ -434,8 +498,15 @@ def build_card(s: dict, ctx: dict) -> dict:
             drop("menu", "the home page, not a menu", mu)
         elif "website" not in card and host_of(mu).removeprefix("www.") == host_of(s.get("website") or "").removeprefix("www."):
             drop("menu", "on a site that failed its check", mu)
+        elif MENU_IMAGE.search(urlsplit(mu).path):
+            drop("menu", "a single image, not a menu", mu)  # Lion Dance: one drink photo
         elif mu not in menus:
             menus.append(mu)
+    if menus and all(CATERING.search(urlsplit(m).path) for m in menus):
+        # the catering menu alone isn't the menu you order from at the table (Burger Village, Dec 4)
+        for m in menus:
+            drop("menu", "a catering menu only", m)
+        menus = []
     if menus:
         links["menu"] = sorted(menus, key=display.menu_rank)[0]
     seen = set()
@@ -457,9 +528,11 @@ def build_card(s: dict, ctx: dict) -> dict:
     card.update(links)
 
     # ---- cover and photos
+    site_host = host_of(s.get("website") or "")
     cover = s.get("cover")
     if cover:
-        why = image_problem(cover.get("url")) or picture_problem(cover, name) or shared_image(cover, ctx)
+        cover = dict(cover, url=fill_width(cover.get("url")))
+        why = image_problem(cover.get("url")) or picture_problem(cover, name, site_host) or shared_image(cover, ctx)
         if not why and white_logo_on_light(cover):
             why = "a white logo on a light ground (invisible)"
         if why:
@@ -480,11 +553,12 @@ def build_card(s: dict, ctx: dict) -> dict:
             card["cover"] = c
     strip, keys = [], {img_key(card["cover"]["url"])} if card.get("cover") else set()
     for j in s.get("photo_strip") or []:
+        j = dict(j, url=fill_width(j.get("url")))
         why = image_problem(j.get("url"))
         k = img_key(j.get("url") or "")
         if not why and k in keys:
             why = "same photo as the cover or another in the strip"
-        why = why or picture_problem(j, name) or shared_image(j, ctx)
+        why = why or picture_problem(j, name, site_host) or shared_image(j, ctx)
         if why:
             drop("photos", why, j.get("url"))
             continue
@@ -611,7 +685,7 @@ def shared_counts(rows: list[dict]) -> dict:
         site = reg_host(s.get("website") or "") or s["place_id"]
         for j in [s.get("cover")] + list(s.get("photo_strip") or []):
             if j and j.get("url") and j.get("role") != "commons":
-                img[img_key(j["url"])].add(site)
+                img[img_key(fill_width(j["url"]))].add(site)
         if s.get("quote"):
             txt[fold(tidy(s["quote"]["text"]))].add(site)
         if s.get("phone"):
@@ -619,6 +693,18 @@ def shared_counts(rows: list[dict]) -> dict:
     return {"image_hosts": {k: len(v) for k, v in img.items() if len(v) > 1},
             "text_hosts": {k: len(v) for k, v in txt.items() if len(v) > 1},
             "phone_spots": {k: len(v) for k, v in ph.items() if len(v) > 1}}
+
+
+def order_spots(rows: list[dict], where: dict) -> dict:
+    """How many different spots (about 100 m apart) carry each delivery store's page: two directory
+    rows for one shop count once."""
+    spots = defaultdict(set)
+    for s in rows:
+        u = (s.get("order_url") or {}).get("url")
+        if u and DELIVERY_STORE.search(u):
+            la, lo = where.get(s["place_id"]) or (None, None)
+            spots[u].add((round(la, 3), round(lo, 3)) if la is not None and lo is not None else s["place_id"])
+    return {u: len(v) for u, v in spots.items() if len(v) > 1}
 
 
 # ---------------------------------------------------------------------------------------------- run
@@ -632,6 +718,7 @@ def run(args) -> None:
             return
         ctx = shared_counts(rows)
         ctx["where"] = {pid: (lat, lng) for pid, lat, lng in db.execute("select id, lat, lng from places")}
+        ctx["order_spots"] = order_spots(rows, ctx["where"])
         t = now_iso()
         cards = [build_card(s, ctx) for s in rows]
         db.execute("begin immediate")

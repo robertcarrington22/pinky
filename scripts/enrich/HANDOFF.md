@@ -167,6 +167,20 @@ Robert: "an agent to ensure that cards look presentable … wed much rather have
 - **`small_print`:** a list of `{label, source}`. The health inspection comes first ("Health inspection: A, Oct 2025" / "NYC Health"), then one entry per source ("year, price and phone" / "tavernonjane.com"). Short source names are kept ("NY State Liquor Authority", "NYC Landmarks").
 - **`health`:** the health dict.
 
+**Dec 4 rules from Pinky Project's render of 11 tier-3 cards** (each audited on all 134k cards first, tests in `card_qa_test.Dec4`):
+- Shopify image addresses with an unfilled `{width}` (1,362 images, By Mara) get `1200` (`fill_width`); any other `{`/`}` template fails `image_problem`.
+- Photos named banner/promo/flyer/poster are dropped (about 750; Clic's holiday banner). "header" and "slider" stay (often the best photo), and "ad" and "sale" were too noisy.
+- A logo cover that is another company's (App Store, Uber Eats, NYT, Time Out, Toast… about 200) is dropped unless the venue's name or site contains that word.
+- A menu link that is a single image (Lion Dance) is dropped. A catering menu is ranked last, and dropped when it's the only one (164 places, Burger Village).
+- One delivery store's page (DoorDash, Grubhub, Uber Eats, Seamless) on places at 2+ different spots is dropped (Burger Village's Hicksville store on Tribeca). A group page like Magnolia's order.online stays.
+- `kind_line` skips a cuisine with a slash, i.e. the health department's lumps ("Bakery Products/Desserts", "Coffee/Tea", "Jewish/Kosher", about 1,900 cards), and uses the kind.
+- **Bars:** summarize keeps the hours typed on a bar's own pages beside its OSM hours (`hours_site_text`, never shown). QA drops OSM hours that open before 11 AM on 2+ days where the site says 4+ hours later (Orient Express: OSM 7 AM, site 5 PM). The audit ruled out two broader rules. "Any bar before 11" (78 bars) would cut Irish Haven and Bar Pisellino, which really open at 8. "OSM disagrees with page text" (188 places at 4h+) catches page-text slips (brunch, happy hour, am/pm) as often as OSM errors.
+- **Not fixed here:**
+  - **Henry's End** shows DUMBO because the app's `neighborhoods.data.ts` DUMBO shape contains 72 Henry St. That's the app's data, also used by the map.
+  - **Usa Scrubs' cover** is a brand it stocks (Cherokee): file names can't tell a stocked brand from the venue's own logo. That's for the pixel check or a review.
+  - **Zaro's in Newark** and other out-of-city places: keeping them is Robert's open question (about 10k tier-3 places outside the five boroughs).
+  - **Clic is "Clothes":** the directory's category, upstream of the cards.
+
 **hours.py:** an OSM `A || B` rule is now a fallback, so B fills only the days A left unset, and quoted comments are dropped. This fixes Lilia, whose café hours had replaced the restaurant's evenings.
 
 ## Mission widened (Robert via Pinky Project, Dec 3)
@@ -189,7 +203,7 @@ Robert: "an agent to ensure that cards look presentable … wed much rather have
 ## What's next, in order
 
 1. **Michelin** (requested via Pinky Project): `michelin {award: 1|2|3|"bib", url, guide_year, source}`. Check guide.michelin.com's robots.txt first, and tell Pinky Project if it disallows.
-2. **The pixel check** (approved by Robert): compute from the stored bytes first (white logos, banner and promo shapes), then one fetch per candidate photo. Candidates from the agent's review: Hidden Grounds' banner cover, Ioannis' label cover, Sperry's gift-guide tiles, 208 white-named logo badges, ~732 banner/promo file names, BonChon's promo strip, Swallow Cafe's dead cover, Zero Otto Nove's tiny logo, Cull & Pistol's Ocean Wise badge, and Rosemary's photos of another branch's room.
+2. **The pixel check** (approved by Robert): compute from the stored bytes first (white logos, banner and promo shapes), then one fetch per candidate photo. Candidates from the agent's review: Hidden Grounds' banner cover, Ioannis' label cover, Sperry's gift-guide tiles, 208 white-named logo badges, banners whose file name doesn't say so (very wide, text-heavy; the named ones are dropped since Dec 4), stocked brands' logos as covers (Usa Scrubs' Cherokee), BonChon's promo strip, Swallow Cafe's dead cover, Zero Otto Nove's tiny logo, Cull & Pistol's Ocean Wise badge, and Rosemary's photos of another branch's room.
 3. Fix the gate bugs listed under Card QA in `summarize.site_trust`.
 4. A web run to retry the 1,469 timeouts and 313 rate-limited sites (resumable, hours).
 5. Review `out/closed_candidates.csv` with Robert: 172 strong candidates (Dec 4), each with the quoted sentence or signal. Nothing gets re-tiered without his OK.

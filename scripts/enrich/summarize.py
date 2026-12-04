@@ -20,7 +20,7 @@ import zlib
 from collections import Counter, defaultdict
 
 from core import OUT, STOP, Progress, Run, connect, fold, host_of, jdump, log, now_iso
-from hours import parse_ld, parse_osm
+from hours import parse_ld, parse_osm, parse_text
 from photos import _key, basename, image_info, judge, logo_kind, pick, site_pages, theme_color
 from web import CLOSED_TEXT, NO_FETCH, RAW_DB
 
@@ -571,6 +571,14 @@ def summarize_place(db, p: dict, mt: dict[str, list], web: dict | None, commons:
     h = parse_ld(ld) or parse_ld(sub.get("about", {}).get("jsonld")) or parse_ld(sub.get("menu", {}).get("jsonld"))
     put("hours", hours_ok(h) if not shared else None, "web:jsonld")
     put("hours", hours_ok(parse_osm(osm.get("opening_hours"))) if osm else None, "osm")
+    # A bar's OSM hours beside the hours typed on its own pages, for card QA to compare (Orient
+    # Express, Dec 4: OSM "Mo 07:00-15:00, 17:00-01:00", its contact page "Monday 5pm - 12am").
+    # Never shown: hand-typed page hours (lunch, happy hour, am/pm slips) are too loose to stand alone.
+    if src.get("hours") == "osm" and p["category"] == "bar" and trust and trust["ok"]:
+        txt = "\n".join([page_text()] + [v.get("text") or "" for v in sub.values() if isinstance(v, dict)])
+        th = parse_text(txt.replace("�", "-"))  # a dash the site's encoding mangled
+        if th:
+            s["hours_site_text"] = th
 
     # ---- price, cuisine
     pr = as_str(ld.get("priceRange"))

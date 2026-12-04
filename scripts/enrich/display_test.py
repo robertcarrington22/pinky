@@ -45,6 +45,14 @@ class Copy(unittest.TestCase):
     def test_kind_line(self):
         self.assertEqual(display.kind_line({"cuisine": "middle_eastern"}, "West Village"), "Middle Eastern · West Village")
         self.assertEqual(display.kind_line({"kind": "beer_bar"}, None), "Beer bar")
+        # Magnolia Bakery (Dec 4): the health department's lump reads as a form; the kind instead
+        mag = {"cuisine": "Bakery Products/Desserts", "kind": "dessert"}
+        self.assertEqual(display.kind_line(mag, "West Village"), "Dessert · West Village")
+        self.assertEqual(display.kind_line({"cuisine": "Juice, Smoothies, Fruit Salads", "kind": "juice"}, None), "Juice")
+
+    def test_catering_menu_last(self):
+        urls = ["https://www.burgervillage.com/catering/", "https://www.burgervillage.com/menu/"]
+        self.assertEqual(sorted(urls, key=display.menu_rank)[0], "https://www.burgervillage.com/menu/")
 
     def test_neighborhood(self):
         if not display._hoods():

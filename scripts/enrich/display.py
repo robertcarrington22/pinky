@@ -67,8 +67,9 @@ def kind_line(s: dict, hood: str | None) -> str | None:
     if isinstance(cu, list):
         cu = cu[0] if cu else None
     word = None
-    if cu:
-        word = _title(re.split(r"[;,]", str(cu))[0].replace("_", " ").strip()) or None
+    first = re.split(r"[;,]", str(cu))[0] if cu else ""
+    if first and "/" not in first:  # the health department's lumps ("Bakery Products/Desserts",
+        word = _title(first.replace("_", " ").strip()) or None  # "Coffee/Tea") read as a form: the kind instead
     if not word and s.get("kind"):
         k = str(s["kind"]).replace("_", " ").strip()
         word = k[:1].upper() + k[1:].lower()
@@ -135,6 +136,8 @@ RESERVATION_PATH = re.compile(r"/(reservations?|reserve|book(ing)?|waitlist)(/|$
 
 def menu_rank(u: str) -> int:
     low = u.lower()
+    if "cater" in urlsplit(low).path:  # a catering menu only when there's nothing else
+        return 4
     return 0 if "dinner" in low else 1 if "menu" in urlsplit(low).path else 3 if urlsplit(low).path.endswith(".pdf") else 2
 
 

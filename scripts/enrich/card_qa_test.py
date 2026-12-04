@@ -310,5 +310,68 @@ class Pictures(unittest.TestCase):
         self.assertNotIn("cover", build_card(summ(cover={"url": w, "role": "logo_badge", "kind": "badge"}), EMPTY))
 
 
+class Dec4(unittest.TestCase):
+    """The Pinky Project session's render of 11 tier-3 cards (Dec 4)."""
+
+    def test_shopify_width_filled_other_templates_out(self):
+        # By Mara: every photo was ".../XMASSTICKER-ASL-LOVE-BYMARA-333_{width}x.jpg"
+        u = "https://www.bymara.com/cdn/shop/files/XMASSTICKER-ASL-LOVE-BYMARA-333_{width}x.jpg?v=1760990480"
+        c = build_card(summ(name="By Mara", cover={"url": u, "role": "product"}), EMPTY)
+        self.assertEqual(c["cover"]["url"], u.replace("{width}", "1200"))
+        c = build_card(summ(cover={"url": "https://x.com/img/a_%7Bwidth%7Dx.jpg", "role": "food"}), EMPTY)
+        self.assertNotIn("cover", c)
+
+    def test_banner_out_header_and_slider_stay(self):
+        # Clic: the cover was a holiday-card banner
+        u = "https://clic.com/cdn/shop/files/Holiday-Cards-2-Banner-1800x800.jpg?v=1796048600&width=1800"
+        self.assertNotIn("cover", build_card(summ(name="Clic", cover={"url": u, "role": "product"}), EMPTY))
+        self.assertNotIn("cover", build_card(summ(cover={"url": "https://x.com/promo9.jpg", "role": "product"}), EMPTY))
+        # Taïm's slider photo is a plate
+        taim = "https://taimrestaurant.com/img/taim_primary_website_slider_image_plate_1920x770_1.0_120924.jpg"
+        self.assertIn("cover", build_card(summ(cover={"url": taim, "role": "food"}), EMPTY))
+        # a logo named "...-header.png" is a logo, not a banner
+        self.assertIn("cover", build_card(summ(cover={"url": "https://x.com/pine-logo-header.png", "role": "logo_badge"}), EMPTY))
+
+    def test_another_company_logo(self):
+        self.assertNotIn("cover", build_card(summ(name="Il Vino Torchio", cover={"url": "https://x.com/app-store-logo.png", "role": "logo_badge"}), EMPTY))
+        self.assertNotIn("cover", build_card(summ(name="The Up & Up", cover={"url": "https://x.com/the-new-york-times-logo-vert.png", "role": "logo_art"}), EMPTY))
+        # the venue's own name can contain the word
+        self.assertIn("cover", build_card(summ(name="Eater's Pub", website="https://eaterspub.com/",
+                                               cover={"url": "https://eaterspub.com/eater-logo.png", "role": "logo_art"}), EMPTY))
+
+    def test_menu_image_and_catering_only(self):
+        lion = "https://website-cdn.menusifu.com/wp-content/uploads/liondancenyc.com/2024/10/drink-image-1.jpg"
+        self.assertNotIn("menu_url", build_card(summ(menu_url=lion), EMPTY))
+        bv = summ(name="Burger Village", website="https://www.burgervillage.com/", menu_url="https://www.burgervillage.com/catering/")
+        self.assertNotIn("menu_url", build_card(bv, EMPTY))
+        both = summ(menu_url="https://www.burgervillage.com/catering/, https://www.burgervillage.com/menu/")
+        self.assertEqual(build_card(both, EMPTY)["menu_url"], "https://www.burgervillage.com/menu/")
+
+    def test_one_delivery_store_on_many_spots(self):
+        dd = "https://www.doordash.com/store/burger-village-hicksville-171411/56732146/"
+        s = summ(name="Burger Village", order_url={"url": dd, "provider": "doordash"})
+        self.assertNotIn("order", build_card(s, dict(EMPTY, order_spots={dd: 4})))
+        self.assertIn("order", build_card(s, EMPTY))
+        # Magnolia's DoorDash group page (every location) isn't a store page
+        mag = "https://magnoliabakery.order.online/business-group/10014197"
+        s = summ(order_url={"url": mag, "provider": "doordash"})
+        self.assertIn("order", build_card(s, dict(EMPTY, order_spots={mag: 9})))
+
+    def test_bar_morning_hours_its_site_contradicts(self):
+        # Orient Express: OSM "Mo-We 07:00-15:00, 17:00-01:00", its contact page "Monday 5pm - 12am"
+        osm = {d: [["07:00", "15:00"], ["17:00", "01:00"]] for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}
+        site = {d: [["17:00", "24:00"]] for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}
+        s = summ(name="Orient Express Cocktail Bar", category="bar", kind="bar", hours=osm, hours_site_text=site,
+                 sources={"hours": "osm"})
+        self.assertNotIn("hours", build_card(s, EMPTY))
+        # Irish Haven opens at 8 and no page of its own says otherwise
+        s = summ(name="Irish Haven", category="bar", kind="bar", hours={d: [["08:00", "04:00"]] for d in osm},
+                 sources={"hours": "osm"})
+        self.assertIn("hours", build_card(s, EMPTY))
+        # a restaurant's lunch isn't judged by this
+        s = summ(category="food", hours=osm, hours_site_text=site, sources={"hours": "osm"})
+        self.assertIn("hours", build_card(s, EMPTY))
+
+
 if __name__ == "__main__":
     unittest.main()
