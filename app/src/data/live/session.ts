@@ -11,6 +11,7 @@ import { supabase } from './client';
 import { LIVE } from './config';
 import { plus } from '../plus';
 import { photoBytes } from './photoBytes';
+import { registerPush } from './push';
 import { remote } from './remote';
 import { PROFILE_COLUMNS, type ProfileRow, refresh, rememberAvatar, signAvatars, startSync, toPerson } from './sync';
 
@@ -53,6 +54,8 @@ async function settle() {
   }
   set({ status: 'ready' });
   startSync();
+  // Notifications already allowed (data/live/push): keep this phone's token current.
+  void registerPush().catch(() => undefined);
   void plus.refresh();
 }
 

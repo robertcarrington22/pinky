@@ -27,8 +27,6 @@ function chooseSource(): Promise<Source | null> {
 }
 
 export async function pickPhoto({ square = false }: { square?: boolean } = {}): Promise<string | null> {
-  const ratio = square ? 1 : 4 / 5;
-  const max = square ? 640 : 1440;
   let Picker: typeof import('expo-image-picker');
   let Manip: typeof import('expo-image-manipulator');
   let Fs: typeof import('expo-file-system');
@@ -54,10 +52,30 @@ export async function pickPhoto({ square = false }: { square?: boolean } = {}): 
   if (res.canceled || !res.assets[0]) return null;
 
   const asset = res.assets[0];
-  const ctx = Manip.ImageManipulator.manipulate(asset.uri);
-  const crop = asset.width && asset.height ? centerCrop(asset.width, asset.height, ratio) : null;
+  return storePhoto(asset.uri, asset.width, asset.height, { square }, Manip, Fs);
+}
+
+/**
+ * Keep a photo in the app's own folder, cropped to 4:5 (or square) and resized, the way every
+ * photo in Pinky is kept. Re-encoding drops the file's metadata, GPS included. Returns its path
+ * ("photos/x.jpg"). Also used for a photo from your camera roll (features/photos).
+ */
+export async function storePhoto(
+  uri: string,
+  width: number | undefined,
+  height: number | undefined,
+  { square = false }: { square?: boolean } = {},
+  Manip?: typeof import('expo-image-manipulator'),
+  Fs?: typeof import('expo-file-system'),
+): Promise<string> {
+  Manip ??= await import('expo-image-manipulator');
+  Fs ??= await import('expo-file-system');
+  const ratio = square ? 1 : 4 / 5;
+  const max = square ? 640 : 1440;
+  const ctx = Manip.ImageManipulator.manipulate(uri);
+  const crop = width && height ? centerCrop(width, height, ratio) : null;
   if (crop) ctx.crop(crop);
-  if ((crop?.width ?? asset.width ?? 0) > max) ctx.resize({ width: max });
+  if ((crop?.width ?? width ?? 0) > max) ctx.resize({ width: max });
   const image = await ctx.renderAsync();
   const out = await image.saveAsync({ compress: 0.75, format: Manip.SaveFormat.JPEG });
 

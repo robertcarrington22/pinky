@@ -46,7 +46,21 @@ export type RemoveOp = { kind: 'remove'; placeId: string; after?: number };
 /** A place sent to a friend (send_place), and your answer to one sent to you (respond_send). */
 export type SendOp = { kind: 'send'; placeId: string; to: string; message: string | null };
 export type AnswerOp = { kind: 'answer'; id: string; yes: boolean };
-export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp;
+/** Your lists: make or rename one, delete one, and put a place on one or take it off. */
+export type ListOp = { kind: 'list'; id: string; title: string; slug: string };
+export type ListDeleteOp = { kind: 'listDelete'; id: string };
+export type ListItemOp = { kind: 'listItem'; listId: string; placeId: string; add: boolean; position: number };
+/** Plans with friends: make one (with its places), pick the place, delete it. */
+export type PlanOp = { kind: 'plan'; id: string; title: string; slug: string; friendIds: string[]; placeIds: string[] };
+export type PlanChooseOp = { kind: 'planChoose'; id: string; placeId: string };
+export type PlanDeleteOp = { kind: 'planDelete'; id: string };
+/** For everyone (migration *_community.sql): price and good-for on your visit, a photo for everyone, a fix. */
+export type FactsOp = { kind: 'facts'; placeId: string; price: number | null; goodFor: string[] };
+export type PhotoPublicOp = { kind: 'photoPublic'; id: string; on: boolean };
+export type FlagOp = { kind: 'flag'; placeId: string; flag: 'closed' | 'hours' | 'location' };
+export type ReportPhotoOp = { kind: 'reportPhoto'; path: string; reason: string };
+export type UncheckOp = { kind: 'uncheck'; placeId: string; visitCount: number; firstVisitedOn: string | null };
+export type Op = PinOp | VisitOp | ThoughtOp | ShareOp | RemoveOp | SendOp | AnswerOp | ListOp | ListDeleteOp | ListItemOp | PlanOp | PlanChooseOp | PlanDeleteOp | FactsOp | PhotoPublicOp | FlagOp | ReportPhotoOp | UncheckOp;
 
 const KEY = 'pinky.outbox.v1';
 
@@ -158,6 +172,68 @@ async function run(op: Op) {
       check(error);
       return;
     }
+    case 'list': {
+      const { error } = await supabase.from('lists').upsert({ id: op.id, user_id: uid, title: op.title, slug: op.slug, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+      check(error);
+      return;
+    }
+    case 'listDelete': {
+      const { error } = await supabase.from('lists').delete().eq('id', op.id).eq('user_id', uid);
+      check(error);
+      return;
+    }
+    case 'listItem': {
+      const { error } = op.add
+        ? await supabase.from('list_items').upsert({ list_id: op.listId, place_id: op.placeId, position: op.position }, { onConflict: 'list_id,place_id' })
+        : await supabase.from('list_items').delete().eq('list_id', op.listId).eq('place_id', op.placeId);
+      check(error);
+      return;
+    }
+    case 'plan': {
+      const p = await supabase.from('plans').upsert({ id: op.id, user_id: uid, title: op.title, slug: op.slug, friend_ids: op.friendIds }, { onConflict: 'id' });
+      check(p.error);
+      const o = await supabase.from('plan_options').upsert(
+        op.placeIds.map((place_id, position) => ({ plan_id: op.id, place_id, position })),
+        { onConflict: 'plan_id,place_id' },
+      );
+      check(o.error);
+      return;
+    }
+    case 'planChoose': {
+      const { error } = await supabase.from('plans').update({ chosen_place_id: op.placeId }).eq('id', op.id).eq('user_id', uid);
+      check(error);
+      return;
+    }
+    case 'planDelete': {
+      const { error } = await supabase.from('plans').delete().eq('id', op.id).eq('user_id', uid);
+      check(error);
+      return;
+    }
+    case 'uncheck': {
+      const { error } = await supabase.rpc('undo_check_off', { p_place: op.placeId, p_visit_count: op.visitCount, p_first_visited_on: op.firstVisitedOn });
+      check(error);
+      return;
+    }
+    case 'facts': {
+      const { error } = await supabase.rpc('set_visit_facts', { p_place: op.placeId, p_price: op.price, p_good_for: op.goodFor });
+      check(error);
+      return;
+    }
+    case 'photoPublic': {
+      const { error } = await supabase.rpc('set_photo_public', { p_thought: op.id, p_public: op.on });
+      check(error);
+      return;
+    }
+    case 'flag': {
+      const { error } = await supabase.rpc('flag_place', { p_place: op.placeId, p_kind: op.flag });
+      check(error);
+      return;
+    }
+    case 'reportPhoto': {
+      const { error } = await supabase.rpc('report_photo', { p_path: op.path, p_reason: op.reason });
+      check(error);
+      return;
+    }
     case 'remove': {
       const t = await supabase.from('thoughts').delete().eq('user_id', uid).eq('place_id', op.placeId);
       check(t.error);
@@ -218,6 +294,17 @@ export const remote = {
   setThoughtShared: (id: string, shared: boolean) => enqueue({ kind: 'share', id, shared }),
   sendPlace: (op: Omit<SendOp, 'kind'>) => enqueue({ kind: 'send', ...op }),
   respondSend: (id: string, yes: boolean) => enqueue({ kind: 'answer', id, yes }),
+  saveList: (op: Omit<ListOp, 'kind'>) => enqueue({ kind: 'list', ...op }),
+  deleteList: (id: string) => enqueue({ kind: 'listDelete', id }),
+  listItem: (op: Omit<ListItemOp, 'kind'>) => enqueue({ kind: 'listItem', ...op }),
+  savePlan: (op: Omit<PlanOp, 'kind'>) => enqueue({ kind: 'plan', ...op }),
+  choosePlan: (id: string, placeId: string) => enqueue({ kind: 'planChoose', id, placeId }),
+  deletePlan: (id: string) => enqueue({ kind: 'planDelete', id }),
+  setFacts: (placeId: string, price: number | null, goodFor: string[]) => enqueue({ kind: 'facts', placeId, price, goodFor }),
+  setPhotoPublic: (id: string, on: boolean) => enqueue({ kind: 'photoPublic', id, on }),
+  flagPlace: (placeId: string, flag: FlagOp['flag']) => enqueue({ kind: 'flag', placeId, flag }),
+  reportPhoto: (path: string, reason: string) => enqueue({ kind: 'reportPhoto', path, reason }),
+  undoCheckOff: (placeId: string, visitCount: number, firstVisitedOn: string | null) => enqueue({ kind: 'uncheck', placeId, visitCount, firstVisitedOn }),
   /** `holdMs`: wait this long before sending, so `cancelRemove` can still take it back. */
   removePlace: (placeId: string, holdMs = 0) => enqueue({ kind: 'remove', placeId, ...(holdMs ? { after: Date.now() + holdMs } : {}) }),
   /** Undo: drop a removal that hasn't been sent yet. False once it's gone to the server. */

@@ -150,3 +150,15 @@ export function hoursLine(week: Week, at: When): string {
 export function openLate(week: Week, day: number): boolean {
   return week[day].some(([, c]) => c > 23 * 60);
 }
+
+/**
+ * For a list row: "open until 11 PM" or "open 24 hours" when it's open now, else null
+ * (closed, or hours we can't read: those aren't "open now").
+ */
+export function openNowLabel(raw: string | null | undefined, at: When): string | null {
+  const week = parseHours(raw);
+  if (!week) return null;
+  const h = hoursAt(week, at);
+  if (!h.open) return null;
+  return h.until === null ? 'open 24 hours' : `open until ${clock(h.until)}`;
+}

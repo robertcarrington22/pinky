@@ -93,6 +93,14 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "photosPermission": "Pinky looks at where your recent photos were taken to suggest the places you've been. Nothing about your photos is saved, only the places you add.",
+          "savePhotosPermission": false,
+          "isAccessMediaLocationEnabled": true
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Pinky centers the map on you. Your location is never saved; only the places you choose to add.",
@@ -112,6 +120,12 @@
           "cameraPermission": "Take a photo of your meal or the room to keep with your notes. Photos stay private unless you share them.",
           "photosPermission": "Pick a photo from your visit to keep with your notes. Photos stay private unless you share them.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Pinky checks which of your contacts are already on Pinky so you can follow them. Your contacts stay on your phone and are never saved."
         }
       ]
     ],

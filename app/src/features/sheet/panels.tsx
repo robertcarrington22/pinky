@@ -9,6 +9,8 @@ import { PlaceRow } from '@/components/PlaceRow';
 import type { State } from '@/data/store';
 import { monthName, shortDate } from '@/lib/dates';
 import type { MapItem } from '@/lib/lens';
+import { expertLine, whoKnows } from '@/lib/experts';
+import { distanceM } from '@/lib/geo';
 import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { highlight, searchPeople, searchPlaces } from '@/lib/search';
 import { useCitySearch, withoutMine } from '@/data/citySearch';
@@ -414,10 +416,21 @@ function Suggestion({
   );
 }
 
+const BOROUGHS = ['Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'Staten Island'];
+/** "near me": a walk away. */
+const NEAR_ME_M = 1000;
+/** The middle of a borough's neighborhoods, for searching the city there. */
+function centerOf(borough: string): LatLng | null {
+  const hs = NEIGHBORHOODS.filter((h) => h.borough === borough);
+  if (!hs.length) return null;
+  return { latitude: hs.reduce((a, h) => a + h.center.latitude, 0) / hs.length, longitude: hs.reduce((a, h) => a + h.center.longitude, 0) / hs.length };
+}
+
 export function SearchResults({
   s,
   query,
   near,
+  me,
   onSelect,
   onPickCity,
   onSelectPerson,
@@ -426,6 +439,8 @@ export function SearchResults({
   s: State;
   query: string;
   near: LatLng;
+  /** Where you are, when we know: "near me" uses it. */
+  me?: LatLng | null;
   onSelect: Select;
   onPickCity: (poi: Poi) => void;
   /** Open a friend's map over yours. */
@@ -434,10 +449,12 @@ export function SearchResults({
   onChangeQuery?: (q: string) => void;
 }) {
   const friendsList = useMemo(() => s.people.filter((x) => x.id !== s.meId), [s.people, s.meId]);
-  const understood = useMemo(() => parseQuery(query, { hoods: NEIGHBORHOODS, people: friendsList }), [query, friendsList]);
+  // Names of places you know: their words are never spell-corrected ("Raman's" stays a name).
+  const known = useMemo(() => [...s.places.values()].map((pl) => pl.name), [s.places]);
+  const understood = useMemo(() => parseQuery(query, { hoods: NEIGHBORHOODS, people: friendsList, boroughs: BOROUGHS, known }), [query, friendsList, known]);
   // More than a name ("ramen east village sam open late"): filter by what it understood.
   if (isStructured(understood)) {
-    return <UnderstoodResults s={s} raw={query} q={understood} near={near} onSelect={onSelect} onPickCity={onPickCity} onChangeQuery={onChangeQuery} />;
+    return <UnderstoodResults s={s} raw={query} q={understood} near={understood.nearMe && me ? me : near} onSelect={onSelect} onPickCity={onPickCity} onChangeQuery={onChangeQuery} />;
   }
   return <NameResults s={s} query={query} near={near} onSelect={onSelect} onPickCity={onPickCity} onSelectPerson={onSelectPerson} />;
 }
@@ -613,7 +630,15 @@ function UnderstoodResults({
 
   const text = q.text.toLowerCase();
   const myWords = (placeId: string) => s.thoughts.filter((t) => t.userId === s.meId && t.placeId === placeId).map((t) => t.body.toLowerCase()).join(' ');
-  const inHood = (pl: Place) => !q.hood || pl.neighborhoodId === q.hood.id || neighborhoodById(pl.neighborhoodId)?.area === q.hood.name;
+  const inHood = (pl: Place) =>
+    (!q.hood || pl.neighborhoodId === q.hood.id || neighborhoodById(pl.neighborhoodId)?.area === q.hood.name) &&
+    (!q.borough || neighborhoodById(pl.neighborhoodId)?.borough === q.borough) &&
+    (!q.nearMe || distanceM(near, pl.coord) <= NEAR_ME_M);
+  /** Facts asked for ("outdoor", "takeout", "vegan"): only places OpenStreetMap says have them. */
+  const hasFeatures = (d?: { outdoor?: string; takeaway?: string; vegetarian?: string; vegan?: string }) =>
+    q.features.every((f) =>
+      f === 'outdoor' ? d?.outdoor === 'yes' : f === 'takeaway' ? d?.takeaway === 'yes' || d?.takeaway === 'only' : ['yes', 'only'].includes(d?.vegetarian ?? '') || ['yes', 'only'].includes(d?.vegan ?? ''),
+    );
   /** 2 open as asked, 0 unknown hours, -1 known closed then. */
   const whenFit = (hours?: string) => {
     if (!q.when) return 1;
@@ -628,24 +653,43 @@ function UnderstoodResults({
     (!q.type || fitsType(q.type, pl, details.get(pl.id)?.detail)) &&
     inHood(pl) &&
     (!!q.type || said(pl)) &&
-    whenFit(details.get(pl.id)?.hours) >= 0;
+    whenFit(details.get(pl.id)?.hours) >= 0 &&
+    hasFeatures(details.get(pl.id));
+  // What you typed, if it's in a name or your words, comes first; near you, nearest first.
   const first = (a: Place, b: Place) => Number(said(b)) - Number(said(a));
+  const byNear = (a: Place, b: Place) => (q.nearMe ? distanceM(near, a.coord) - distanceM(near, b.coord) : 0);
   // Yours (been or on your list; with a friend named, only where they went too), then the rest.
+  // Whose places: "friends loved" is friends' 8+ only; "new to you" and "your list" leave out
+  // where you've been.
   const yours = candidates
     .filter((pl) => mine.has(pl.id) && (!q.person || theirs.has(pl.id)))
+    .filter((pl) => q.scope !== 'friends' && (q.scope === undefined || mine.get(pl.id)?.status === 'want'))
     .filter(keep)
-    .sort((a, b) => first(a, b) || whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || (mine.get(b.id)?.score ?? -1) - (mine.get(a.id)?.score ?? -1));
+    .sort((a, b) => first(a, b) || byNear(a, b) || whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || (mine.get(b.id)?.score ?? -1) - (mine.get(a.id)?.score ?? -1));
   const loved = candidates
     .filter((pl) => !mine.has(pl.id) && theirs.has(pl.id))
+    .filter((pl) => q.scope !== 'list' && (q.scope !== 'friends' || theirs.get(pl.id)!.score >= 8))
     .filter(keep)
-    .sort((a, b) => first(a, b) || whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || theirs.get(b.id)!.score - theirs.get(a.id)!.score);
+    .sort((a, b) => first(a, b) || byNear(a, b) || whenFit(details.get(b.id)?.hours) - whenFit(details.get(a.id)?.hours) || theirs.get(b.id)!.score - theirs.get(a.id)!.score);
 
-  // The city: not when you asked about a friend (that's about their map).
-  const city = useDirectorySearch(q.person ? null : { text: q.type ? '' : q.text, type: q.type, near: q.hood?.center ?? near, radiusM: q.hood ? 1300 : 3000 });
+  // The city: not for a friend's map, "friends loved" or your list. Once a type was understood,
+  // the leftover words aren't a name to match ("cheap"), so the type alone asks.
+  const askCity = !q.person && q.scope !== 'friends' && q.scope !== 'list';
+  const boroughCenter = q.borough ? centerOf(q.borough) : null;
+  const city = useDirectorySearch(
+    askCity
+      ? { text: q.type ? '' : q.text, type: q.type, near: q.hood?.center ?? boroughCenter ?? near, radiusM: q.hood ? 1300 : q.nearMe ? NEAR_ME_M : boroughCenter ? 7000 : 3000 }
+      : null,
+  );
+  const cityDetails = usePlaceDetails(
+    q.features.length ? city.results.slice(0, 30).map((h) => ({ key: h.id, name: h.name, coord: h.coord, category: h.category, poiId: h.id })) : [],
+  );
   const shownIds = [...yours, ...loved];
   const cityHits = withoutMine(city.results, shownIds)
     .filter((h) => whenFit(h.hours) >= 0)
-    .sort((a, b) => whenFit(b.hours) - whenFit(a.hours));
+    .filter((h) => !q.features.length || hasFeatures(cityDetails.get(h.id)))
+    .filter((h) => !q.borough || neighborhoodAt(h.coord)?.borough === q.borough)
+    .sort((a, b) => (q.nearMe ? a.distanceM - b.distanceM : 0) || whenFit(b.hours) - whenFit(a.hours));
 
   const describe = (detail: string | undefined, pl: { kind?: Place['kind']; category: Place['category'] }, hood?: string, hours?: string) => {
     const w = parseHours(hours);
@@ -653,6 +697,17 @@ function UnderstoodResults({
   };
   const name = (id: string) => s.people.find((x) => x.id === id)?.name ?? '';
   const where = q.hood?.name ?? CITY.name;
+  // "Ask Sam about Flushing": the friend who knows this best (lib/experts). Tapping it adds
+  // them to the search, so the results become their places.
+  const expert =
+    !q.person && (q.hood || q.type)
+      ? whoKnows(s.visits, s.meId, (id) => {
+          const pl = s.places.get(id);
+          return !!pl && (!q.type || fitsType(q.type, pl, details.get(id)?.detail)) && inHood(pl);
+        })
+      : null;
+  const expertPerson = expert ? s.people.find((x) => x.id === expert.personId) : undefined;
+  const about = q.type && q.hood ? `${q.type.label.toLowerCase()} in ${q.hood.name}` : (q.hood?.name ?? q.type?.label.toLowerCase() ?? '');
 
   return (
     <View>
@@ -670,6 +725,24 @@ function UnderstoodResults({
           </Pressable>
         ))}
       </ScrollView>
+
+      {expert && expertPerson && (
+        <Pressable
+          onPress={() => onChangeQuery?.(`${raw.trim()} ${expertPerson.name}`)}
+          style={({ pressed }) => [styles.expert, { borderColor: p.hairline, opacity: pressed ? 0.7 : 1 }]}
+          accessibilityRole="button"
+          accessibilityHint={`Shows ${expertPerson.name}’s places`}
+        >
+          <Avatar person={expertPerson} size={34} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.expertTitle, { color: p.ink }]}>
+              Ask {expertPerson.name} about {about}
+            </Text>
+            <Text style={[styles.expertSub, { color: p.ink2 }]}>{expertLine(expert, q.type ? `${q.type.label.toLowerCase()} places` : 'places there')}</Text>
+          </View>
+          <Icon name="chevron-right" size={18} color={p.ink3} />
+        </Pressable>
+      )}
 
       {yours.length > 0 && <SectionLabel>Yours</SectionLabel>}
       {yours.slice(0, 8).map((pl) => {
@@ -703,9 +776,9 @@ function UnderstoodResults({
         );
       })}
 
-      {!q.person && (
+      {askCity && (
         <View style={styles.cityHead}>
-          <SectionLabel>{`In ${where}`}</SectionLabel>
+          <SectionLabel>{q.nearMe ? 'Near you' : `In ${q.borough ?? where}`}</SectionLabel>
           {city.loading && <ActivityIndicator size="small" color={p.ink3} style={{ marginTop: 12, marginRight: 16 }} />}
         </View>
       )}
@@ -733,6 +806,9 @@ function UnderstoodResults({
 }
 
 const styles = StyleSheet.create({
+  expert: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 10, marginBottom: 2, padding: 12, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  expertTitle: { fontSize: 15.5 },
+  expertSub: { fontSize: 13, marginTop: 1 },
   tags: { paddingHorizontal: 16, gap: 8, paddingTop: 4, paddingBottom: 4 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingLeft: 12, paddingRight: 9, borderRadius: radius.pill },
   tagText: { fontSize: 13.5 },

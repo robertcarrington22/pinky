@@ -30,11 +30,14 @@ app/                    Expo SDK 57 + Expo Router + TypeScript (iOS first)
   src/lib/              PURE logic, no RN imports: score, taste, rank, bubbles, labels, lens, poi, search, geo, neighborhoods, home, declutter
   src/data/             store (state + mock backend), seed fixtures, nearby (dev POI lookup), storage
   src/theme/            tokens.ts: every color, font, radius. No hard-coded colors in components.
+  modules/              local native modules (Expo Modules, Swift), autolinked: apple-place-card (Apple Maps' place card)
 supabase/
   migrations/           schema source of truth (never edit an applied migration; add a new one)
   tests/                pgTAP tests for RLS and RPCs (ai.test.sql: what the AI may see)
   functions/assistant/  Ask Pinky (Pinky+): index (door), fast (fast path), planner (full planner), ground (claim checks), skills/, eval/
 docs/DESIGN.md          product + design decisions
+docs/ARCHITECTURE.md    system map, trust boundaries, privacy matrix (who sees what, enforced where)
+docs/SECURITY.md        threat model and findings register (keep both current with data changes)
 ```
 
 ## Commands (run from `app/`)
@@ -82,6 +85,9 @@ Robert's dev board is the Artifact https://claude.ai/artifact/QHDXsT7fDheJkcTU6v
 - Never compute leaderboard ranks in the client for real data.
 - Never store or show a location trail, a live location, or times finer than a week to other people.
 - Never show other people a "Just me" place (visits.only_me) or anything attached to it: its notes, photos or score. The server enforces it (visit and note row rules, `private.place_hidden`, `private.photo_visible`); any new function that reads friends' data must check it too.
+- Never expose an exact date or time of another person's through the API, even if the app only shows the week: column grants keep them out, and anything that returns other people's rows (an RPC, a view, a push) passes dates through `private.week_of`. Read friends' visits and notes with `sync_visits` / `sync_thoughts`, write notes with `save_thought` (docs/SECURITY.md S-06).
+- Never let a new table or column reach other people without deciding its grants: PostgREST returns every readable column of a readable row. Creator ids and timestamps (`created_by`, `created_at`) stay server-side (S-01).
+- Never let one person's action reach another across a block or without a follow: dares, follows, notes the AI reads, pushes (S-02, S-05). A note's photo lives in its author's own folder (S-04).
 - Never add charts, Venn diagrams or infographic UI.
 - Never edit `ios/` or `android/` (generated) or an applied migration.
 - On Windows, always pass `encoding="utf-8"` in Python file I/O, and don't round-trip source files through PowerShell `Get-Content`/`Set-Content` (it corrupts UTF-8 and adds BOMs).

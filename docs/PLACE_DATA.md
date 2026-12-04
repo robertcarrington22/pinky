@@ -16,7 +16,8 @@ Robert asked for "gentle features": more description of a place, better search, 
 - **Server:** `place_details(items)` (migrations 041, 042) matches any place to both sources by directory id, or by name and spot with the same category first. `search_directory(...)` (043) finds directory places by type or the word in the name, near a spot, with OpenStreetMap hours. Both are public facts, granted to anon like `search_pois`.
 - **App:** the place card's top line says the type ("Speakeasy · Chinatown"), then hours in the city's time ("Closed · opens 6 PM", `lib/hours`, `lib/city`), outdoor seating, takeaway and vegetarian, then Website · Call · Instagram, with "© OpenStreetMap contributors" when OSM is shown. The map's search reads a whole thought (`lib/query`): kind, neighborhood, friend, open now or late, as tags you tap off.
 - **To refresh:** rerun both extracts monthly and the loader. OSM hours age; the card says what OSM says.
-- **Not yet:** price (no free source), a one-line description (needs 3b, paid), Apple's card (3c, needs a build).
+- **Apple's card (3c), built Oct 21 for build 15:** a local module, `app/modules/apple-place-card` (MKLocalSearch by name near the spot, the closest match within 250 m, then `MKMapItemDetailViewController` as a sheet, iOS 18+). The place card's "Photos, menu and more · Apple Maps" opens it; older iOS, no match and the web preview open Apple Maps. Nothing from it is stored.
+- **Not yet:** price in Pinky's own data (no free source), a one-line description (needs 3b, paid).
 
 ## Robert's call (Oct 19): no money on data for now; try OpenStreetMap
 
@@ -51,6 +52,8 @@ So OSM knows about a fifth as many places as Foursquare (105,000), but for the o
 | 3c | Apple MapKit (iOS 18 place card) | hours, menu, photos, phone, always current | free | Native module (map item lookup by name + coordinate, then Apple's detail sheet). Needs a build. Web preview just links out. |
 | 3d | Pinky (have it) | friends' scores and notes, community score | free | The personal layer; already on the server. |
 | 3e | Foursquare Places API, Premium fields | price tier, hours, tips, photos, by the same fsq id | ~$18.75 per 1,000 lookups, no free allowance | Only if 3b proves too slow or patchy. Check caching terms first. |
+
+**Added Oct 22, 2026: Overture Maps** (places theme, release 2026-10-21.0, CDLA-Permissive-2.0; credit "Overture Maps Foundation"). Fills a website or Instagram for directory places that had none, matched by name and spot (within 60 m) and kept only when the site's address shares a word with the name (`scripts/overture/`). Listing, review and delivery links are dropped everywhere (`private.real_website`). 10,027 places gained one; the directory now has a real website for 91,400 of 212,000 places. Apple Maps fills the rest on iPhone (build 17).
 
 **Ruled out:** Google Places (its terms bar its content next to a non-Google map, and storage is limited; our web map is MapLibre), Yelp (star ratings first, short caching; Pinky isn't a ranker), OpenStreetMap as a main source (sparse hours in NYC; ODbL share-alike if merged into our directory).
 

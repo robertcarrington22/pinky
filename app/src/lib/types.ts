@@ -66,6 +66,10 @@ export type Visit = {
    * server's row rules). Your notes on it stay private too.
    */
   onlyMe?: boolean;
+  /** Yours only, for everyone's benefit (lib/insights): what it costs, 1 ($) to 4 ($$$$). */
+  priceLevel?: number | null;
+  /** Yours only: what it's good for (GOOD_FOR in lib/insights). */
+  goodFor?: string[];
 };
 
 /** A dated line in someone's journal for a place. Private unless shared. */
@@ -79,6 +83,8 @@ export type Thought = {
   shared: boolean;
   /** A photo from the visit (your meal, the room): a local file URI. Private with the thought. */
   photo?: string;
+  /** The photo is shared with everyone on Pinky, without your name (lib/insights). */
+  photoPublic?: boolean;
 };
 
 /**
@@ -98,6 +104,37 @@ export type Send = {
   score: number | null;
   /** The week it was sent (ISO date of its Monday); never finer. */
   week: string;
+};
+
+/**
+ * One of your own lists ("Coffee to work from"): a title and places in order, shareable as a
+ * link (lib/lists). Only you see it in the app; the link's page never shows Just me places.
+ */
+export type PlaceList = {
+  id: string;
+  title: string;
+  /** 12 hex characters, the link's key: pinky.expo.app/l/?s=SLUG. */
+  slug: string;
+  placeIds: string[];
+  createdAt: string;
+};
+
+/**
+ * A plan with friends (lib/plan): a few places to vote on, shared as a link anyone can vote
+ * on with a first name (pinky.expo.app/p/?s=SLUG). Votes are read from the server when you
+ * open the plan; the demo keeps a few of its own.
+ */
+export type Plan = {
+  id: string;
+  title: string;
+  slug: string;
+  friendIds: string[];
+  placeIds: string[];
+  /** The place you went with, once you pick. */
+  chosenId: string | null;
+  createdAt: string;
+  /** Demo only: votes so far. */
+  votes?: { placeId: string; name: string }[];
 };
 
 export type Lens =
