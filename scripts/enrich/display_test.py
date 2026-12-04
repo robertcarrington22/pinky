@@ -37,7 +37,9 @@ class Copy(unittest.TestCase):
     def test_calm_quote(self):
         # Swallow Cafe
         self.assertIsNone(display.calm_quote("Come along for delicious coffee and a great vibe!"))
-        self.assertEqual(display.calm_quote("Coffee since 2009. Come say hi!"), "Coffee since 2009.")
+        self.assertIsNone(display.calm_quote("Coffee since 2009. Come say hi!"))  # 18 characters left
+        kept = "A neighborhood coffee bar on Graham Avenue since 2009."
+        self.assertEqual(display.calm_quote(kept + " Come say hi! We love you."), kept)
         self.assertEqual(display.calm_quote("A quiet room."), "A quiet room.")
 
     def test_kind_line(self):
