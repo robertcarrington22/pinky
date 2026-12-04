@@ -1,4 +1,4 @@
-# Enrichment handoff (Dec 3, 2026)
+# Enrichment handoff (Dec 3, 2026; updated Dec 4, 00:30)
 
 For the session taking over Pinky's data scraping. Read this first, then `run.py`'s docstring (the stages) and `web.py`'s docstring (the website rules). The `pinky-enrich` skill (`.claude/skills/pinky-enrich/SKILL.md`) is the short version.
 
@@ -19,15 +19,26 @@ Pinky (the app in `app/`, NYC social map) has a directory of ~134k shown places 
 | Logs | `scripts/enrich/out/run.log` (first full run), `scripts/enrich/out/web-v2.log` (current run) | |
 | Outputs | `out/place_summary.csv`, `.jsonl`, `out/closed_candidates.csv`, `out/coverage.txt`, `out/report-2026-12-03.md` (for Robert) | |
 
-`out/coverage.txt` is from the full web pass (16:12 Dec 3). It's rewritten when `coverage` runs again after the retry pass.
+`out/coverage.txt`, `out/place_summary.*`, `out/cards.jsonl` and `out/card_qa.md` are from Dec 4 00:08, after the retry pass. Also `out/cards.jsonl` / `place_card` (what the card shows, stage `qa`).
 
 Raw store table: `raw(url pk, site, kind, status, content_type, bytes, fetched_at, body blob)`, where `body = zlib.compress(bytes)` and `kind` is home/menu/menu2/about/contact/events/menu_pdf/cover/robots. Read a body back with `zlib.decompress(row.body)`.
 
 ## Stages (`python scripts/enrich/run.py <stage>`)
 
-export → opendata → wikidata → commons → osm → web → summarize → coverage → qa. `all` runs them in order. **Every stage is resumable.** `fetch_log` records every unit of work, re-running skips finished work, and `--refresh-days D` redoes older rows. Ctrl-C finishes the work in hand. Export, opendata, wikidata, commons and osm finished on the night of Dec 2; the full web pass finished at 16:04 Dec 3. A web **retry pass** for 429'd sites is running, and `summarize` and `coverage` follow it.
+export → opendata → wikidata → commons → osm → web → summarize → coverage → qa. `all` runs them in order. **Every stage is resumable.** `fetch_log` records every unit of work, re-running skips finished work, and `--refresh-days D` redoes older rows. Ctrl-C finishes the work in hand. Export, opendata, wikidata, commons and osm finished on the night of Dec 2; the full web pass finished at 16:04 Dec 3; the retry pass, summarize, coverage and qa finished at 00:08 Dec 4. **Nothing is running now.**
 
-## The web run (state at 16:15 Dec 3)
+## State at 00:30 Dec 4
+
+- **Retry pass done.** It ran 19:32 Dec 3 → 00:04 Dec 4 (4.5 h) over 3,844 sites: 1,760 ok, 153 redirected, 1,469 timeout, 313 still rate_limited, 75 error. The next `web` run retries the timeouts and 429s (resumable; just start it).
+- **Working sites:** 35,122 of 63,433 listed (26% of all places). Card figures are in `out/report-2026-12-03.md` (for Robert, rewritten Dec 4).
+- **Lock crash.** The first retry run died at 19:31 with `sqlite3.OperationalError: database is locked`, and was restarted at 19:32. No second web process ran, and the card-qa agent only read the DB (`mode=ro`). The likely cause is OneDrive syncing `out/enrich.sqlite` mid-write. If it happens again, pause OneDrive sync for the run, or move the DB outside OneDrive like the raw store (`DB_PATH` in core.py has no env override yet).
+- **Platform pages had been fetched (fixed Dec 4).** The redirect handler only refused non-http schemes, so a venue home page that redirects to facebook.com, instagram.com, a Google sign-in or Google Maps was followed and stored. The extra-page loop also checked only robots.txt, so an "about" or "contact" link pointing to Resy, Google Maps or Google Search was fetched.
+  - **What was stored:** 18 such pages in the raw store, all from the retry pass. 14 came from home-page redirects; those sites are filed `redirected_platform`, so nothing from them is used. 4 were subpages of working sites: drunkenmunkey.com (Resy), duaneparknyc.com (Google Maps), kidsuper.com (Google Search) and gardencompostproject.tumblr.com (Facebook). They are in those sites' `extract.subpages`. The card fields come from the sites' own pages.
+  - **The fix:** `_NoBadRedirect` now refuses redirects to `NO_FETCH`, `MAPS_PHOTO` or `PRIVATE_PATH` targets. The error carries the target, so `site_status` still says `redirected_platform`. Subpages must pass `_fetchable()`. Tests are in `web_test.py`.
+  - **Not done, waiting on Robert's OK:** deleting those 18 raw rows and the 4 platform subpages from `extract`, then re-running summarize and qa.
+- `blogger.googleusercontent.com` and `lh7-us.googleusercontent.com` images (116 covers) are a venue's own Blogger or Google Sites images. They're allowed on purpose (see Google Maps photos below), not platform photos.
+
+## The web run (as of 16:15 Dec 3; history)
 
 - **The full pass is done.** The 128-worker run (15:39–16:04) read all 22,459 remaining sites at a steady ~960 sites/min (900/min overall). Summarize and coverage ran after it, and again at 16:12 with the fixes below. Robert's report is `out/report-2026-12-03.md`. `out/coverage.txt` and `out/closed_candidates.csv` are current.
 - **A retry pass is running now, detached**, started 16:05:56: `web --workers 128`, then `summarize`, then `coverage`, appending to `out/web-v2.log`. It holds 5,868 sites: timeouts and errors (retried on every run) plus ~3,400 sites that got **HTTP 429** from shared hosts. The timeouts went in the first two minutes. The 429 sites go slowly on purpose: at 16:11 the valves had Squarespace (198.49.23, 198.185.159) at 1 request in flight, Shopify (23.227.38) at 2 and Vercel (76.76.21) at 1. Expect hours, not minutes. It's resumable, so stopping and restarting it is harmless.
@@ -118,6 +129,44 @@ Robert: "an agent to ensure that cards look presentable … wed much rather have
 
   QA removes most of these by their symptoms, but the gate should catch them.
 - About 10k tier-3 places are outside the five boroughs (NJ, Long Island, Westchester). Whether the directory should keep them is a question for Robert.
+- **Second agent review (Dec 3 evening, commit 5a4addb) added remove-only rules:**
+  - `site_problem`: hijacked sites (casino spam), directory hosts, and a site that is about another trade, a church, or another food name.
+  - `picture_problem`: AI-generated images and people, by file name.
+  - A white logo on a light ground.
+  - In quotes: ad endings, press lines, dangling starts, and more template Latin.
+- **Gate bugs it reported, for `summarize.site_trust`** (QA removes the symptoms; the gate should catch them):
+  1. Infinity Corporation passed the name check on one word.
+  2. The spam check reads only the title and misses "casinos" and Chinese or Vietnamese betting terms.
+  3. Directory hosts are missing from `NOT_VENUE`: bizapedia, beermenus, buzzfile, healthgrades, streeteasy. Wikipedia is the "website" for 23 places.
+  4. A brand's founding year is shown as "Here since" on shared sites (1,743 of 5,812).
+  5. "Other city" sites drop only quote, hours and phone (Village Pizza, Rhode Island).
+  6. Sovereign Parking is matched to the wrong Wikidata item.
+  7. Wrong sites are kept because the site's name includes the place's name (The Jetty, 2 Sweet LLC, Mormando's).
+  8. Wrong categories: Bellmarc Realty, Drip Sweat, 5 Rhythms, Tristan.
+  9. Suspect phones: Sweetwaters (845 area code), Washington Mews, Allen Edmonds.
+- **Design questions for Robert from that review:**
+  - Should a museum show its café's health grade (Neue Galerie)?
+  - The 24/7 rule also removed Tick Tock Diner's real 24-hour hours.
+  - Resy links carry stale date parameters.
+  - Some quotes are about private events.
+  - A quote with an ad ending is removed whole.
+
+## Card display fields (`display.py`, Dec 3–4)
+
+`card_qa.build_card` writes the card in the shape `app/src/lib/placeCard.ts` (`PlaceSummary`) reads. The Ledger card is behind `?card=ledger` on the hub (2dad94f). `display.py` is pure formatting of what QA kept and never adds a fact. Pinky Project relayed the spec and agreed each field. Tests are in `display_test.py`.
+
+**The card's fields:**
+- **`kind_line`:** "Italian · West Village". The cuisine is in title case, else the kind in sentence case. The neighborhood comes from point-in-polygon on the app's own `neighborhoods.data.ts` (`CITY["neighborhoods_file"]`); about 103k of 134k cards have one.
+- **`hours_pattern`:** "Weekdays from 7 AM, weekends from 8 AM", "Daily from noon", "From 5 PM, closed Mondays" or "Open 24 hours". None when the week has no simple shape. The app computes "Open · until 11 PM" itself.
+- **`cover`:** `{url, kind: photo|logo_art|logo_badge, credit, theme_color}`. A Commons credit reads "Author, License" (without "/ Wikimedia Commons"); a site credit is the bare host.
+- **Menu:** flat `menu_url`, `menu_host`, and `menu_urls` when a site lists several. The best link is picked by `menu_rank` (dinner, then a /menu path, then others, then PDFs).
+- **`booking` / `order`:** `{url, provider, provider_name}`. Tracking parameters are stripped (gclid, gad_*, gbraid, wbraid, msclkid…). An order link that is a reservations page is dropped.
+- **`quote`:** a quote with a "!" ends at the last full sentence before it, and is dropped if that leaves under 40 characters (`calm_quote`).
+- **`good_to_know`:** ordered drinks, outdoor tables, year, building, price, then the rest. Landmark text drops ", designed by …" when the line would pass 60 characters or the architect is unknown. There is no phone row; the app adds it from `phone`.
+- **`small_print`:** a list of `{label, source}`. The health inspection comes first ("Health inspection: A, Oct 2025" / "NYC Health"), then one entry per source ("year, price and phone" / "tavernonjane.com"). Short source names are kept ("NY State Liquor Authority", "NYC Landmarks").
+- **`health`:** the health dict.
+
+**hours.py:** an OSM `A || B` rule is now a fallback, so B fills only the days A left unset, and quoted comments are dropped. This fixes Lilia, whose café hours had replaced the restaurant's evenings.
 
 ## Mission widened (Robert via Pinky Project, Dec 3)
 
@@ -138,13 +187,15 @@ Robert: "an agent to ensure that cards look presentable … wed much rather have
 
 ## What's next, in order
 
-1. Let the retry pass finish (slow by design, see above). `summarize` and `coverage` then run automatically; refresh the figures in `out/report-2026-12-03.md` if they moved.
-2. Review `out/closed_candidates.csv` with Robert: 177 strong candidates (Dec 3), each with the quoted sentence or signal. Nothing gets re-tiered without his OK.
-3. **Place photos** (Robert, Dec 3): `photos.py` picks a room cover, a strip of at most 5 plated food and drink photos, and logos as a cover fallback (see "Place photos" above). Next: ask Robert about the **pixel check** (the main way to tell plated dishes from prep) and the logo-vs-Commons cover order; spot-check 50 cards by eye against the mockup (Design canvas TC4ejzqqCVcKuYWfDuUjEQ, card "1 · Cover + their photos"). A re-parse of stored pages from the raw store (no new requests) would give every site `near`, `sw` and `figcaption`; it isn't written yet.
-4. Mock Ledger place cards with real covers, photo strips and descriptions from the summary, in the app's web preview (`pinky-demo` config in the main checkout's `.claude/launch.json`, port 8097, `EXPO_PUBLIC_MOCK=1`). Show Robert before building.
-5. With his OK, apply `20261203000070_poi_details.sql` and run `upload_details.py` (`estimate` → `secret` → `upload` → disarm).
-6. Photos: decide hosting, and add photo columns to `poi_details` (a new migration; needs his yes). Hotlinking the venue's own URL is the simplest. Copying to Supabase Storage needs the free-tier size checked first (the DB is limited to 500 MB).
-7. Re-run monthly with `--refresh-days 30`.
+1. **Michelin** (requested via Pinky Project): `michelin {award: 1|2|3|"bib", url, guide_year, source}`. Check guide.michelin.com's robots.txt first, and tell Pinky Project if it disallows.
+2. **The pixel check** (approved by Robert): compute from the stored bytes first (white logos, banner and promo shapes), then one fetch per candidate photo. Candidates from the agent's review: Hidden Grounds' banner cover, Ioannis' label cover, Sperry's gift-guide tiles, 208 white-named logo badges, ~732 banner/promo file names, BonChon's promo strip, Swallow Cafe's dead cover, Zero Otto Nove's tiny logo, Cull & Pistol's Ocean Wise badge, and Rosemary's photos of another branch's room.
+3. Fix the gate bugs listed under Card QA in `summarize.site_trust`.
+4. A web run to retry the 1,469 timeouts and 313 rate-limited sites (resumable, hours).
+5. Review `out/closed_candidates.csv` with Robert: 172 strong candidates (Dec 4), each with the quoted sentence or signal. Nothing gets re-tiered without his OK.
+6. **Place photos:** the logo-vs-Commons cover order is still Robert's call. A re-parse of stored pages from the raw store (no new requests) would give every site `near`, `sw` and `figcaption`; it isn't written yet. Real cards in the Ledger shape are on the Design canvas TC4ejzqqCVcKuYWfDuUjEQ (version 44).
+7. With his OK, apply `20261203000070_poi_details.sql` and run `upload_details.py` (`estimate` → `secret` → `upload` → disarm). The upload should send the `place_card` shape, not the raw summary.
+8. Photos: decide hosting, and add photo columns to `poi_details` (a new migration; needs his yes). Hotlinking the venue's own URL is the simplest. Copying to Supabase Storage needs the free-tier size checked first (the DB is limited to 500 MB).
+9. Re-run monthly with `--refresh-days 30`.
 
 ## Related memory and docs
 

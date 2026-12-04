@@ -449,11 +449,11 @@ def build_card(s: dict, ctx: dict) -> dict:
     for k in ("booking", "order"):
         if links.get(k):
             links[k]["provider_name"] = display.provider_name(links[k].get("provider"), links[k]["url"])
-    if links.get("menu"):
-        mu = links["menu"]
-        links["menu"] = {"url": mu, "host": display.site_name(mu)}
+    if links.get("menu"):  # flat, as the app's PlaceSummary reads it (lib/placeCard.ts)
+        mu = links.pop("menu")
+        links["menu_url"], links["menu_host"] = mu, display.site_name(mu)
         if len(menus) > 1:
-            links["menu"]["urls"] = sorted(menus, key=display.menu_rank)
+            links["menu_urls"] = sorted(menus, key=display.menu_rank)
     card.update(links)
 
     # ---- cover and photos
@@ -553,9 +553,7 @@ def build_card(s: dict, ctx: dict) -> dict:
         texts.add(fold(t))
         gtk.append({"text": t, "source": f.get("source")})
     gtk.sort(key=display.gtk_rank)  # drinks, outdoor tables, the year, the building, price, the rest
-    # the phone is Good to know's last row (the venue's site, a directory or OSM; never the health records)
-    if card.get("phone"):
-        gtk.append({"text": display.phone_text(card["phone"]), "source": src.get("phone") or "directory", "kind": "phone"})
+    # (the app draws the phone as Good to know's last row from card.phone; it only needs a credit here)
     if gtk:
         card["good_to_know"] = gtk
 
@@ -568,15 +566,11 @@ def build_card(s: dict, ctx: dict) -> dict:
         small_print.append({"label": f"Health inspection: {h['grade']}, {display.month_text(h['month'])}",
                             "source": CITY["source_names"]["dohmh"]})
     by_source: dict[str, list] = {}
-    for f in gtk:
-        sname = (f["source"] or "").split(":")[0]
-        if f.get("kind") == "phone":
-            if sname != "web":
-                continue  # the directory's phone needs no credit line
-            label = "phone"
-        else:
-            label = display.fact_label(f)
-        who = names.get(sname)
+    credits = [(f["source"], display.fact_label(f)) for f in gtk]
+    if card.get("phone") and str(src.get("phone") or "").startswith("web"):
+        credits.append((src["phone"], "phone"))  # the directory's phone needs no credit line
+    for source, label in credits:
+        who = names.get((source or "").split(":")[0])
         if who and label not in by_source.setdefault(who, []):
             by_source[who].append(label)
     if card.get("hours"):
@@ -602,8 +596,7 @@ def build_card(s: dict, ctx: dict) -> dict:
             card["hours_pattern"] = pat
 
     # ---- how full the card is (for the report, not shown)
-    facts = [g for g in card.get("good_to_know") or [] if g.get("kind") != "phone"]
-    rich = sum(bool(card.get(k)) for k in ("cover", "quote", "photos", "hours")) + bool(facts)
+    rich = sum(bool(card.get(k)) for k in ("cover", "quote", "photos", "hours", "good_to_know"))
     card["fullness"] = "rich" if rich >= 3 else "basic" if rich >= 1 or card.get("website") else "bare"
     if s.get("closed_strength") == "strong":
         card["closed_flag"] = s.get("closed_signals")
@@ -666,7 +659,7 @@ def report(cards: list[dict], rows: list[dict]) -> None:
         n = len(g)
         lines += [f"## Tier {tr} ({n} places)", "", "| Section | Summary had it | Card shows it | Removed |", "|---|---|---|---|"]
         pairs = [("website", "website"), ("phone", "phone"), ("instagram", "instagram"), ("hours", "hours"),
-                 ("booking", "booking_url"), ("menu", "menu_url"), ("order", "order_url"), ("cover", "cover"),
+                 ("booking", "booking_url"), ("menu_url", "menu_url"), ("order", "order_url"), ("cover", "cover"),
                  ("photos", "photo_strip"), ("quote", "quote"), ("good_to_know", "facts")]
         for k, sk in pairs:
             had = sum(1 for c in g if raw[c["place_id"]].get(sk))

@@ -37,7 +37,9 @@ class Copy(unittest.TestCase):
     def test_calm_quote(self):
         # Swallow Cafe
         self.assertIsNone(display.calm_quote("Come along for delicious coffee and a great vibe!"))
-        self.assertEqual(display.calm_quote("Coffee since 2009. Come say hi!"), "Coffee since 2009.")
+        self.assertIsNone(display.calm_quote("Coffee since 2009. Come say hi!"))  # 18 characters left
+        kept = "A neighborhood coffee bar on Graham Avenue since 2009."
+        self.assertEqual(display.calm_quote(kept + " Come say hi! We love you."), kept)
         self.assertEqual(display.calm_quote("A quiet room."), "A quiet room.")
 
     def test_kind_line(self):
@@ -57,9 +59,9 @@ class Card(unittest.TestCase):
         m = ("https://tavernonjane.com/menu/brunch, https://tavernonjane.com/menu/lunch, "
              "https://tavernonjane.com/menu/dinner, https://tavernonjane.com/menu/drinks")
         c = build_card(summ(website="https://tavernonjane.com/", menu_url=m), EMPTY)
-        self.assertEqual(c["menu"]["url"], "https://tavernonjane.com/menu/dinner")
-        self.assertEqual(c["menu"]["host"], "tavernonjane.com")
-        self.assertEqual(len(c["menu"]["urls"]), 4)
+        self.assertEqual(c["menu_url"], "https://tavernonjane.com/menu/dinner")
+        self.assertEqual(c["menu_host"], "tavernonjane.com")
+        self.assertEqual(len(c["menu_urls"]), 4)
 
     def test_order_that_is_a_reservation(self):
         # Dravida
@@ -90,15 +92,14 @@ class Card(unittest.TestCase):
         self.assertEqual((h["mon"], h["sun"]), ([["17:30", "23:00"]], [["17:00", "23:00"]]))
         self.assertEqual(parse_osm("Mo-Fr 09:00-17:00 || Sa 10:00-14:00")["sat"], [["10:00", "14:00"]])
 
-    def test_phone_last_and_web_sources(self):
+    def test_order_and_web_sources(self):
         facts = [{"text": "Here since 1995", "source": "web:text"}, {"text": "Beer, wine and spirits", "source": "sla"},
                  {"text": "Mid-priced ($$)", "source": "web:jsonld"}]
         c = build_card(summ(website="https://tavernonjane.com/", phone="2126758778", facts=facts,
                             sources={"phone": "web:jsonld"}), EMPTY)
         self.assertEqual([g["text"] for g in c["good_to_know"]],
-                         ["Beer, wine and spirits", "Here since 1995", "Mid-priced ($$)", "(212) 675-8778"])
+                         ["Beer, wine and spirits", "Here since 1995", "Mid-priced ($$)"])  # the app adds the phone row
         self.assertIn({"label": "year, price and phone", "source": "tavernonjane.com"}, c["small_print"])
-        self.assertEqual(c["fullness"], "basic")  # the phone row alone doesn't make a card fuller
 
 
 if __name__ == "__main__":

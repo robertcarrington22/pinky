@@ -155,8 +155,12 @@ def landmark_text(t: str) -> str:
 SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z“\"'(])")
 
 
+QUOTE_FLOOR = 40  # characters: shorter than this after a cut says too little to keep
+
+
 def calm_quote(t: str) -> str | None:
-    """No exclamation marks: keep the sentences before the first one that shouts, else nothing."""
+    """No exclamation marks: end at the last full sentence before the one that shouts (never
+    mid-sentence), and nothing when what's left is under QUOTE_FLOOR characters."""
     if "!" not in t:
         return t
     keep = []
@@ -164,7 +168,8 @@ def calm_quote(t: str) -> str | None:
         if "!" in sent:
             break
         keep.append(sent)
-    return " ".join(keep).strip() or None
+    left = " ".join(keep).strip()
+    return left if len(left) >= QUOTE_FLOOR else None
 
 
 def phone_text(p: str) -> str:

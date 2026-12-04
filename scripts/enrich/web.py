@@ -161,6 +161,11 @@ class _NoBadRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if urllib.parse.urlsplit(newurl).scheme not in ("http", "https"):
             raise urllib.error.HTTPError(newurl, code, "redirect to non-http scheme", headers, fp)
+        # A venue site that redirects to Facebook, Instagram, Google, Resy… is never followed (Dec 4: the
+        # retry pass had stored 18 such pages). The error carries the target, so site_status() still
+        # files the site as "redirected_platform".
+        if NO_FETCH.search(host_of(newurl)) or MAPS_PHOTO.search(newurl) or PRIVATE_PATH.search(newurl.lower()):
+            raise urllib.error.HTTPError(newurl, code, "redirect to a platform or a login", headers, fp)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -876,7 +881,7 @@ def fetch_site(url: str, names: list[str]) -> dict:
         for base, u in extra:
             if STOP.is_set():
                 break
-            if not allowed(u)[0]:
+            if not _fetchable(u) or not allowed(u)[0]:
                 continue
             # Named in the order they worked: the first menu that loads is "menu", then "menu2"...
             n = sum(1 for k in ex["subpages"] if k.rstrip("0123456789") == base)
