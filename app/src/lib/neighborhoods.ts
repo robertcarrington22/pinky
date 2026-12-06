@@ -94,6 +94,41 @@ export function neighborhoodAt(coord: LatLng, maxM = 400): Neighborhood | undefi
   return bestD <= maxM ? best : undefined;
 }
 
+/**
+ * In the five boroughs? Inside a neighborhood, or within `slackM` of one's edge (piers and
+ * shapes simplified past the shoreline). Search drops Newark, Jersey City and the rest
+ * (Robert, Dec 5 2026); the Hudson is wider than the slack.
+ */
+export function inNyc(coord: LatLng, slackM = 250): boolean {
+  const x = coord.longitude;
+  const y = coord.latitude;
+  const kx = 111320 * Math.cos((y * Math.PI) / 180);
+  const ky = 110540;
+  const pad = slackM / ky;
+  for (const c of CELLS) {
+    const [minX, minY, maxX, maxY] = c.bbox;
+    if (x < minX - pad * 1.4 || x > maxX + pad * 1.4 || y < minY - pad || y > maxY + pad) continue;
+    if (c.rings.some((r) => inRing(x, y, r))) return true;
+    for (const r of c.rings) {
+      for (let i = 0; i + 3 < r.length; i += 2) {
+        if (segmentM(x, y, r[i], r[i + 1], r[i + 2], r[i + 3], kx, ky) <= slackM) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Meters from (px, py) to the segment a-b, in a local flat projection. */
+function segmentM(px: number, py: number, ax: number, ay: number, bx: number, by: number, kx: number, ky: number): number {
+  const dx = (bx - ax) * kx;
+  const dy = (by - ay) * ky;
+  const qx = (px - ax) * kx;
+  const qy = (py - ay) * ky;
+  const len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, (qx * dx + qy * dy) / len)) : 0;
+  return Math.hypot(qx - t * dx, qy - t * dy);
+}
+
 // Where a borough's name sits when you can see the whole city.
 export const BOROUGH_CENTERS: Record<Neighborhood['borough'], LatLng> = {
   Manhattan: { latitude: 40.7685, longitude: -73.9772 },

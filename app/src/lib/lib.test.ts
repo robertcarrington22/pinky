@@ -14,7 +14,7 @@ import { KINDS, KIND_IDS, kindFromName, kindIcon } from './kinds.ts';
 import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
-import { bubbleGroup, neighborhoodAt, scopeFor, scopeForView } from './neighborhoods.ts';
+import { bubbleGroup, inNyc, neighborhoodAt, scopeFor, scopeForView } from './neighborhoods.ts';
 import { categoryFromOsm, classifyOsm, formatDistance, holdReachM, mergeNearby, samePlace } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
@@ -131,6 +131,10 @@ describe('geo + neighborhoods', () => {
       ["Joe's Pizza, 7 Carmine St", 40.7305, -74.0021, 'West Village'], // just west of 6th Ave
       ['Devoción, 69 Grand St', 40.716, -73.9647, 'Williamsburg'],
       ["Juliana's, 19 Old Fulton St", 40.7026, -73.9934, 'DUMBO'],
+      ["Henry's End, 44 Henry St", 40.6996, -73.9932, 'Brooklyn Heights'],
+      ['Sey Coffee, 18 Grattan St', 40.7057, -73.9316, 'Bushwick'],
+      ['House of Yes, 2 Wyckoff Ave', 40.7069, -73.9235, 'Bushwick'],
+      ["Sahadi's, 187 Atlantic Ave", 40.6905, -73.9937, 'Brooklyn Heights'],
       ['Taverna Kyclades, Ditmars Blvd', 40.7742, -73.9083, 'Astoria'],
       ["Mike's Deli, Arthur Ave", 40.855, -73.8879, 'Belmont'],
       ['Enoteca Maria, Hyatt St', 40.6436, -74.0773, 'St. George'],
@@ -1398,5 +1402,27 @@ describe('the title names what is on screen', () => {
     // The middle of the East River off Midtown, Manhattan and Queens on either side.
     const t = scopeForView({ latitude: 40.752, longitude: -73.962 }, 2_000, 4_000);
     assert.notEqual(t.kind, 'city');
+  });
+});
+
+describe('inNyc', () => {
+  it('keeps the five boroughs and their piers, drops New Jersey and Long Island', () => {
+    const inside: [string, number, number][] = [
+      ['Katz’s', 40.7223, -73.9874],
+      ['Chelsea Piers', 40.7466, -74.0083],
+      ['Pier 17', 40.7058, -74.0019],
+      ['Rockaway Beach 90th St', 40.5851, -73.8159],
+      ['St. George, Staten Island', 40.6437, -74.0736],
+      ['Arthur Ave, Bronx', 40.8554, -73.8881],
+    ];
+    const outside: [string, number, number][] = [
+      ['Newark Penn Station', 40.7347, -74.1644],
+      ['Jersey City, Exchange Place', 40.7163, -74.0329],
+      ['Hoboken, Washington St', 40.7440, -74.0290],
+      ['Yonkers', 40.9312, -73.8988],
+      ['Great Neck', 40.8007, -73.7285],
+    ];
+    for (const [name, latitude, longitude] of inside) assert.ok(inNyc({ latitude, longitude }), name);
+    for (const [name, latitude, longitude] of outside) assert.ok(!inNyc({ latitude, longitude }), name);
   });
 });

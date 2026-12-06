@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { isKind } from '@/lib/kinds';
+import { inNyc } from '@/lib/neighborhoods';
 import { samePlace, type Poi } from '@/lib/poi';
 import type { Category, LatLng } from '@/lib/types';
 
@@ -25,7 +26,8 @@ async function searchCity(q: string, near: LatLng, signal: AbortSignal): Promise
   });
   if (!res.ok) return [];
   const rows = (await res.json()) as Row[];
-  const pois = rows.map((r) => ({
+  // New York only: the directory reaches into New Jersey and Westchester.
+  const pois = rows.filter((r) => inNyc({ latitude: r.lat, longitude: r.lng })).map((r) => ({
     id: `fsq:${r.id}`,
     name: r.name,
     category: r.category,
