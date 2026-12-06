@@ -1,5 +1,5 @@
 // With no "Drop a pin" button, press and hold is the way to add a place, so the map says so:
-// a quiet pill above the search bar until the first time you do it (Robert, Oct 12, 2026).
+// a quiet pill above the sheet until the first time you do it (Robert, Oct 12, 2026).
 // Tapping it also retires it. The first-visit guide (MapGuide) covers it while it's up.
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';

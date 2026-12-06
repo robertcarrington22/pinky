@@ -9,7 +9,6 @@ import { Text } from '@/components/Text';
 import { Feather } from '@/components/Feather';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Glyph';
-import { SheetInput } from '@/components/SheetInput';
 import { PlacesMap } from '@/components/map/PlacesMap';
 import type { CameraState, PlacesMapHandle } from '@/components/map/types';
 import { fetchDirectoryPois } from '@/data/nearby';
@@ -37,6 +36,7 @@ import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCardAny } from '@/features/place/variants';
 import { PlacePreview } from '@/features/place/PlacePreview';
 import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, PicksPanel, SearchResults } from '@/features/sheet/panels';
+import { searchBar, useSearchBar } from '@/features/search/searchBar';
 import { SearchStarters, rememberSearch } from '@/features/sheet/SearchStarters';
 import { SwipeBack } from '@/features/sheet/SwipeBack';
 import { nextTierZoom, type MergedBubble } from '@/lib/bubbles';
@@ -87,7 +87,8 @@ export default function MapScreen() {
   const [picked, setPicked] = useState<Poi | null>(null);
   const [lookFailed, setLookFailed] = useState(false);
   const [lookTry, setLookTry] = useState(0);
-  const [query, setQuery] = useState('');
+  // What's typed in the tab bar's search field (features/search/searchBar).
+  const { open: searchOpen, query } = useSearchBar();
   const [zoom, setZoom] = useState(FALLBACK.zoom);
   const [viewCenter, setViewCenter] = useState<LatLng>(FALLBACK.center);
   // A bubble you tapped open: its name and places, listed in the sheet.
@@ -121,8 +122,6 @@ export default function MapScreen() {
   const [preview, setPreview] = useState<Poi | null>(null);
   // Where the map was looking when you started typing, for nearest-first search results.
   const [searchFrom, setSearchFrom] = useState<LatLng>(FALLBACK.center);
-  // In the search box with nothing typed: recent searches and ways in (SearchStarters).
-  const [searching, setSearching] = useState(false);
 
   const ranking = useMemo(() => mockRanking(s), [s]);
   // Friends' picks: what friends gave 8+ that you haven't been to, nearest to where the map looks.
@@ -233,6 +232,8 @@ export default function MapScreen() {
     useCallback(
       () => () => {
         backTo.current = null;
+        // Leaving the map (a list or a friend's page opened over it) closes the search.
+        searchBar.close();
       },
       [],
     ),
@@ -297,7 +298,7 @@ export default function MapScreen() {
     holdDone();
     tookOver.current = true;
     setSelectedId(null);
-    setQuery('');
+    searchBar.close();
     startDraft(coord);
     holdReach.current = holdReachM(zoom, coord.latitude);
     setSession((n) => n + 1);
@@ -408,6 +409,8 @@ export default function MapScreen() {
   const noun = lens.kind === 'me' ? (hoodCount === 1 ? 'place of yours' : 'of your places') : hoodCount === 1 ? 'place' : 'places';
 
   const mode = draft ? 'add' : preview ? 'preview' : selectedId ? 'place' : paywall ? 'plus' : ask ? 'ask' : listFrom ? 'list' : query.trim() ? 'search' : openBubble ? 'bubble' : 'lens';
+  // The tab bar's search is open with nothing typed yet (SearchStarters).
+  const starting = searchOpen && mode === 'lens';
 
   // Your places in view right now (what the pulled-up sheet lists).
   const inView = useMemo(() => {
@@ -419,7 +422,7 @@ export default function MapScreen() {
   }, [items, zoom, viewCenter, screen.width, screen.height]);
 
   // Anything opened in the sheet (a place, your list, Ask, a search) raises it to fit; at
-  // rest it's only the search field.
+  // rest it's only its handle.
   const sheetAt = useRef(0);
   useEffect(() => {
     sheetAt.current = sheetIndex;
@@ -453,7 +456,7 @@ export default function MapScreen() {
   const openAsk = (question?: string) => {
     if (!PLUS_ON) return;
     Keyboard.dismiss();
-    setQuery('');
+    searchBar.close();
     if (question && !plus.canPlan()) {
       setPaywall({ query: question });
       sheet.current?.snapToIndex(2);
@@ -494,13 +497,11 @@ export default function MapScreen() {
   // What the open sheet's X does; the left-edge swipe does the same (SwipeBack).
   // Searching goes back to the map; a friend's map (or the NYC or friends view) goes back to yours.
   const canGoBack =
+    starting ||
     mode === 'add' || mode === 'preview' || mode === 'place' || mode === 'plus' || mode === 'ask' || mode === 'list' || mode === 'bubble' || mode === 'search' || (mode === 'lens' && lens.kind !== 'me');
   const goBack = () => {
-    if (mode === 'search') {
-      Keyboard.dismiss();
-      setQuery('');
-      sheet.current?.snapToIndex(0);
-    } else if (mode === 'lens') changeLens({ kind: 'me' });
+    if (mode === 'search' || starting) searchBar.close();
+    else if (mode === 'lens') changeLens({ kind: 'me' });
     else if (mode === 'add' || mode === 'preview' || mode === 'place') closeCard();
     else if (mode === 'plus') closePaywall();
     else if (mode === 'ask') closeAsk();
@@ -508,6 +509,37 @@ export default function MapScreen() {
     else if (mode === 'bubble') closeBubble();
   };
   const person = lens.kind === 'person' ? people.find((x) => x.id === lens.id) : undefined;
+
+  // The tab bar's search opened: whatever the sheet had open makes way and the sheet rises for
+  // the results. Closed with nothing else open, the sheet goes back down.
+  useEffect(() => {
+    if (searchOpen) {
+      setSearchFrom(cameraCenter.current);
+      backTo.current = null;
+      setSelectedId(null);
+      startDraft(null);
+      setAsk(null);
+      setAskPicks([]);
+      setPaywall(null);
+      setListFrom(null);
+      setOpenBubble(null);
+      sheet.current?.snapToIndex(2);
+      // Opened from another tab the first time the map mounts, the sheet isn't laid out yet and
+      // ignores the first ask: ask again once it is.
+      const again = setTimeout(() => {
+        if (searchBar.get().open) sheet.current?.snapToIndex(2);
+      }, 350);
+      return () => clearTimeout(again);
+    }
+    if (mode === 'lens') sheet.current?.snapToIndex(0);
+    // Only when the search opens or closes; `mode` is read as it is right then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchOpen]);
+  // A friend from search: their page, as on the Friends tab.
+  const openFriend = (id: string) => {
+    searchBar.close();
+    router.push({ pathname: '/friend/[id]', params: { id } });
+  };
   const renderAddFooter = useCallback(
     (props: BottomSheetFooterProps) => (
       <BottomSheetFooter {...props}>{addBar && <AddFooter bar={addBar} />}</BottomSheetFooter>
@@ -519,7 +551,7 @@ export default function MapScreen() {
   // ink, the camera fitted to all of them, and the title says whose map it is.
   const showPerson = (id: string, fit = true) => {
     Keyboard.dismiss();
-    setQuery('');
+    searchBar.close();
     setListFrom(null);
     setAsk(null);
     changeLens({ kind: 'person', id });
@@ -543,7 +575,7 @@ export default function MapScreen() {
   // in view, and the sheet lists them nearest first.
   const showPicks = () => {
     Keyboard.dismiss();
-    setQuery('');
+    searchBar.close();
     setListFrom(null);
     setOpenBubble(null);
     changeLens({ kind: 'picks' });
@@ -611,14 +643,14 @@ export default function MapScreen() {
 
       <TopFade />
       <NeighborhoodTitle {...title} />
-      {lens.kind === 'me' && mode === 'lens' && sheetIndex === 0 && picks.length > 0 && (
+      {lens.kind === 'me' && mode === 'lens' && sheetIndex === 0 && !searchOpen && picks.length > 0 && (
         <PicksChip count={picks.length} faces={pickFaces} onPress={showPicks} />
       )}
       {/* Drop a pin where you're standing; press-and-hold anywhere does the same at your finger. */}
       {/* Only on your own map: arriving on a friend's map (an invite) or Friends' picks, let them look first. */}
-      {showGuide && lens.kind === 'me' && sheetIndex === 0 && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
-      {showHold && !showGuide && lens.kind === 'me' && sheetIndex === 0 && !draft && !selectedId && !locCard && <HoldHint bottom={peek + 12} onDone={holdDone} />}
-      {sheetIndex === 0 && !draft && !selectedId && locCard && (
+      {showGuide && lens.kind === 'me' && sheetIndex === 0 && !searchOpen && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
+      {showHold && !showGuide && lens.kind === 'me' && sheetIndex === 0 && !searchOpen && !draft && !selectedId && !locCard && <HoldHint bottom={peek + 12} onDone={holdDone} />}
+      {sheetIndex === 0 && !searchOpen && !draft && !selectedId && locCard && (
         <LocationCard
           variant={locCard}
           dropping={dropping}
@@ -650,7 +682,7 @@ export default function MapScreen() {
         onAnimate={(from, to) => {
           setSheetIndex(to);
           // Swiping a place card all the way down closes it, as the X does: the sheet comes to
-          // rest on the search field, not on a sliver of card (Robert, Dec 2, 2026). It closes
+          // rest on its handle, not on a sliver of card (Robert, Dec 2, 2026). It closes
           // on release, so the card is already gone as the sheet settles. A short drag snaps
           // back to where it was (gorhom), and dragging between half and full never closes.
           // Adding keeps its draft when swiped down: the X stays right there instead.
@@ -669,49 +701,23 @@ export default function MapScreen() {
         // way so the X is right there (Robert, Oct 12, 2026).
         footerComponent={mode === 'add' && addBar && sheetIndex > 0 ? renderAddFooter : undefined}
       >
-        {(mode === 'lens' || mode === 'search') && (
-          <View>
-            <View style={[styles.search, { backgroundColor: p.fill }]}>
-              <Icon name="magnify" size={20} color={p.ink2} />
-              <SheetInput
-                value={query}
-                onChangeText={(t) => {
-                  if (!query && t) setSearchFrom(cameraCenter.current);
-                  setQuery(t);
-                }}
-                placeholder="Search"
-                placeholderTextColor={p.ink3}
-                style={[styles.searchInput, { color: p.ink }]}
-                onFocus={() => {
-                  setSearching(true);
-                  sheet.current?.snapToIndex(2);
-                }}
-                // A beat later, so tapping a starter lands first.
-                onBlur={() => setTimeout(() => setSearching(false), 200)}
-                onSubmitEditing={() => rememberSearch(query)}
-                returnKeyType="search"
-              />
-              {query.length > 0 && (
-                <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
-                  <Icon name="close-circle" size={18} color={p.ink3} />
-                </Pressable>
-              )}
-            </View>
-            {searching && !query && mode === 'lens' && (
-              <SearchStarters
-                onPick={(q) => {
-                  setSearchFrom(cameraCenter.current);
-                  setQuery(q);
-                }}
-              />
-            )}
-          </View>
-        )}
         <BottomSheetScrollView
           contentContainerStyle={{ paddingBottom: mode === 'add' ? 120 : 40 }}
           keyboardShouldPersistTaps="handled"
           onScroll={GLASS_CHROME ? onSheetScroll : undefined}
         >
+          {/* Search open, nothing typed yet: friends, lists, recent searches and ways in. */}
+          {starting && (
+            <SearchStarters
+              s={s}
+              onPick={searchBar.setQuery}
+              onPerson={openFriend}
+              onList={(id) => {
+                searchBar.close();
+                router.push({ pathname: '/list/[id]', params: { id } });
+              }}
+            />
+          )}
           {mode === 'add' && draft && (
             <AddPlace
               key={session}
@@ -757,7 +763,7 @@ export default function MapScreen() {
               onPress={() => {
                 Keyboard.dismiss();
                 const text = query.trim();
-                setQuery('');
+                searchBar.close();
                 router.push({ pathname: '/save', params: { text } });
               }}
               style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}
@@ -788,8 +794,8 @@ export default function MapScreen() {
               <Text style={[styles.askRowTag, { color: p.ink3 }]}>{PAYWALL_ON ? 'PINKY+' : 'AI'}</Text>
             </Pressable>
           )}
-          {/* Pulled all the way up and empty: show what the search can do. */}
-          {PLUS_ON && mode === 'lens' && sheetIndex === 2 && !query && (
+          {/* Search open and empty: show what asking can do. */}
+          {PLUS_ON && starting && (
             <Pressable
               onPress={() => openAsk('Italian in the West Village, $75 a person for two drinks and an entrée')}
               style={({ pressed }) => [styles.askRow, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}
@@ -841,7 +847,7 @@ export default function MapScreen() {
               onClose={closeAsk}
             />
           )}
-          {mode === 'search' && (
+          {mode === 'search' && !/https?:\/\//i.test(query) && (
             <SearchResults
               s={s}
               query={query}
@@ -849,14 +855,14 @@ export default function MapScreen() {
               me={loc.status === 'granted' ? loc.here : null}
               onSelect={(id) => {
                 rememberSearch(query);
-                setQuery('');
+                searchBar.close();
                 select(id);
               }}
-              onSelectPerson={(id) => showPerson(id)}
-              onChangeQuery={setQuery}
+              onSelectPerson={openFriend}
+              onChangeQuery={searchBar.setQuery}
               onPickCity={(poi) => {
                 Keyboard.dismiss();
-                setQuery('');
+                searchBar.close();
                 // Already on your map (or a friend's) under another spelling: open that card.
                 const mine = new Set(visits.filter((v) => v.userId === meId).map((v) => v.placeId));
                 const known = [...places.values()].filter((pl) => samePlace(pl, poi)).sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)));
@@ -871,7 +877,7 @@ export default function MapScreen() {
               }}
             />
           )}
-          {mode === 'lens' && lens.kind === 'me' && sheetIndex > 0 && (
+          {mode === 'lens' && !starting && lens.kind === 'me' && sheetIndex > 0 && (
             <InViewPanel
               s={s}
               title={scope.name}
@@ -902,15 +908,15 @@ export default function MapScreen() {
               onClose={closeBubble}
             />
           )}
-          {mode === 'lens' && lens.kind === 'friends' && <FriendsPanel s={s} items={items} onSelect={select} />}
-          {mode === 'lens' && lens.kind === 'nyc' && <NycPanel items={items} neighborhoodId={hoodId} onSelect={select} />}
-          {mode === 'lens' && lens.kind === 'picks' && <PicksPanel s={s} picks={picks} onSelect={select} />}
-          {mode === 'lens' && person && <PersonPanel s={s} person={person} items={items} onSelect={select} onFitShared={fitShared} />}
+          {mode === 'lens' && !starting && lens.kind === 'friends' && <FriendsPanel s={s} items={items} onSelect={select} />}
+          {mode === 'lens' && !starting && lens.kind === 'nyc' && <NycPanel items={items} neighborhoodId={hoodId} onSelect={select} />}
+          {mode === 'lens' && !starting && lens.kind === 'picks' && <PicksPanel s={s} picks={picks} onSelect={select} />}
+          {mode === 'lens' && !starting && person && <PersonPanel s={s} person={person} items={items} onSelect={select} onFitShared={fitShared} />}
         </BottomSheetScrollView>
         {/* What scrolls up under the search field or the handle dissolves
             instead of being cut flat. */}
         {GLASS_CHROME && sheetScrolled && (
-          <Feather edge="top" height={22} style={{ top: mode === 'lens' || mode === 'search' ? SEARCH_H + SEARCH_GAP : 0 }} />
+          <Feather edge="top" height={22} style={{ top: 0 }} />
         )}
       </BottomSheet>
       {canGoBack && <SwipeBack onBack={goBack} bottom={tabBar} />}
@@ -923,27 +929,15 @@ function SheetBackground({ style }: { style?: StyleProp<ViewStyle> }) {
   return <Glass style={[style, { borderRadius: 28 }]} intensity={80} />;
 }
 
-// Resting, the sheet is just the handle and the search bar, sitting right on the tab bar
-// (Robert, Oct 12, 2026: as far down as possible, no wasted space).
+// Resting, the sheet is just its handle, sitting right on the tab bar (Robert, Oct 12, 2026: as
+// far down as possible, no wasted space). Search moved into the tab bar on Dec 5, 2026, so the
+// resting sheet is a strip you pull up for what's in view.
 const HANDLE_H = 10;
-const SEARCH_H = 44;
-const SEARCH_GAP = 6;
-const SHEET_PEEK = HANDLE_H + SEARCH_H + SEARCH_GAP;
+const SHEET_PEEK = HANDLE_H + 18;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
   sheetShadow: { shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 14,
-    marginBottom: SEARCH_GAP,
-    paddingHorizontal: 12,
-    height: SEARCH_H,
-    borderRadius: radius.md,
-  },
-  searchInput: { flex: 1, fontSize: 16.5, height: SEARCH_H },
   // 3 + 4 px indicator + 3 (HANDLE_H): the slimmest handle that still reads as one.
   handle: { paddingVertical: 3 },
   askRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 14, marginBottom: 6, padding: 14, borderRadius: radius.md },

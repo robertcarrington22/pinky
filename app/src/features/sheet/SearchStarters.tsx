@@ -2,11 +2,17 @@
 // your recent searches, then a few ways in that show what search understands ("Open now",
 // "Friends loved", "Near me", "New to you"). One tap fills the box. Recent searches stay on this
 // phone (storage), a handful at most.
+//
+// Since search moved to the tab bar (Dec 5, 2026) it also opens on your friends and your lists,
+// so the empty field already shows who and what it can find.
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Glyph';
 import { Text } from '@/components/Text';
+import type { State } from '@/data/store';
 import { storage } from '@/data/storage';
+import { count } from '@/lib/words';
 import { radius, usePalette } from '@/theme';
 
 const KEY = 'places.recentSearches';
@@ -28,11 +34,52 @@ export function rememberSearch(q: string) {
   storage.set(KEY, JSON.stringify(next));
 }
 
-export function SearchStarters({ onPick }: { onPick: (q: string) => void }) {
+type Props = {
+  s: State;
+  onPick: (q: string) => void;
+  onPerson: (personId: string) => void;
+  onList: (listId: string) => void;
+};
+
+export function SearchStarters({ s, onPick, onPerson, onList }: Props) {
   const p = usePalette();
   const past = recent();
+  const friends = s.people.filter((x) => x.id !== s.meId);
+  const lists = s.lists ?? [];
   return (
     <View style={styles.wrap}>
+      {friends.length > 0 && (
+        <>
+          <Text style={[styles.label, { color: p.ink3 }]}>Friends</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.faces} keyboardShouldPersistTaps="always">
+            {friends.map((f) => (
+              <Pressable key={f.id} onPress={() => onPerson(f.id)} style={({ pressed }) => [styles.face, { opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button" accessibilityLabel={f.name}>
+                <Avatar person={f} size={48} />
+                <Text style={[styles.faceName, { color: p.ink }]} numberOfLines={1}>
+                  {f.name}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </>
+      )}
+      {lists.length > 0 && (
+        <>
+          <Text style={[styles.label, { color: p.ink3 }]}>Your lists</Text>
+          <View style={styles.recent}>
+            {lists.map((l) => (
+              <Pressable key={l.id} onPress={() => onList(l.id)} style={({ pressed }) => [styles.recentRow, pressed && { backgroundColor: p.fill }]} accessibilityRole="button">
+                <Icon name="format-list-bulleted" size={17} color={p.ink3} />
+                <Text style={[styles.recentText, { color: p.ink }]} numberOfLines={1}>
+                  {l.title}
+                </Text>
+                <Text style={[styles.meta, { color: p.ink3 }]}>{count(l.placeIds.length, 'place')}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+      {past.length > 0 && <Text style={[styles.label, { color: p.ink3 }]}>Recent</Text>}
       {past.length > 0 && (
         <View style={styles.recent}>
           {past.map((q) => (
@@ -57,7 +104,12 @@ export function SearchStarters({ onPick }: { onPick: (q: string) => void }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingBottom: 6 },
+  wrap: { paddingBottom: 6, paddingTop: 4 },
+  label: { fontSize: 13, paddingHorizontal: 18, marginTop: 12, marginBottom: 4 },
+  faces: { paddingHorizontal: 14, gap: 6 },
+  face: { width: 64, alignItems: 'center', gap: 6, paddingVertical: 4 },
+  faceName: { fontSize: 12.5 },
+  meta: { fontSize: 13 },
   recent: { paddingHorizontal: 8, paddingTop: 4 },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 9, borderRadius: radius.sm },
   recentText: { fontSize: 15.5, flex: 1 },

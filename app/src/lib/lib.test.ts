@@ -1065,6 +1065,11 @@ describe('a search that understands how you ask', () => {
     const raw = 'cheap ramen east village open plate';
     assert.equal(withoutTag(raw, q.tags.find((t) => t.kind === 'when')!), 'cheap ramen east village');
   });
+  it('never "fixes" everyday words: a date is not open late', () => {
+    const q = read('cozy wine bar for a date in the west village');
+    assert.equal(q.when, undefined);
+    assert.ok(!q.tags.some((t) => t.label === 'Open late'));
+  });
   it('forgives one typo in longer words, once the search is clearly a thought', () => {
     assert.equal(read('raman in williamsburg').type?.label, 'Ramen');
     assert.equal(read('ramen williamsbrug').hood?.name, 'Williamsburg');

@@ -1,19 +1,31 @@
 // The tab bar: Home, Map, Friends. Just the words, a small dot under the one you're on,
 // on a floating Liquid Glass capsule (frosted glass on builds or iPhones without it). A light
 // haptic on every switch.
+//
+// Search is its own round button at the far right, beside Friends (Robert, Dec 5, 2026). Tapping
+// it goes to the Map, turns the capsule into the search field and the button into an X; the
+// results fill the Map's sheet (features/search/searchBar). While you type, the bar rides on top
+// of the keyboard.
 import * as Haptics from 'expo-haptics';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Keyboard, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Feather } from '@/components/Feather';
 import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Glyph';
 import { LiquidGlass } from '@/components/LiquidGlass';
-import { Text } from '@/components/Text';
+import { Text, TextInput } from '@/components/Text';
 import { GLASS_CHROME } from '@/features/chrome';
+import { searchBar, useSearchBar } from '@/features/search/searchBar';
+import { rememberSearch } from '@/features/sheet/SearchStarters';
 import { fonts, radius, usePalette } from '@/theme';
 
 /** Height of the bar above the home indicator. Screens pad by this plus the bottom inset. */
 export const TAB_BAR_HEIGHT = 54;
+const CAPSULE_H = TAB_BAR_HEIGHT - 8;
+const SIDE = 20;
+const GAP = 8;
 
 export function useTabBarHeight(): number {
   return TAB_BAR_HEIGHT + useSafeAreaInsets().bottom;
@@ -29,9 +41,52 @@ type Props = {
   };
 };
 
+/** How far the keyboard reaches up the screen (0 when it's down). */
+function useKeyboardHeight(): Animated.Value {
+  const [lift] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      Animated.timing(lift, { toValue: e.endCoordinates.height, duration: ios ? e.duration || 250 : 0, useNativeDriver: true }).start();
+    });
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (e) => {
+      Animated.timing(lift, { toValue: 0, duration: ios ? e.duration || 250 : 0, useNativeDriver: true }).start();
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [lift]);
+  return lift;
+}
+
 export function TabBar({ state, navigation }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  const search = useSearchBar();
+  const input = useRef<RNTextInput>(null);
+  const keyboard = useKeyboardHeight();
+  const onMap = state.routes[state.index]?.name === 'index';
+
+  // Opening the field puts the cursor in it; closing it puts the keyboard away.
+  useEffect(() => {
+    if (search.open) {
+      const t = setTimeout(() => input.current?.focus(), 60);
+      return () => clearTimeout(t);
+    }
+    Keyboard.dismiss();
+  }, [search.open]);
+
+  const openSearch = () => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    if (!onMap) navigation.navigate('index');
+    searchBar.open();
+  };
+  const closeSearch = () => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    searchBar.close();
+  };
+
   const tabs = (
     <View style={styles.row}>
       {state.routes.map((route, i) => {
@@ -59,28 +114,96 @@ export function TabBar({ state, navigation }: Props) {
       })}
     </View>
   );
+
+  const field = (
+    <View style={styles.field}>
+      <Icon name="magnify" size={19} color={p.ink2} />
+      <TextInput
+        ref={input}
+        value={search.query}
+        onChangeText={searchBar.setQuery}
+        placeholder="Places, friends, lists"
+        placeholderTextColor={p.ink3}
+        style={[styles.input, { color: p.ink }]}
+        onSubmitEditing={() => rememberSearch(search.query)}
+        returnKeyType="search"
+        autoCorrect={false}
+        accessibilityLabel="Search"
+      />
+      {search.query.length > 0 && (
+        <Pressable onPress={() => searchBar.setQuery('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+          <Icon name="close-circle" size={18} color={p.ink3} />
+        </Pressable>
+      )}
+    </View>
+  );
+
+  const button = (
+    <Pressable
+      onPress={search.open ? closeSearch : openSearch}
+      accessibilityRole="button"
+      accessibilityLabel={search.open ? 'Close search' : 'Search'}
+      hitSlop={6}
+      style={({ pressed }) => [styles.circleTap, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      <Icon name={search.open ? 'close' : 'magnify'} size={22} color={p.ink} />
+    </Pressable>
+  );
+
+  // Riding on the keyboard: the bar's bottom edge sits a little above it.
+  // A keyboard k tall moves the bar up by k + 8 - rest, so its bottom edge lands 8 above it.
+  const rest = insets.bottom ? insets.bottom - 6 : 8;
+  const flatUntil = Math.max(rest - 8, 0);
+  const lifted = {
+    transform: [
+      {
+        translateY: keyboard.interpolate({
+          inputRange: flatUntil > 0 ? [0, flatUntil, 2000] : [0, 2000],
+          outputRange: flatUntil > 0 ? [0, 0, -(2000 + 8 - rest)] : [0, -(2000 + 8 - rest)],
+          extrapolate: 'clamp',
+        }),
+      },
+    ],
+  };
+
   if (GLASS_CHROME) {
     // The words float on a Liquid Glass capsule, and what scrolls under it
     // dissolves into a feathered blur instead of meeting a line.
     return (
-      <View pointerEvents="box-none" style={[styles.bar, { height: TAB_BAR_HEIGHT + insets.bottom }]}>
+      <Animated.View pointerEvents="box-none" style={[styles.bar, { height: TAB_BAR_HEIGHT + insets.bottom }, search.open && lifted]}>
         <Feather edge="bottom" height={TAB_BAR_HEIGHT + insets.bottom + 28} />
-        <LiquidGlass style={[styles.capsule, { bottom: insets.bottom ? insets.bottom - 6 : 8 }]}>{tabs}</LiquidGlass>
-      </View>
+        <LiquidGlass style={[styles.capsule, { bottom: rest }]}>{search.open ? field : tabs}</LiquidGlass>
+        <LiquidGlass interactive style={[styles.circle, { bottom: rest }]}>
+          {button}
+        </LiquidGlass>
+      </Animated.View>
     );
   }
   return (
-    <Glass style={[styles.bar, { paddingBottom: insets.bottom, height: TAB_BAR_HEIGHT + insets.bottom }]} intensity={80}>
-      {tabs}
-    </Glass>
+    <Animated.View style={[styles.bar, search.open && lifted]}>
+      <Glass style={[styles.flat, { paddingBottom: insets.bottom, height: TAB_BAR_HEIGHT + insets.bottom }]} intensity={80}>
+        <View style={styles.flatRow}>
+          {search.open ? <View style={[styles.flatField, { backgroundColor: p.fill }]}>{field}</View> : tabs}
+          <View style={styles.flatButton}>{button}</View>
+        </View>
+      </Glass>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderLeftWidth: 0, borderRightWidth: 0, borderBottomWidth: 0 },
-  capsule: { position: 'absolute', left: 20, right: 20, height: TAB_BAR_HEIGHT - 8, borderRadius: radius.pill },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  flat: { borderLeftWidth: 0, borderRightWidth: 0, borderBottomWidth: 0 },
+  flatRow: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 4 },
+  flatField: { flex: 1, height: 40, borderRadius: radius.pill },
+  flatButton: { width: 52, alignItems: 'center', justifyContent: 'center' },
+  capsule: { position: 'absolute', left: SIDE, right: SIDE + CAPSULE_H + GAP, height: CAPSULE_H, borderRadius: radius.pill },
+  circle: { position: 'absolute', right: SIDE, width: CAPSULE_H, height: CAPSULE_H, borderRadius: radius.pill },
+  circleTap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5, paddingTop: 2 },
   label: { ...fonts.displayMedium, fontSize: 15, letterSpacing: -0.1 },
   dot: { width: 5, height: 5, borderRadius: 2.5 },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
+  input: { flex: 1, minWidth: 0, fontSize: 16.5, height: CAPSULE_H },
 });

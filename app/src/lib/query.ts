@@ -125,6 +125,14 @@ const FILLER = new Set(
   ),
 );
 
+// Everyday words that are one letter from something Pinky reads but mean what they say: "a date"
+// isn't "late", "cozy" isn't "cozi", "night" isn't "nigh". Never spell-corrected.
+const PLAIN = new Set(
+  'date dates dating night nights cozy cute nice quiet loud chill vibe vibes romantic dinner lunch drink drinks group groups solo work working birthday special view views first friend sunday saturday friday weekend'.split(
+    ' ',
+  ),
+);
+
 // Price words: Pinky doesn't know prices yet, so "cheap" is understood and set aside, never matched
 // against names, which would leave nothing.
 const PRICE = /(^| )(cheap|cheaper|cheapest|affordable|inexpensive|budget|expensive|pricey|fancy|splurge|upscale|(under|below|less than) \d+( dollars| bucks)?)(?= |$)/g;
@@ -170,7 +178,7 @@ function correct(q: string, vocab: Set<string>, known: Set<string>): { q: string
   const fixed = new Map<string, string>();
   const words = q.split(' ').map((w) => {
     const bare = w.replace(/'s$/, '');
-    if (bare.length < 4 || vocab.has(bare) || known.has(bare) || FILLER.has(bare) || /\d/.test(bare)) return w;
+    if (bare.length < 4 || vocab.has(bare) || known.has(bare) || FILLER.has(bare) || PLAIN.has(bare) || /\d/.test(bare)) return w;
     const allowed = bare.length >= 7 ? 2 : 1;
     let best: string | null = null;
     let bestD = allowed + 1;

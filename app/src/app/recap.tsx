@@ -4,7 +4,7 @@
 // Messages or a story. Just me places never appear on it.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef } from 'react';
-import { Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from '@/components/Glass';
@@ -25,6 +25,7 @@ export default function RecapScreen() {
   const { month = new Date().toISOString().slice(0, 7) } = useLocalSearchParams<{ month?: string }>();
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const meId = useStore((s) => s.meId);
   const people = useStore((s) => s.people);
   const visits = useStore((s) => s.visits);
@@ -69,7 +70,10 @@ export default function RecapScreen() {
       {/* The card: what Share turns into an image. */}
       <View ref={card} collapsable={false} style={[styles.card, { backgroundColor: p.bg }]}>
         <Logo size={22} />
-        <Text style={[styles.month, { color: p.ink }]}>{name}</Text>
+        {/* One line, always: "September" steps down so it never breaks mid-word. */}
+        <Text style={[styles.month, monthFit(name, width - 48), { color: p.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+          {name}
+        </Text>
         <Text style={[styles.inCity, { color: p.ink2 }]}>in {CITY.name}</Text>
 
         {r.newPlaces === 0 ? (
@@ -108,6 +112,12 @@ export default function RecapScreen() {
       </View>
     </ScrollView>
   );
+}
+
+/** The month's size: 76 when it fits on one line, smaller for the long ones. */
+function monthFit(name: string, width: number) {
+  const size = Math.min(76, Math.floor(width / (name.length * 0.63)));
+  return { fontSize: size, lineHeight: size + 2, letterSpacing: (-3 * size) / 76 };
 }
 
 function Fact({ big, label, detail }: { big: string; label: string; detail?: string }) {

@@ -38,9 +38,10 @@ import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme
 // Until we know better: the middle of the city.
 const CITY_CENTER: LatLng = CITY.center;
 
-/** Leave for the tabs: Home, or the map with the place open. */
+/** Leave: the map with the place open, or back where you were (Home when there's nothing to go back to). */
 function leave(place?: string) {
   if (place) openOnMap({ place });
+  else if (router.canGoBack()) router.back();
   else if (router.canDismiss()) {
     router.dismissAll();
     router.navigate('/home');
