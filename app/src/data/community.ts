@@ -10,6 +10,7 @@ import type { LatLng, Place } from '@/lib/types';
 
 import { LIVE } from './live/config';
 import { supabase } from './live/client';
+import { streetAddress } from '@/lib/address';
 
 const URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY;
@@ -101,7 +102,7 @@ export function useTrending(near: LatLng): TrendingPlace[] {
     rpc<Row[]>('trending_places', { p_lat: near.latitude, p_lng: near.longitude, p_limit: 10 }).then((rows) => {
       const known = getState().places;
       const list = (rows ?? []).map((r) => ({
-        place: known.get(r.id) ?? ({ id: r.id, name: r.name, category: r.category, coord: { latitude: r.lat, longitude: r.lng }, address: r.address ?? undefined, neighborhoodId: 'unknown' } as Place),
+        place: known.get(r.id) ?? ({ id: r.id, name: r.name, category: r.category, coord: { latitude: r.lat, longitude: r.lng }, address: streetAddress(r.address), neighborhoodId: 'unknown' } as Place),
         people: r.people,
       }));
       trendingCache = { key, list };

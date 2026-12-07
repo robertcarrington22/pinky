@@ -6,6 +6,7 @@
 import { isKind } from '@/lib/kinds';
 import { NEAR_M, WIDE_M, classifyOsm, type Poi } from '@/lib/poi';
 import type { Category, LatLng } from '@/lib/types';
+import { streetAddress } from '@/lib/address';
 
 type DirectoryPoi = Omit<Poi, 'distanceM'>;
 
@@ -50,7 +51,7 @@ async function fromPlaces(at: LatLng, reachM: number): Promise<DirectoryPoi[] | 
     category: r.category,
     kind: isKind(r.kind) ? r.kind : undefined,
     coord: { latitude: r.lat, longitude: r.lng },
-    address: r.address ?? undefined,
+    address: streetAddress(r.address),
     tier: r.tier ?? undefined,
   }));
 }

@@ -13,6 +13,7 @@ import { CITY } from '@/lib/city';
 import { isKind } from '@/lib/kinds';
 import type { Poi } from '@/lib/poi';
 import type { Category } from '@/lib/types';
+import { streetAddress } from '@/lib/address';
 
 type Native = {
   readVideo(uri: string, perSecond: number): Promise<Frame[]>;
@@ -108,7 +109,7 @@ export async function matchRows(rows: BeliRow[], onProgress: (p: number) => void
           category: m.category,
           kind: isKind(m.kind) ? m.kind : undefined,
           coord: { latitude: m.lat, longitude: m.lng },
-          address: m.address ?? undefined,
+          address: streetAddress(m.address),
           distanceM: m.distance_m,
           placeId: m.place_id ?? undefined,
         };

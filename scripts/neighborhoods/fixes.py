@@ -5,7 +5,7 @@ It rewrites app/src/lib/neighborhoods.data.ts in place and is safe to run twice.
 
 Why (Robert, Dec 5 2026):
 - OSM's "Linden Hill" point named the whole East Williamsburg NTA, so Sey Coffee and
-  House of Yes read "Linden Hill". South of ~Johnson Ave (Morgan Ave, the L at Morgan
+  House of Yes read "Linden Hill". South of ~Grand St (Elsewhere on Johnson Ave, the L at Morgan
   and Jefferson) is what people call Bushwick; north of it is East Williamsburg.
 - The "DUMBO" cell is really NYC's "Downtown Brooklyn-DUMBO-Boerum Hill" NTA, so
   Henry's End on Henry St read "DUMBO". Brooklyn Heights (west of Court St / Cadman
@@ -101,7 +101,7 @@ def main() -> None:
     # East Williamsburg NTA: south of Johnson Ave joins Bushwick, the rest is East Williamsburg.
     ew = row(rows, "linden-hill-brooklyn")
     if ew:
-        cut = 40.7095
+        cut = 40.7115  # just south of Grand St: Elsewhere on Johnson Ave is Bushwick
         bushwick = row(rows, "bushwick-brooklyn")
         bushwick[5] = bushwick[5] + clip_all(ew[5], south_of(cut))
         lat, lng = centroid(bushwick[5])

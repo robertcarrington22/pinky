@@ -15,6 +15,7 @@ import { visibleLabels } from './labels.ts';
 import { itemsForLens, scoresFor } from './lens.ts';
 import { formatMiles, listView } from './list.ts';
 import { bubbleGroup, inNyc, neighborhoodAt, scopeFor, scopeForView } from './neighborhoods.ts';
+import { streetAddress } from './address.ts';
 import { categoryFromOsm, classifyOsm, formatDistance, holdReachM, mergeNearby, samePlace } from './poi.ts';
 import { rankScore, type Rater } from './rank.ts';
 import { applePriority, clampScore, formatScore, labelPriority, pinScale, scoreWord } from './score.ts';
@@ -134,6 +135,8 @@ describe('geo + neighborhoods', () => {
       ["Henry's End, 44 Henry St", 40.6996, -73.9932, 'Brooklyn Heights'],
       ['Sey Coffee, 18 Grattan St', 40.7057, -73.9316, 'Bushwick'],
       ['House of Yes, 2 Wyckoff Ave', 40.7069, -73.9235, 'Bushwick'],
+      ['Elsewhere, 599 Johnson Ave', 40.7095, -73.923, 'Bushwick'],
+      ['Grand St and Morgan Ave', 40.7136, -73.933, 'East Williamsburg'],
       ["Sahadi's, 187 Atlantic Ave", 40.6905, -73.9937, 'Brooklyn Heights'],
       ['Taverna Kyclades, Ditmars Blvd', 40.7742, -73.9083, 'Astoria'],
       ["Mike's Deli, Arthur Ave", 40.855, -73.8879, 'Belmont'],
@@ -1424,5 +1427,34 @@ describe('inNyc', () => {
     ];
     for (const [name, latitude, longitude] of inside) assert.ok(inNyc({ latitude, longitude }), name);
     for (const [name, latitude, longitude] of outside) assert.ok(!inNyc({ latitude, longitude }), name);
+  });
+});
+
+describe('streetAddress', () => {
+  it('keeps the street part, the way Apple Maps shows it', () => {
+    const cases: [string | null, string | undefined][] = [
+      ['65th Pl, New York, 11378', '65th Pl'],
+      ['1411 Broadway, New York, NY 10001', '1411 Broadway'],
+      ['262 W 38th St, New York, NY 10018, United States', '262 W 38th St'],
+      ['36 West 47th Street Suite 607 New York, NY 10036', '36 W 47th St'],
+      ['139 Center St Ste 304 New York NY 10013-4554 New york NY 10013 United States', '139 Center St'],
+      ['918 E. 51st Street, Brooklyn, NY 11203', '918 E 51st St'],
+      ['Avenue, 139 Flatbush Ave, Brooklyn, NY 11217', '139 Flatbush Ave'],
+      ['Union Ave &, N 12th St', 'Union Ave & N 12th St'],
+      ['976 Grand Street, Studio D', '976 Grand St'],
+      ['23 Vanderbilt Avenue, Grand Central Terminal  Dining Concourse/ Track 115', '23 Vanderbilt Ave'],
+      ['300 Cadman Plaza West One Pierrepont Plaza 12th Floor #162', '300 Cadman Plaza West One Pierrepont Plaza'],
+      ['3005 Whitestone Expressway (in Whitestone Lanes parking lot)', '3005 Whitestone Expy'],
+      ['70-64 Kissena Blvd, Flushing, NY 11367', '70-64 Kissena Blvd'],
+      ['Terminal 4, Concourse B', 'Terminal 4'],
+      ['1 Box St', '1 Box St'],
+      ['575 Flatbush Ave', '575 Flatbush Ave'],
+      ['18 Grattan St', '18 Grattan St'],
+      ['514 Central Ave Jersey City, NJ 07307', '514 Central Ave'],
+      ['West End Ave', 'West End Ave'],
+      [null, undefined],
+      ['', undefined],
+    ];
+    for (const [raw, want] of cases) assert.equal(streetAddress(raw), want, String(raw));
   });
 });

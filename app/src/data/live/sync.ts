@@ -11,6 +11,7 @@ import type { Category, Person, Place, PlaceList, Plan, Send, Thought, Visit } f
 import { EMPTY, getState, replaceState } from '../store';
 import { supabase } from './client';
 import { flush, pending } from './remote';
+import { streetAddress } from '@/lib/address';
 
 export type SyncResult = 'ok' | 'offline' | 'signedOut' | 'noProfile';
 
@@ -130,7 +131,7 @@ export async function refresh(): Promise<SyncResult> {
   const addPlace = (r: { id: string; name: string; category: Category; kind: string | null; address: string | null; lat: number; lng: number }) => {
     const coord = { latitude: r.lat, longitude: r.lng };
     const kind = r.kind && (KINDS as Record<string, { category: Category }>)[r.kind]?.category === r.category ? (r.kind as Kind) : kindFromName(r.name, r.category);
-    places.set(r.id, { id: r.id, name: r.name, category: r.category, kind, coord, address: r.address ?? undefined, neighborhoodId: neighborhoodAt(coord)?.id ?? 'unknown' });
+    places.set(r.id, { id: r.id, name: r.name, category: r.category, kind, coord, address: streetAddress(r.address), neighborhoodId: neighborhoodAt(coord)?.id ?? 'unknown' });
   };
   for (const r of (info.data ?? []) as Parameters<typeof addPlace>[0][]) addPlace(r);
   // A place sent to you may be on nobody's map you can see yet: it comes with the send.

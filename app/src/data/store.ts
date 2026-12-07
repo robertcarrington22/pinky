@@ -20,6 +20,7 @@ import { LIVE } from './live/config';
 import { remote } from './live/remote';
 import { ME, MOVED_IN, PEOPLE, PLACES, SEED_LISTS, SEED_PLANS, SEED_SENDS, SEED_THOUGHTS, SEED_VISITS } from './seed';
 import { storage } from './storage';
+import { streetAddress } from '@/lib/address';
 
 export type State = {
   meId: string;
@@ -57,7 +58,7 @@ function initialLive(): State {
   if (!saved) return EMPTY;
   try {
     const s = JSON.parse(saved) as Omit<State, 'places'> & { places: Place[] };
-    const places = s.places.map((p) => withKind({ ...p, neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
+    const places = s.places.map((p) => withKind({ ...p, address: streetAddress(p.address), neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
     return { ...EMPTY, ...s, places: new Map(places.map((p) => [p.id, p])) };
   } catch {
     return EMPTY;
@@ -84,7 +85,7 @@ function initial(): State {
   try {
     const s = JSON.parse(saved) as { places: Place[]; visits: Visit[]; thoughts: Thought[]; sends?: Send[]; lists?: PlaceList[]; plans?: Plan[] };
     // Neighborhood ids come from the current shapes, so re-tag on load (ids change when the map is rebuilt).
-    const places = s.places.map((p) => withKind({ ...p, neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
+    const places = s.places.map((p) => withKind({ ...p, address: streetAddress(p.address), neighborhoodId: neighborhoodAt(p.coord)?.id ?? 'unknown' }));
     // Saves from before the list existed have no list dates: borrow them from the seed.
     const seeded = new Map(SEED_VISITS.map((v) => [`${v.userId}:${v.placeId}`, v]));
     const visits = s.visits.map((v) => {

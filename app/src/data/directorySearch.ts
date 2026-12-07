@@ -7,6 +7,7 @@ import { isKind } from '@/lib/kinds';
 import type { Poi } from '@/lib/poi';
 import type { QueryType } from '@/lib/query';
 import type { Category, LatLng } from '@/lib/types';
+import { streetAddress } from '@/lib/address';
 
 const URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY;
@@ -67,7 +68,7 @@ export function useDirectorySearch(ask: DirectoryAsk | null): { results: Directo
             category: r.category,
             kind: isKind(r.kind) ? r.kind : undefined,
             coord: { latitude: r.lat, longitude: r.lng },
-            address: r.address ?? undefined,
+            address: streetAddress(r.address),
             distanceM: r.distance_m,
             detail: r.detail ?? undefined,
             hours: r.hours ?? undefined,
