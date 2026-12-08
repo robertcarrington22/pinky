@@ -162,6 +162,63 @@ def directory_site(web: dict) -> str | None:
     return u
 
 
+# Words a place's name shares with thousands of others: a domain carrying only these doesn't name it
+# ("Tompkins Park" on nycgovparks.org, "Johnny's Fried Chicken" on johnsfriedchicken.com).
+PLACE_WORDS = GENERIC_NAME | set("park parks garden gardens playground field square plaza beach center centre museum "
+                                 "theatre theater theatres theaters cinema cinemas movies hotel inn suites market "
+                                 "gallery church school library chicken fried burger burgers wines wine spirits liquor "
+                                 "liquors nails salon hair beauty spa barber cleaners laundromat pharmacy gym fitness "
+                                 "studio food foods bakery bagels bagel tacos taco sushi halal thai chinese wok".split())
+# What a venue's domain adds around its name (pinkmetalbk.com, eatlartusi.com, jimmyspizzeriabronx.com).
+DOMAIN_FILLER = sorted({w for w in CITY["words"] | PLACE_WORDS | set(
+    "newyork lic usa eat eats dine get visit official online order menu the and inc llc group hospitality house "
+    "pub tavern bistro trattoria ristorante cuisine express shoppe boutique jewelers jewelry florist florists flowers "
+    "irish italian mexican peruvian indian french japanese korean greek turkish spanish cuban caribbean jamaican "
+    "american dominican colombian ecuadorian halal kosher vegan jewels togo home".split()) if len(w) >= 3},
+                       key=len, reverse=True)
+SUBDOMAIN = {"www", "shop", "order", "locations", "location", "stores", "store", "m", "en", "home"}
+SECOND_LEVEL = {"com", "co", "net", "org", "gov", "edu", "ac"}  # kidspot.com.au
+DOMAIN_ENDS = ("usa", "nyc", "ny", "bk", "bx", "si", "li", "us")
+
+
+def site_named(name: str, url: str) -> bool:
+    """Does the domain carry the place's name? Robert (Dec 8): a directory's link to a site we couldn't
+    read is the card's Website only if it does (a wrong business's site is worse than none; some good
+    links go too). Each of the name's words (and the words joined, "&" as "and") is taken out of the
+    domain, then filler (nyc, bk, eat, pizza...): what's left must be 3 letters or fewer, and a word
+    of the name's own must have been there. An acronym domain passes only as the whole name's
+    initials ("American Museum of Natural History" amnh.org), never part of it (kfc.com is not
+    "J.F. Kennedy Fried Chicken")."""
+    h = host_of(url or "").lower().removeprefix("www.")
+    if BUILDER.search("." + h):
+        labels = h.split(".")[:1]  # mikehallstudio.wordpress.com: the venue's own part
+    else:
+        labels = [x for x in h.split(".")[:-1] if x not in SUBDOMAIN and x not in SECOND_LEVEL]
+    label = re.sub(r"[^a-z0-9]", "", fold("".join(labels)))
+    toks = _toks((name or "").replace("&", " and "))
+    if not label or not toks:
+        return False
+    words = [w for w in toks if w not in ("and", "of", "the", "at", "by", "on", "in", "a", "an")]
+    if len(label) <= 4 and "".join(w[0] for w in words) == label:
+        return True
+    forms = {"".join(toks), "".join(words)} | {v for w in toks for v in (w, w.rstrip("s"), {"st": "saint"}.get(w, w),
+                                                                           {"st": "street"}.get(w, w))}
+
+    def named(label: str) -> bool:
+        rest, own = label, False
+        # longest first, the name's words and the filler together ("theatre" goes before "the" can split it)
+        for f in sorted({f for f in forms if len(f) >= 3 or f == label} | set(DOMAIN_FILLER), key=len, reverse=True):
+            if f in rest:
+                rest = rest.replace(f, " ")
+                if f in forms:
+                    own = own or (f not in PLACE_WORDS | CITY["words"] or len(f) >= 5 and f == "".join(toks))
+        return own and len(rest.replace(" ", "")) <= 3
+
+    # a city ending comes off whole, never from inside a word: pinkmetalbk.com, gamehausny.com (DivaNY keeps its own)
+    ends = [label[: -len(e)] for e in DOMAIN_ENDS if len(label) > len(e) + 2 and label.endswith(e)]
+    return any(named(x) for x in [label] + ends[:1])
+
+
 def site_trust(p: dict, web: dict, ex: dict, osm: dict | None, phones: list[str], text=lambda: "") -> dict:
     """Is this site the venue's, and which of its pieces may the card use?
 
@@ -515,7 +572,8 @@ def summarize_place(db, p: dict, mt: dict[str, list], web: dict | None, commons:
             put("website", web.get("final_url") or web["url"], "web")
         else:
             ex = {}
-            put("website", directory_site(web), "directory")
+            u = directory_site(web)
+            put("website", u if u and site_named(p["name"], u) else None, "directory")
     ld = ex.get("jsonld") or {}
     sub = ex.get("subpages") or {}
     links = ex.get("links") or {}

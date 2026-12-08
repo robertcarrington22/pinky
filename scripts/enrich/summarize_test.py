@@ -1,7 +1,7 @@
 """summarize: python -m unittest summarize_test (from scripts/enrich). No network."""
 import unittest
 
-from summarize import directory_site
+from summarize import directory_site, site_named
 
 
 class DirectorySite(unittest.TestCase):
@@ -44,3 +44,29 @@ class DirectorySite(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SiteNamed(unittest.TestCase):
+    """Robert (Dec 8): a directory's link is the Website only if the domain carries the place's name."""
+
+    def test_another_business_drops(self):
+        for name, url in [("J.F. Kennedy Fried Chicken & Pizza", "http://www.kfc.com/"),
+                          ("Saint Nicholas Furniture", "https://www.nycgovparks.org/parks/st-nicholas"),
+                          ("Tompkins Park", "https://www.nycgovparks.org/parks/tompkins-park"),
+                          ("Wines & Spirits of Howard Beach", "http://www.learningexpress.com/"),
+                          ("Monk's Cafe", "http://www.tomsrestaurant.net/"),
+                          ("Pilys Fashion", "http://pilisfashion.ws/")]:
+            self.assertFalse(site_named(name, url), (name, url))
+
+    def test_its_own_name_keeps(self):
+        for name, url in [("KFC", "https://www.kfc.com/"),
+                          ("American Museum of Natural History", "http://amnh.org/"),
+                          ("Pink Metal", "https://pinkmetalbk.com/"),
+                          ("Jimmy's Pizzeria", "http://jimmyspizzeriabronx.com/"),
+                          ("Kennedys fried chicken", "http://kennedyfriedchicken.com/"),
+                          ("The Ophelia Theater", "https://opheliatheatre.com/"),
+                          ("DivaNY", "http://www.divany.com/"),
+                          ("Mike Hall Studio", "https://mikehallstudio.wordpress.com/"),
+                          ("Samuel", "https://samuel-jewels.com/"),
+                          ("Danny & Nicole", "http://www.dannyandnicole.com/")]:
+            self.assertTrue(site_named(name, url), (name, url))
