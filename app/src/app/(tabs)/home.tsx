@@ -5,7 +5,7 @@
 import * as Location from 'expo-location';
 import { router, useScrollToTop } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -14,7 +14,9 @@ import { Photo } from '@/components/Photo';
 import { ScoreRow } from '@/components/ScoreRow';
 import { Postmark, Quote, ScoreChip } from '@/components/Signature';
 import { Text } from '@/components/Text';
+import { usePlaceDetails } from '@/data/details';
 import { shareInvite } from '@/data/invite';
+import { usePlaceSummary } from '@/data/summaries';
 import { api, useStore } from '@/data/store';
 import { FromPhotos } from '@/features/home/FromPhotos';
 import { PlaceSheet, showPlace } from '@/features/home/PlaceSheet';
@@ -31,11 +33,12 @@ import { friendsFeed, greeting, rememberThis, toTry, waitingForScore, type FeedI
 import { kindLabel } from '@/lib/kinds';
 import { formatMiles } from '@/lib/list';
 import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
+import { cardModel } from '@/lib/placeCard';
 import { lastMonth, monthRecap, showRecapCard } from '@/lib/recap';
 import { formatScore } from '@/lib/score';
 import type { LatLng, Place, PlaceList } from '@/lib/types';
 import { count } from '@/lib/words';
-import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
+import { categoryColor, categoryLabel, fonts, onPhoto, radius, usePalette } from '@/theme';
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 
@@ -164,10 +167,13 @@ function ListsRow({ lists, places }: { lists: PlaceList[]; places: Map<string, P
 /**
  * Your list, given a real place on Home (Robert, Oct 13, 2026): a row of cards, nearest first
  * when we know where you are, each with the friend who loved it most, then "See all".
+ * Each card wears the place's cover from its directory card (the same photo or logo the place
+ * sheet opens with, credited); without one it keeps the category icon (Robert, Dec 8, 2026).
  * Empty, it says how to start one.
  */
 function ToTryRow({ items, total }: { items: TryItem[]; total: number }) {
   const p = usePalette();
+  const details = usePlaceDetails(items.map((t) => ({ key: t.place.id, name: t.place.name, coord: t.place.coord, category: t.place.category })));
   return (
     <>
       <View style={styles.tryHead}>
@@ -182,43 +188,9 @@ function ToTryRow({ items, total }: { items: TryItem[]; total: number }) {
         <Text style={[styles.tryEmpty, { color: p.ink2 }]}>Places you want to go land here. Tap Add to your list on any place, or on one a friend loves.</Text>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tryRow}>
-          {items.map((t) => {
-            const c = categoryColor[t.place.category];
-            const hood = neighborhoodById(t.place.neighborhoodId)?.name;
-            return (
-              <Pressable
-                key={t.place.id}
-                onPress={() => showPlace(t.place.id)}
-                style={({ pressed }) => [styles.tryCard, { backgroundColor: p.fill, opacity: pressed ? 0.75 : 1 }]}
-                accessibilityRole="button"
-                accessibilityLabel={`${t.place.name}${hood ? `, ${hood}` : ''}`}
-              >
-                <View style={[styles.tryGlyph, { backgroundColor: c + '1F' }]}>
-                  <CategoryGlyph category={t.place.category} kind={t.place.kind} size={17} color={c} />
-                </View>
-                <Text style={[styles.tryName, { color: p.ink }]} numberOfLines={2}>
-                  {t.place.name}
-                </Text>
-                <Text style={[styles.tryMeta, { color: p.ink2 }]} numberOfLines={1}>
-                  {[kindLabel(t.place.kind, t.place.category, categoryLabel), hood].filter(Boolean).join(' · ')}
-                </Text>
-                <View style={styles.tryFoot}>
-                  {t.friend ? (
-                    <>
-                      <ScoreChip score={t.friend.score} size="sm" />
-                      <Text style={[styles.tryFootText, { color: p.ink2 }]} numberOfLines={1}>
-                        {t.friend.name}
-                      </Text>
-                    </>
-                  ) : (
-                    <Text style={[styles.tryFootText, { color: p.ink3 }]} numberOfLines={1}>
-                      {t.away !== null ? `${formatMiles(t.away)} away` : t.listedOn ? `Saved ${shortDate(t.listedOn)}` : 'On your list'}
-                    </Text>
-                  )}
-                </View>
-              </Pressable>
-            );
-          })}
+          {items.map((t) => (
+            <TryCard key={t.place.id} t={t} poiId={details.get(t.place.id)?.poiId} />
+          ))}
           {total > items.length && (
             <Pressable onPress={() => openOnMap({ list: true })} style={({ pressed }) => [styles.tryCard, styles.tryMore, { borderColor: p.hairline, opacity: pressed ? 0.75 : 1 }]} accessibilityRole="button">
               <Text style={[styles.tryName, { color: p.ink }]}>See all {total}</Text>
@@ -228,6 +200,57 @@ function ToTryRow({ items, total }: { items: TryItem[]; total: number }) {
         </ScrollView>
       )}
     </>
+  );
+}
+
+/** One place on your To try row: its cover when the directory has one, else its category icon. */
+function TryCard({ t, poiId }: { t: TryItem; poiId: string | undefined }) {
+  const p = usePalette();
+  const cover = cardModel(usePlaceSummary(poiId), { day: 0, minute: 0 }).cover;
+  const c = categoryColor[t.place.category];
+  const hood = neighborhoodById(t.place.neighborhoodId)?.name;
+  return (
+    <Pressable
+      onPress={() => showPlace(t.place.id)}
+      style={({ pressed }) => [styles.tryCard, { backgroundColor: p.fill, opacity: pressed ? 0.75 : 1 }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${t.place.name}${hood ? `, ${hood}` : ''}`}
+    >
+      {cover ? (
+        <View style={[styles.tryCover, { backgroundColor: cover.tint ?? p.hairline }]}>
+          <Image source={{ uri: cover.url }} style={cover.fill ? StyleSheet.absoluteFill : styles.tryBadge} resizeMode={cover.fill ? 'cover' : 'contain'} accessibilityLabel={cover.credit} />
+          <View style={[styles.tryCredit, { backgroundColor: onPhoto.scrim }]}>
+            <Text style={[styles.tryCreditText, { color: onPhoto.ink }]} numberOfLines={1}>
+              {cover.credit}
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <View style={[styles.tryGlyph, { backgroundColor: c + '1F' }]}>
+          <CategoryGlyph category={t.place.category} kind={t.place.kind} size={17} color={c} />
+        </View>
+      )}
+      <Text style={[styles.tryName, { color: p.ink }]} numberOfLines={2}>
+        {t.place.name}
+      </Text>
+      <Text style={[styles.tryMeta, { color: p.ink2 }]} numberOfLines={1}>
+        {[kindLabel(t.place.kind, t.place.category, categoryLabel), hood].filter(Boolean).join(' · ')}
+      </Text>
+      <View style={styles.tryFoot}>
+        {t.friend ? (
+          <>
+            <ScoreChip score={t.friend.score} size="sm" />
+            <Text style={[styles.tryFootText, { color: p.ink2 }]} numberOfLines={1}>
+              {t.friend.name}
+            </Text>
+          </>
+        ) : (
+          <Text style={[styles.tryFootText, { color: p.ink3 }]} numberOfLines={1}>
+            {t.away !== null ? `${formatMiles(t.away)} away` : t.listedOn ? `Saved ${shortDate(t.listedOn)}` : 'On your list'}
+          </Text>
+        )}
+      </View>
+    </Pressable>
   );
 }
 
@@ -442,8 +465,12 @@ const styles = StyleSheet.create({
   tryHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingRight: 20 },
   tryLabel: { flex: 1 },
   tryRow: { paddingHorizontal: 16, gap: 10 },
-  tryCard: { width: 158, minHeight: 150, padding: 14, borderRadius: radius.lg },
+  tryCard: { width: 158, minHeight: 150, padding: 14, borderRadius: radius.lg, overflow: 'hidden' },
   tryMore: { alignItems: 'flex-start', justifyContent: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, backgroundColor: 'transparent' },
+  tryCover: { height: 96, marginTop: -14, marginHorizontal: -14, marginBottom: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  tryBadge: { width: 96, height: 64 },
+  tryCredit: { position: 'absolute', left: 6, bottom: 6, maxWidth: 146, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.pill },
+  tryCreditText: { fontSize: 9.5, lineHeight: 12 },
   tryGlyph: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   tryName: { ...fonts.display, fontSize: 18, lineHeight: 22, letterSpacing: -0.3 },
   tryMeta: { fontSize: 13, marginTop: 4 },

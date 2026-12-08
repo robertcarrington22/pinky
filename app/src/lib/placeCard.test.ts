@@ -92,6 +92,8 @@ describe('place card sections', () => {
     assert.deepEqual(m.cover, { url: 'logo.png', fill: false, tint: '#E2DCD7', credit: 'Logo: viacarota.com' });
     const c = cardModel({ cover: { url: 'c.jpg', kind: 'photo', credit: 'Arnold Gatilao / Wikimedia Commons, CC BY 2.0' } }, TUE_8PM);
     assert.equal(c.cover?.credit, 'Photo: Arnold Gatilao, CC BY 2.0');
+    const u = cardModel({ cover: { url: 'c.jpg', kind: 'photo', credit: 'http://picasaweb.google.com/lh/photo/abc / Wikimedia Commons, CC BY-SA 2.0' } }, TUE_8PM);
+    assert.equal(u.cover?.credit, 'Photo: picasaweb.google.com, CC BY-SA 2.0');
   });
 
   it('gives one Michelin sticker: stars, or the Bib Gourmand', () => {

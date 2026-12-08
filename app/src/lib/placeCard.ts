@@ -137,7 +137,9 @@ export function formatPhone(raw: string): { shown: string; tel: string } | null 
 /** "Photo: viacarota.com", "Photo: Arnold Gatilao, CC BY 2.0", "Logo: viacarota.com". */
 function coverCredit(kind: string, credit: string): string {
   const who = credit.replace(/\s*\/\s*Wikimedia Commons/i, '').replace(/^(photo|logo):\s*/i, '');
-  return `${kind.startsWith('logo') ? 'Logo' : 'Photo'}: ${who}`;
+  // An author given as a web address reads as its site: "http://picasaweb.google.com/x/y" -> "picasaweb.google.com".
+  const named = who.replace(/https?:\/\/(?:www\.)?([^/\s,]+)[^\s,]*/gi, '$1');
+  return `${kind.startsWith('logo') ? 'Logo' : 'Photo'}: ${named}`;
 }
 
 /** "https://www.tavernonjane.com/menu" -> "tavernonjane.com". */
