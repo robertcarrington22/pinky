@@ -9,6 +9,7 @@ import gzip
 import io
 import json
 import math
+import os
 import re
 import sqlite3
 import sys
@@ -25,7 +26,9 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
-OUT = HERE / "out"
+# PINKY_ENRICH_OUT moves the working DB, logs and outputs (e.g. outside OneDrive, whose sync can lock
+# out/enrich.sqlite mid-write: "database is locked", Dec 3); copy them back to out/ afterwards.
+OUT = Path(os.environ.get("PINKY_ENRICH_OUT") or HERE / "out")
 DB_PATH = OUT / "enrich.sqlite"
 LOG_PATH = OUT / "run.log"
 

@@ -682,7 +682,10 @@ def shared_counts(rows: list[dict]) -> dict:
     """How many different businesses (registered domains) share each image, quote and phone."""
     img, txt, ph = defaultdict(set), defaultdict(set), defaultdict(set)
     for s in rows:
-        site = reg_host(s.get("website") or "") or s["place_id"]
+        # A site read and trusted names the business; the directory's link to a site we couldn't read
+        # (summarize.directory_site, Dec 8) is only a link, so those places count one by one, as before.
+        own = s.get("website") if (s.get("sources") or {}).get("website") != "directory" else None
+        site = reg_host(own or "") or s["place_id"]
         for j in [s.get("cover")] + list(s.get("photo_strip") or []):
             if j and j.get("url") and j.get("role") != "commons":
                 img[img_key(fill_width(j["url"]))].add(site)

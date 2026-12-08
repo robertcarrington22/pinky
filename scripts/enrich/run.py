@@ -18,6 +18,7 @@ Stages, in the order `all` runs them:
                 seating, wheelchair, reservation, wikidata, start_date...
     web         each place's own website (tier 3 first): robots.txt, 1 request at a time per
                 host with a ~1 s gap, homepage + menu + about pages, JSON-LD, OpenGraph, links
+                (--retry-unread --timeout 25: read the refused/slow sites again)
     summarize   place_summary (best of each field, with its source) -> out/place_summary.csv,
                 .jsonl, and out/closed_candidates.csv
     coverage    % of places with each summary field, overall, by tier and by category
@@ -67,6 +68,9 @@ def main() -> None:
     ap.add_argument("--restart", action="store_true", help="export: clear local places first")
     ap.add_argument("--ids", help="web/summarize: comma list of place ids (testing)")
     ap.add_argument("--sample", type=int, help="web: a sample of N tier-3 places with websites, spread across categories")
+    ap.add_argument("--retry-unread", action="store_true", help="web: only the sites the last run could not read "
+                    "(refused, robots.txt, 429, timeout, error), once more under the same rules")
+    ap.add_argument("--timeout", type=float, help="web: seconds per request (default 6)")
     args = ap.parse_args()
     signal.signal(signal.SIGINT, _sigint)
 

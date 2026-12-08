@@ -22,7 +22,7 @@ from collections import Counter, defaultdict
 from core import OUT, STOP, Progress, Run, connect, fold, host_of, jdump, log, now_iso
 from hours import parse_ld, parse_osm, parse_text
 from photos import _key, basename, image_info, judge, logo_kind, pick, site_pages, theme_color
-from web import CLOSED_TEXT, NO_FETCH, RAW_DB
+from web import CLOSED_TEXT, ISP_BLOCK, NO_FETCH, PARK_HOSTS, RAW_DB, UNREAD
 
 FIELDS = ["website", "website_trust", "quote", "facts", "photo", "site_image", "cover", "photo_strip", "logos", "theme_color", "blurb", "opened_year", "built_year", "hours", "price_range", "cuisine",
           "booking_url", "menu_url", "order_url", "phone", "email", "instagram", "tiktok", "health_grade",
@@ -128,6 +128,36 @@ def name_matches(name: str, texts: list[str], url: str) -> bool:
 
 def in_city(state: str, z: str) -> bool:
     return state == CITY["state"] and any(a <= int(z) <= b for a, b in CITY["zips"])
+
+
+# Not the venue's own site, found among the directory links our bot couldn't read (Dec 8): listing and
+# directory pages, marketplaces, news stories, short and QR links, resellers, rep pages, test pages.
+NOT_SITE = re.compile(r"(^|\.)(businessfinder\.[a-z]+\.com|nydailynews\.com|silive\.com|patch\.com|amsterdamnews\.com|"
+                      r"etsy\.com|ebay\.com|ebaystores\.com|groupon\.com|eventseeker\.com|zipweb\.com|t\.co|bit\.ly|"
+                      r"tinyurl\.com|qrco\.de|qrcodes\.pro|amazonaws\.com|dandb\.com|pr\.business|cortera\.com|"
+                      r"whitepages\.com|parkopedia\.com|usdirectory\.com|us-yellow\.com|flickr\.com|canva\.com|"
+                      r"chamberofcommerce\.com|opendi\.us|finduslocal\.com|brownbook\.net|freesalondirectory\.com|"
+                      r"cafecityguide\.website|clubplanet\.com|globaltennisnetwork\.com|artnet\.com|bing\.com|"
+                      r"loopnet\.com|delivery\.com|order\.online|order\.store|seamlessweb\.com|uber\.com|"
+                      r"menugate\.com|absolutemenu\.com|themenustar\d*\.com|producemarketguide\.com|"
+                      r"telefloristonline\.com|ticketleap\.com|curtaincalltickets\.com|schedulicity\.com|"
+                      r"youravon\.com|avon\.com|avonrepresentative\.com|goherbalife\.com|yextengtest\.com)$|"
+                      r"^wordpress\.com$", re.I)
+
+
+def directory_site(web: dict) -> str | None:
+    """The website the directory lists, for a place whose site we couldn't read: it refused our bot
+    (403, robots.txt), kept asking us to slow down, timed out or errored. Robert (Dec 8): those sites
+    probably work fine for a person, so the card still links to it (the Website button), and nothing
+    else comes from it. Not a platform or directory page, and not a host another of the directory's
+    links found dead, parked or flagged unsafe (`bad_host`, set in run())."""
+    if web.get("site_status") not in UNREAD or web.get("bad_host"):
+        return None
+    u = web.get("url") or ""
+    h = host_of(u).removeprefix("www.")
+    if not h or NO_FETCH.search(h) or NOT_VENUE.search(h) or NOT_SITE.search(h) or PARK_HOSTS.search(h) or ISP_BLOCK.search(h):
+        return None
+    return u
 
 
 def site_trust(p: dict, web: dict, ex: dict, osm: dict | None, phones: list[str], text=lambda: "") -> dict:
@@ -483,6 +513,7 @@ def summarize_place(db, p: dict, mt: dict[str, list], web: dict | None, commons:
             put("website", web.get("final_url") or web["url"], "web")
         else:
             ex = {}
+            put("website", directory_site(web), "directory")
     ld = ex.get("jsonld") or {}
     sub = ex.get("subpages") or {}
     links = ex.get("links") or {}
@@ -759,6 +790,9 @@ def run(args) -> None:
             spots[reg_host(f or u)].add((round(la or 0, 3), round(lo or 0, 3)))
         host_n = {h: len(v) for h, v in spots.items()}
         webs = {}
+        # Hosts some directory link found dead, parked or unsafe: never a fallback Website (directory_site).
+        bad_hosts = {host_of(u).removeprefix("www.") for (u,) in db.execute(
+            "select url from web_sites where site_status in ('dead', 'parked', 'isp_blocked')")}
         # The home page text lives in web_sites.text_snippet (not in extract): read it here for the
         # closed check, keeping only the matches, so 40k pages of text don't sit in memory.
         for row in db.execute("select url, final_url, status, site_status, extract, text_snippet from web_sites"):
@@ -775,6 +809,7 @@ def run(args) -> None:
                 t = row[5] or ""
                 w["said"] = [(m.group(0), m.start(), " ".join(t[max(0, m.start() - 80): m.end() + 60].split()))
                              for m in CLOSED_TEXT.finditer(t)][:3]
+            w["bad_host"] = host_of(row[0]).removeprefix("www.") in bad_hosts
             webs[row[0]] = w
         commons: dict[str, list] = defaultdict(list)
         for row in db.execute("""select cp.place_id, cp.via, f.file_title, f.thumb_url, f.credit, f.license, f.license_url, f.desc_url

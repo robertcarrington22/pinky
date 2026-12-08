@@ -49,6 +49,7 @@ import urllib.parse
 import urllib.request
 import urllib.robotparser
 import zlib
+from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from html.parser import HTMLParser
 from pathlib import Path
@@ -72,6 +73,10 @@ PLATFORM_START = {"23.227.38": 4, "198.185.159": 4, "198.49.23": 4}
 PLATFORM_MAX = 16        # an adaptive limit grows back to this after a run of successes
 COOL_MIN, COOL_MAX = 30.0, 60.0   # pause after a platform 429 (Retry-After, clamped)
 HOST_429_GAP = 5.0       # a venue host that answered 429 gets at least this gap from then on
+RETRY_AFTER_MAX = 600.0  # a host's Retry-After is waited out in full up to this; longer: try it next run
+# Sites the last run couldn't read: they refused us (403, robots.txt), asked us to slow down (429),
+# timed out or errored. `web --retry-unread` reads them again under the same rules (Dec 8).
+UNREAD = ("blocked", "robots_disallowed", "robots_5xx", "rate_limited", "timeout", "error", "server_error")
 TEXT_CAP = 60_000
 PAGE_TEXT_CAP = 30_000
 MAX_BIN = 8_000_000      # PDFs and images
@@ -178,11 +183,12 @@ OPENER_LAX = urllib.request.build_opener(_NoBadRedirect, urllib.request.HTTPSHan
 
 
 class Fetch:
-    __slots__ = ("url", "final_url", "status", "ctype", "body", "error", "kind", "retry_after")
+    __slots__ = ("url", "final_url", "status", "ctype", "body", "error", "kind", "retry_after", "challenge")
 
     def __init__(self, url):
         self.url, self.final_url, self.status, self.ctype, self.body, self.error, self.kind = url, None, 0, "", b"", None, ""
         self.retry_after = 0.0
+        self.challenge = False  # a bot check (Vercel Security Checkpoint), not "slow down"
 
     def as_dict(self):
         return {"url": self.url, "final_url": self.final_url, "status": self.status, "content_type": self.ctype,
@@ -212,7 +218,7 @@ class Valve:
         with self.cv:
             self.busy -= 1
             status = getattr(f, "status", 0)
-            if status == 429:
+            if status == 429 and not getattr(f, "challenge", False):
                 now = time.time()
                 self.recent = [(t, h) for t, h in self.recent if now - t < 120] + [(now, host)]
                 if len({h for _, h in self.recent}) >= 2:  # the platform, not one site, is saying it
@@ -250,6 +256,7 @@ class HostGate:
         self._locks: dict[str, threading.Lock] = {}
         self._last: dict[str, float] = {}
         self._delay: dict[str, float] = {}
+        self._until: dict[str, float] = {}  # a host's Retry-After: nothing to it before this time
         self._sems: dict[str, threading.BoundedSemaphore] = {}
         self._valves: dict[str, Valve] = {}
         self._mu = threading.Lock()
@@ -281,7 +288,7 @@ class HostGate:
             with self._cdn(host):
                 return fn()
         with self.lock(host):
-            wait_s = self._last.get(host, 0) + self._delay.get(host, GAP) - time.time()
+            wait_s = max(self._last.get(host, 0) + self._delay.get(host, GAP), self._until.get(host, 0)) - time.time()
             if wait_s > 0:
                 time.sleep(wait_s)
             v = self.valve(platform_of(host))
@@ -295,8 +302,10 @@ class HostGate:
                 self._last[host] = time.time()
                 if v:
                     v.release(host, f)
-                if getattr(f, "status", 0) == 429:  # this site, too, gets a longer gap from now on
+                if getattr(f, "status", 0) == 429 and not f.challenge:  # this site, too, gets a longer gap from now on
                     self._delay[host] = max(self._delay.get(host, GAP), min(max(f.retry_after, HOST_429_GAP), 10.0))
+                    if f.retry_after:  # and its next request waits as long as it asked
+                        self._until[host] = time.time() + f.retry_after
 
 
 GATE = HostGate()
@@ -318,6 +327,12 @@ def _raw_get(url: str, lax: bool = False, binary: bool = False) -> Fetch:
         f.status, f.final_url, f.error = e.code, e.geturl() if hasattr(e, "geturl") else url, f"http {e.code}"
         if e.code == 429:
             f.retry_after = _retry_after(e.headers.get("Retry-After") if e.headers else None)
+        # A 429 that is a bot check (Vercel's Security Checkpoint: "X-Vercel-Mitigated: challenge";
+        # Cloudflare's "cf-mitigated: challenge") means no bots, not "slow down". Dec 8: 117 venue
+        # sites on Vercel answered every request so and held the whole /24's valve shut. It's a
+        # refusal: never solved or retried, filed "blocked".
+        if e.headers and "challenge" in ((e.headers.get("X-Vercel-Mitigated") or "") + (e.headers.get("cf-mitigated") or "")).lower():
+            f.challenge, f.error = True, f"http {e.code} challenge"
     except urllib.error.URLError as e:
         reason = e.reason
         if isinstance(reason, ssl.SSLError) or "CERTIFICATE" in str(reason).upper() or "SSL" in str(reason).upper():
@@ -355,7 +370,9 @@ def _retry_after(v: str | None) -> float:
 def polite_get(url: str, binary: bool = False) -> Fetch:
     host = host_of(url)
     f = GATE.run(host, lambda: _raw_get(url, binary=binary))
-    if f.status == 429 and not STOP.is_set():  # told to slow down: the gate now waits longer, then one more try
+    # Told to slow down: the gate waits out Retry-After (or a longer gap), then one more try. A wait
+    # over RETRY_AFTER_MAX is left for the next run rather than holding a worker.
+    if f.status == 429 and not f.challenge and not STOP.is_set() and f.retry_after <= RETRY_AFTER_MAX:
         f = GATE.run(host, lambda: _raw_get(url, binary=binary))
     if f.error == "ssl":  # small restaurant sites often have broken chains; the content is public
         f2 = GATE.run(host, lambda: _raw_get(url, lax=True, binary=binary))
@@ -386,6 +403,8 @@ def robots_for(url: str):
     elif f.status in (401, 403):
         rp.disallow_all = True
         res = rp
+    elif f.challenge:  # a bot check on robots.txt: the whole site refuses bots
+        res = "challenge"
     elif f.status == 429:  # still told to slow down after the retry: try the whole site next run
         res = "rate_limited"
     elif f.status >= 500:
@@ -798,6 +817,8 @@ def site_status(home: Fetch, page: dict | None, orig_host: str, names: list[str]
         return "dead" if urllib.parse.urlsplit(home.final_url or home.url).path in ("", "/") else "broken_link"
     if home.status and home.status >= 500:
         return "server_error"
+    if home.status == 429 and home.challenge:
+        return "blocked"
     if home.status == 429:
         return "rate_limited"
     if home.status in (401, 403) or home.error == "timeout":
@@ -844,7 +865,8 @@ def fetch_site(url: str, names: list[str]) -> dict:
     ok, why = allowed(url)
     if not ok:
         res["site_status"] = ("dead" if why.startswith("dead") else "timeout" if why.startswith("unreachable")
-                              else "rate_limited" if why == "rate_limited" else "robots_5xx" if why == "5xx" else "robots_disallowed")
+                              else "rate_limited" if why == "rate_limited" else "robots_5xx" if why == "5xx"
+                              else "blocked" if why == "challenge" else "robots_disallowed")
         res["error"] = why
         return res
     home = polite_get(url)
@@ -983,10 +1005,14 @@ def pick_places(db, args) -> list[tuple[str, str, str, int, str]]:
 
 
 def run(args) -> None:
+    global TIMEOUT
     db = connect()
     workers = max(1, min(args.workers or 16, MAX_WORKERS))
+    retry = bool(getattr(args, "retry_unread", False))
+    if getattr(args, "timeout", None):  # slow sites get longer on a retry (Dec 8: 25 s for the timeouts)
+        TIMEOUT = max(1.0, float(args.timeout))
     with Run(db, "web", {"tier": args.tier, "limit": args.limit, "sample": args.sample, "workers": workers,
-                         "refresh_days": args.refresh_days}) as run_:
+                         "refresh_days": args.refresh_days, "retry_unread": retry, "timeout": TIMEOUT}) as run_:
         rows = pick_places(db, args)
         sites: dict[str, list] = {}
         db.execute("begin immediate")
@@ -1004,24 +1030,60 @@ def run(args) -> None:
         # Before Dec 3 a 429 was saved as "blocked" and counted as done; it only meant "slow down".
         thin |= {u for (u,) in db.execute("select url from web_sites where site_status='blocked' and status=429")}
         todo = [(u, ps) for u, ps in sites.items() if u not in done] + [(u, ps) for u, ps in sites.items() if u in done and u in thin]
+        if retry:
+            # Only the sites the last run couldn't read, once more, whatever fetch_log says. Same rules:
+            # robots.txt asked again, the same user agent, one request at a time per host. A refusal
+            # stands: a site that still refuses is saved as refused again.
+            # With --refresh-days, a site already retried within that time is left alone.
+            unread = {u for (u,) in db.execute(f"select url from web_sites where site_status in ({','.join('?' * len(UNREAD))})", UNREAD)}
+            if args.refresh_days is not None:
+                cut = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - args.refresh_days * 86400))
+                unread -= {u for (u,) in db.execute("select url from web_sites where fetched_at >= ?", (cut,))}
+            todo = [(u, ps) for u, ps in sites.items() if u in unread]
         log(f"[web] {len(rows)} places, {len(sites)} distinct sites, {len(todo)} to fetch ({len(thin & set(sites))} to read again in full or after a 429), {workers} workers, raw store {RAW_DB}")
         prog = Progress("web", len(todo), every=30)
-        it = iter(todo)
         inflight: dict = {}
+        # Schedule around the gates: one site per host in flight (243 nycgovparks.org pages on Dec 8
+        # otherwise took every worker, all queued on that host's one-at-a-time gate), and no more
+        # sites per shared hosting /24 than its Valve lets through (117 Vercel sites held the rest
+        # behind a valve of 1). Hosts are resolved up front so the ranges are known.
+        with ThreadPoolExecutor(32) as pool:
+            list(pool.map(platform_of, {host_of(u) for u, _ in todo}))
+        pending = list(todo)
+        busy_h: dict[str, int] = defaultdict(int)
+        busy_r: dict[str, int] = defaultdict(int)
         last_valves = time.time()
         with ThreadPoolExecutor(workers) as ex:
+            def free(u: str) -> bool:
+                h = host_of(u)
+                if busy_h[h]:
+                    return False
+                r = _ip_key.get(h)
+                v = GATE.valve(r)
+                return not (v and v.limit is not None and busy_r[r] >= v.limit)
+
             def fill():
-                while len(inflight) < workers * 2 and not STOP.is_set():
-                    try:
-                        u, ps = next(it)
-                    except StopIteration:
-                        return
+                nonlocal pending
+                keep = []
+                for i, (u, ps) in enumerate(pending):
+                    if len(inflight) >= workers or STOP.is_set():
+                        keep.extend(pending[i:])
+                        break
+                    if not free(u):
+                        keep.append((u, ps))
+                        continue
+                    h = host_of(u)
+                    busy_h[h] += 1
+                    busy_r[_ip_key.get(h)] += 1
                     inflight[ex.submit(fetch_site, u, [n for _, n in ps])] = u
+                pending = keep
             fill()
             while inflight:
                 finished, _ = wait(list(inflight), timeout=1.0, return_when=FIRST_COMPLETED)
                 for fut in finished:
                     u = inflight.pop(fut)
+                    busy_h[host_of(u)] -= 1
+                    busy_r[_ip_key.get(host_of(u))] -= 1
                     try:
                         r = fut.result()
                     except Exception as e:  # noqa: BLE001
