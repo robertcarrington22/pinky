@@ -10,7 +10,7 @@ import { Icon } from '@/components/Glyph';
 import { Text } from '@/components/Text';
 import { useStore, type State } from '@/data/store';
 import { openOnMap } from '@/features/map/openOnMap';
-import { PlaceCard } from '@/features/place/PlaceCard';
+import { PlaceCardAny } from '@/features/place/variants';
 import { radius, usePalette } from '@/theme';
 
 const listeners = new Set<(id: string) => void>();
@@ -49,7 +49,7 @@ export function PlaceSheet() {
         <KeyboardAvoidingView style={[styles.root, { backgroundColor: p.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.grabber, { backgroundColor: p.hairline }]} />
           <ScrollView contentContainerStyle={{ paddingTop: 10, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
-            {open && <PlaceCard s={s} placeId={placeId} onClose={onClose} />}
+            {open && <PlaceCardAny s={s} placeId={placeId} onClose={onClose} />}
             {open && (
               <Pressable
                 onPress={() => {

@@ -1,7 +1,6 @@
-// Dev only: alternative place cards to compare side by side (Robert, Dec 2, 2026). Each takes
-// the same props as PlaceCard. Pick one on the web preview with `?card=<key>` (e.g.
-// http://localhost:8141/?card=ledger), or tap the chips under the card in a dev build. A
-// release build always shows the current card. Delete the losers once Robert picks.
+// The place card. Robert picked Ledger (Dec 3, 2026) and made it everyone's card on Dec 8, so it
+// reads the scraper's details (data/summaries). Dev only: the other cards stay to compare side
+// by side, with `?card=<key>` on the web preview (e.g. ?card=current) or the chips under the card.
 import { useSyncExternalStore, type ComponentType } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -24,9 +23,9 @@ export const CARD_VARIANTS: Variant[] = [
   { key: 'decide', label: 'Decide', Card: DecideCard },
 ];
 
-let chosen = 'current';
+let chosen = 'ledger';
 if (__DEV__ && Platform.OS === 'web' && typeof window !== 'undefined') {
-  chosen = new URLSearchParams(window.location.search).get('card') ?? 'current';
+  chosen = new URLSearchParams(window.location.search).get('card') ?? 'ledger';
 }
 const listeners = new Set<() => void>();
 const setChosen = (key: string) => {
@@ -38,11 +37,11 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-/** The place card to show: the current one, or (dev only) the variant picked for comparison. */
+/** The place card to show: Ledger, or (dev only) the variant picked for comparison. */
 export function PlaceCardAny(props: CardProps) {
   const key = useSyncExternalStore(subscribe, () => chosen);
-  if (!__DEV__) return <PlaceCard {...props} />;
-  const v = CARD_VARIANTS.find((x) => x.key === key) ?? CARD_VARIANTS[0];
+  if (!__DEV__) return <LedgerCard {...props} />;
+  const v = CARD_VARIANTS.find((x) => x.key === key) ?? CARD_VARIANTS[1];
   return (
     <View>
       <v.Card {...props} />
