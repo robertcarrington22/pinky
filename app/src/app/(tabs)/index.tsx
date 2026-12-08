@@ -34,7 +34,7 @@ import { useGlide } from '@/features/map/useGlide';
 import { MapControls, NeighborhoodTitle, PicksChip, TopFade } from '@/features/map/Overlay';
 import { useMapLayer } from '@/features/map/useMapLayer';
 import { PlaceCardAny } from '@/features/place/variants';
-import { PlacePreview } from '@/features/place/PlacePreview';
+import { LedgerCard } from '@/features/place/variants/Ledger';
 import { FriendsPanel, HoodPanel, InViewPanel, NycPanel, PersonPanel, PicksPanel, SearchResults } from '@/features/sheet/panels';
 import { searchBar, useSearchBar } from '@/features/search/searchBar';
 import { SearchStarters, rememberSearch } from '@/features/sheet/SearchStarters';
@@ -120,7 +120,7 @@ export default function MapScreen() {
   const [paywall, setPaywall] = useState<{ query?: string } | null>(null);
   // The add sheet's Save, pinned to the bottom of the sheet so it's always in reach.
   const [addBar, setAddBar] = useState<AddBar | null>(null);
-  // A place from search that isn't on your map yet (features/place/PlacePreview).
+  // A place from search that isn't on your map yet: the same Ledger card, before it's pinned.
   const [preview, setPreview] = useState<Poi | null>(null);
   // Where the map was looking when you started typing, for nearest-first search results.
   const [searchFrom, setSearchFrom] = useState<LatLng>(FALLBACK.center);
@@ -778,8 +778,10 @@ export default function MapScreen() {
             />
           )}
           {mode === 'preview' && preview && (
-            <PlacePreview
+            <LedgerCard
               key={preview.id}
+              s={s}
+              placeId={preview.id}
               poi={preview}
               onClose={closeCard}
               onPinned={(id) => {

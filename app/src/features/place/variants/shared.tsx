@@ -24,19 +24,24 @@ import { shortDate } from '@/lib/dates';
 import { hoursAt, hoursLine, parseHours, whenIn } from '@/lib/hours';
 import { friendsAt } from '@/lib/home';
 import { kindLabel } from '@/lib/kinds';
-import { neighborhoodById } from '@/lib/neighborhoods';
+import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
+import type { Poi } from '@/lib/poi';
 import { formatScore, scoreWord } from '@/lib/score';
 import { names, sentTo } from '@/lib/sends';
 import { goWithText, referText, thanksText } from '@/lib/share';
-import type { Person } from '@/lib/types';
+import type { Person, Place } from '@/lib/types';
 import { categoryLabel, radius, usePalette } from '@/theme';
 
 export const success = () => {
   if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 };
 
-/** Everything a card knows about one place, and what it can do to it. Null if the place is gone. */
-export function useCard(s: State, placeId: string) {
+/**
+ * Everything a card knows about one place, and what it can do to it. Null if the place is gone.
+ * `poi`: a place from search that isn't on anyone's map here yet. The card shows it the same way
+ * (Robert, Dec 8, 2026: the same card for every place), and the caller pins it before changing it.
+ */
+export function useCard(s: State, placeId: string, poi?: Poi) {
   // The score under your finger while you slide; saved when you let go.
   const [preview, setPreview] = useState<number | null>(null);
   // A score is never locked in: after you change it, "Was 9 · Undo" until you leave.
@@ -44,8 +49,15 @@ export function useCard(s: State, placeId: string) {
   // Just checked off from your list: the score, and how many are left to try.
   const [checkedOff, setCheckedOff] = useState<{ score: number; left: number } | null>(null);
   const [sending, setSending] = useState(false);
-  const place = s.places.get(placeId);
-  const details = usePlaceDetails(place ? [{ key: place.id, name: place.name, coord: place.coord, category: place.category }] : []).get(placeId);
+  const stored = s.places.get(placeId);
+  const place: Place | undefined =
+    stored ??
+    (poi
+      ? { id: poi.id, name: poi.name, category: poi.category, kind: poi.kind, coord: poi.coord, address: poi.address, neighborhoodId: neighborhoodAt(poi.coord)?.id ?? 'unknown' }
+      : undefined);
+  // A directory place asks for its own row, so its card doesn't hang on the name-and-spot match.
+  const poiId = !stored && poi?.id.startsWith('fsq:') ? poi.id : undefined;
+  const details = usePlaceDetails(place ? [{ key: place.id, name: place.name, coord: place.coord, category: place.category, poiId }] : []).get(placeId);
   if (!place) return null;
 
   const mine = s.visits.find((v) => v.userId === s.meId && v.placeId === placeId);
@@ -79,6 +91,8 @@ export function useCard(s: State, placeId: string) {
     s,
     placeId,
     place,
+    /** Not on your map or a friend's: a search result, shown before it's pinned. */
+    preview: !stored,
     details,
     mine,
     status,

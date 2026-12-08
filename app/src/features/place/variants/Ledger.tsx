@@ -18,13 +18,19 @@
 // 10. About: a line in the venue's own words, "Read more on <host>".
 // 11. Good to know: plain sentences on hairline rows, never keyword chips; the phone row last.
 // 12. Small print, tiny and gray: the health inspection and the sources shown, by name.
+//
+// The same card for every place, everywhere (Robert, Dec 8, 2026), a search result that isn't on
+// your map included (`poi`): Add to list, or a slide to score, pins it and opens it as yours;
+// Send shares it, since a friend can only get a place that's on a map.
+import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/Avatar';
 import { CloseButton } from '@/components/CloseButton';
 import { Icon, type IconName } from '@/components/Glyph';
+import { ScoreRow } from '@/components/ScoreRow';
 import { Text } from '@/components/Text';
 import type { PlaceDetails } from '@/data/details';
 import { api } from '@/data/store';
@@ -35,6 +41,7 @@ import { CITY } from '@/lib/city';
 import { heatText } from '@/lib/heat';
 import { whenIn } from '@/lib/hours';
 import { cardModel, type ActionKey, type PlaceSummary } from '@/lib/placeCard';
+import type { Poi } from '@/lib/poi';
 import { fonts, onPhoto, radius, sticker, usePalette } from '@/theme';
 
 import { SectionLabel } from '../../sheet/ui';
@@ -97,13 +104,27 @@ function Row({ icon, text, sub, under, onPress, dim, label }: { icon?: IconName;
   );
 }
 
-export function LedgerCard({ s, placeId, onClose }: CardProps) {
+type Props = CardProps & {
+  /** A search result not on your map yet (its id is the placeId). */
+  poi?: Poi;
+  /** It was pinned from this card: open it as yours. */
+  onPinned?: (placeId: string) => void;
+};
+
+export function LedgerCard({ s, placeId, onClose, poi, onPinned }: Props) {
   const p = usePalette();
   const [listing, setListing] = useState(false);
-  const c = useCard(s, placeId);
+  const c = useCard(s, placeId, poi);
   // The scraper's card for the directory place this matched (data/summaries), once it arrives.
-  const summary = usePlaceSummary(c?.details?.poiId);
+  const summary = usePlaceSummary(c?.details?.poiId ?? (c?.preview && placeId.startsWith('fsq:') ? placeId : undefined));
   if (!c) return null;
+  // Not yours yet: the first thing you do to it puts it on your map.
+  const pin = (score: number | null) => {
+    if (!poi) return;
+    const id = api.pinPlace({ name: poi.name, category: poi.category, kind: poi.kind, coord: poi.coord, address: poi.address, score, poiId: poi.id });
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    onPinned?.(id);
+  };
   const { place, mine, status, score, sentBy } = c;
   const sum = summary ?? fromDetails(c.details);
   const m = cardModel(sum, whenIn(new Date(), CITY.timeZone));
@@ -114,8 +135,10 @@ export function LedgerCard({ s, placeId, onClose }: CardProps) {
   const website = m.actions.includes('website') ? sum?.website : undefined;
 
   const tiles: Record<ActionKey, { icon: IconName; label: string; onPress: () => void; active?: boolean }> = {
-    list: { icon: listing ? 'playlist-check' : 'playlist-plus', label: 'Add to list', onPress: () => setListing((v) => !v), active: listing },
-    send: { icon: 'send-outline', label: 'Send', onPress: c.toggleSend, active: c.sending },
+    list: c.preview
+      ? { icon: 'playlist-plus', label: 'Add to list', onPress: () => pin(null) }
+      : { icon: listing ? 'playlist-check' : 'playlist-plus', label: 'Add to list', onPress: () => setListing((v) => !v), active: listing },
+    send: c.preview ? { icon: 'send-outline', label: 'Send', onPress: c.share } : { icon: 'send-outline', label: 'Send', onPress: c.toggleSend, active: c.sending },
     website: { icon: 'web', label: 'Website', onPress: () => website && open(website) },
     directions: { icon: 'directions', label: 'Directions', onPress: c.directions },
     call: { icon: 'phone-outline', label: 'Call', onPress: () => m.phone && open(`tel:${m.phone.tel}`) },
@@ -218,7 +241,8 @@ export function LedgerCard({ s, placeId, onClose }: CardProps) {
       <Arrived c={c} />
       <SectionLabel>{status === 'been' ? 'Your score' : 'Been? Slide to score it'}</SectionLabel>
       <View style={styles.block}>
-        <Rescore c={c} />
+        {/* Not yours yet: a slide, not a tap, and letting go pins it with that score. */}
+        {c.preview ? <ScoreRow compact value={undefined} tapToScore={false} onCommit={(v) => v !== null && pin(v)} /> : <Rescore c={c} />}
       </View>
 
       {status === 'been' && (
