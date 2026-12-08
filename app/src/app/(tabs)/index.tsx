@@ -85,17 +85,8 @@ export default function MapScreen() {
   const s: State = useMemo(() => ({ meId, people, places, visits, thoughts, sends, lists }), [meId, people, places, visits, thoughts, sends, lists]);
 
   const [lens, setLens] = useState<Lens>({ kind: 'me' });
-  // Something in the sheet closed: on your own map the sheet goes away (no handle left behind);
-  // on a friend's map it rests on its handle, their list under it. Read through a ref: callers
-  // are callbacks made before the lens last changed.
-  const lensNow = useRef(lens);
-  useEffect(() => {
-    lensNow.current = lens;
-  }, [lens]);
-  const settle = useCallback(() => {
-    if (lensNow.current.kind === 'me') sheet.current?.close();
-    else sheet.current?.snapToIndex(0);
-  }, []);
+  // Something in the sheet closed: the sheet goes away, no handle left behind.
+  const settle = useCallback(() => sheet.current?.close(), []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<LatLng | null>(null);
   const [session, setSession] = useState(0); // one per press-and-hold, keys the add form
@@ -378,6 +369,12 @@ export default function MapScreen() {
     setLens(l);
   };
 
+  // Off a friend's map or Friends' picks, back to yours at rest: no list left up.
+  const backToMine = () => {
+    changeLens({ kind: 'me' });
+    settle();
+  };
+
   const fitShared = () => {
     const coords = items.filter((i) => i.role === 'both').map((i) => i.place.coord);
     if (coords.length) map.current?.fitTo(coords, { bottomInset: peek });
@@ -453,19 +450,19 @@ export default function MapScreen() {
   }, [items, zoom, viewCenter, screen.width, screen.height]);
 
   // Anything opened in the sheet (a place, your list, Ask, a search) raises it to fit. At rest
-  // on your own map there's no sheet at all, not even its handle: a handle with nothing under it
-  // was a hidden swipe (Robert's TestFlight feedback, Dec 8, 2026). A friend's map or Friends'
-  // picks still rest on the handle, with their list under it.
+  // there's no sheet at all, not even its handle: a handle was a hidden swipe (Robert's TestFlight
+  // feedback, Dec 8, 2026). A friend's map or Friends' picks open their list from a "See the
+  // list" chip instead.
   const sheetAt = useRef(startAt);
   useEffect(() => {
     sheetAt.current = sheetIndex;
   }, [sheetIndex]);
-  // Whatever was open is gone (closed, or swiped down to the handle) and you're on your own map:
+  // Whatever was open is gone (closed, or swiped down to the handle) and you're back on a map:
   // the sheet goes too. Asked again when a swipe lands (onChange), since a close asked while the
   // swipe is still animating is dropped.
   const atRest = useRef(false);
   useEffect(() => {
-    atRest.current = mode === 'lens' && lens.kind === 'me' && !searchOpen;
+    atRest.current = mode === 'lens' && !searchOpen;
     if (atRest.current && sheetAt.current === 0) sheet.current?.close();
   }, [mode, lens.kind, searchOpen]);
   // Hidden only while the sheet is really all the way down, read from where it is rather than from
@@ -555,7 +552,7 @@ export default function MapScreen() {
     mode === 'add' || mode === 'preview' || mode === 'place' || mode === 'plus' || mode === 'ask' || mode === 'list' || mode === 'bubble' || mode === 'search' || (mode === 'lens' && lens.kind !== 'me');
   const goBack = () => {
     if (mode === 'search' || starting) searchBar.close();
-    else if (mode === 'lens') changeLens({ kind: 'me' });
+    else if (mode === 'lens') backToMine();
     else if (mode === 'add' || mode === 'preview' || mode === 'place') closeCard();
     else if (mode === 'plus') closePaywall();
     else if (mode === 'ask') closeAsk();
@@ -631,7 +628,7 @@ export default function MapScreen() {
     setListFrom(null);
     setAsk(null);
     changeLens({ kind: 'person', id });
-    sheet.current?.snapToIndex(0);
+    sheet.current?.close();
     if (!fit) return;
     const coords = visits
       .filter((v) => v.userId === id && v.status === 'been')
@@ -642,9 +639,9 @@ export default function MapScreen() {
   const theirCount = person ? visits.filter((v) => v.userId === person.id && v.status === 'been').length : 0;
   const bothCount = person ? items.filter((i) => i.role === 'both').length : 0;
   const title = person
-    ? { name: `${person.name}’s map`, sub: `${count(theirCount, 'place')} · ${bothCount} you’ve both been`, onClose: () => changeLens({ kind: 'me' }), closeLabel: 'Back to your map' }
+    ? { name: `${person.name}’s map`, sub: `${count(theirCount, 'place')} · ${bothCount} you’ve both been`, onClose: backToMine, closeLabel: 'Back to your map' }
     : lens.kind === 'picks'
-      ? { name: 'Friends’ picks', sub: `${count(picks.length, 'place')} friends loved`, onClose: () => changeLens({ kind: 'me' }), closeLabel: 'Back to your map' }
+      ? { name: 'Friends’ picks', sub: `${count(picks.length, 'place')} friends loved`, onClose: backToMine, closeLabel: 'Back to your map' }
       : { name: scope.name, sub: hoodCount > 0 ? `${hoodCount} ${noun}` : scope.borough };
 
   // Friends' picks: the map shows what friends loved that you haven't been to, the nearest few
@@ -721,6 +718,15 @@ export default function MapScreen() {
       <NeighborhoodTitle {...title} />
       {lens.kind === 'me' && mode === 'lens' && sheetIndex <= 0 && !searchOpen && picks.length > 0 && (
         <PicksChip count={picks.length} faces={pickFaces} onPress={showPicks} />
+      )}
+      {lens.kind !== 'me' && mode === 'lens' && sheetIndex <= 0 && !searchOpen && (
+        <PicksChip
+          label="See the list"
+          count={person ? theirCount : picks.length}
+          faces={person ? [person] : pickFaces}
+          a11y={person ? `See ${person.name}'s places as a list` : "See Friends' picks as a list"}
+          onPress={() => sheet.current?.snapToIndex(1)}
+        />
       )}
       {/* Drop a pin where you're standing; press-and-hold anywhere does the same at your finger. */}
       {/* Only on your own map: arriving on a friend's map (an invite) or Friends' picks, let them look first. */}

@@ -74,7 +74,21 @@ export function NeighborhoodTitle({ name, sub, onClose, closeLabel }: { name: st
  * "Friends' picks", floating under the title on your map: the faces of the friends behind
  * them and how many there are. Tap to see what friends loved that you haven't been to.
  */
-export function PicksChip({ count, faces, onPress }: { count: number; faces: Person[]; onPress: () => void }) {
+// Also opens the list on a friend's map or Friends' picks, which rest with no sheet at all
+// (`label` "See the list"): a visible way in where a bare handle was a hidden swipe.
+export function PicksChip({
+  count,
+  faces,
+  onPress,
+  label = 'Friends’ picks',
+  a11y,
+}: {
+  count: number;
+  faces: Person[];
+  onPress: () => void;
+  label?: string;
+  a11y?: string;
+}) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   return (
@@ -82,7 +96,7 @@ export function PicksChip({ count, faces, onPress }: { count: number; faces: Per
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`Friends' picks: ${count} places friends loved that you haven't been to`}
+        accessibilityLabel={a11y ?? `Friends' picks: ${count} places friends loved that you haven't been to`}
         style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
       >
         <Float style={styles.chip} intensity={70} interactive>
@@ -93,7 +107,7 @@ export function PicksChip({ count, faces, onPress }: { count: number; faces: Per
               </View>
             ))}
           </View>
-          <Text style={[styles.chipText, { color: p.ink }]}>Friends’ picks</Text>
+          <Text style={[styles.chipText, { color: p.ink }]}>{label}</Text>
           <Text style={[styles.chipCount, { color: p.ink3 }]}>{count}</Text>
         </Float>
       </Pressable>
