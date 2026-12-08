@@ -11,6 +11,8 @@ export type MapRequest = {
   list?: true;
   ask?: true | string;
   hood?: string;
+  /** Just these places of yours (Home's filtered list: "Show these on the map"). */
+  only?: string[];
   /** Start adding a place here (press and hold at this spot). */
   add?: { latitude: number; longitude: number };
   /** Opened from Home: closing the place card goes back there. */

@@ -1,8 +1,9 @@
 // What Home says, worked out from your map: a greeting for right now, places waiting for
 // your score, the friends' visits worth knowing about this week, one thing to remember,
-// the neighborhoods at the edges of your map, and the diary's filters. Pure, so it's tested.
+// the neighborhoods at the edges of your map (Pinky+ plans with them) and To try. Pure, so
+// it's tested. Your places' filter is lib/placeFilter.
 import { distanceM } from './geo.ts';
-import type { Category, Neighborhood, Person, Place, Thought, Visit } from './types.ts';
+import type { Neighborhood, Person, Place, Thought, Visit } from './types.ts';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_MS = 86_400_000;
@@ -129,37 +130,6 @@ export function edgesOfMap(
   }
   out.sort((a, b) => Number(!!b.friend) - Number(!!a.friend) || (b.friend?.score ?? 0) - (a.friend?.score ?? 0) || a.d - b.d);
   return out.slice(0, max).map(({ d: _d, ...e }) => e);
-}
-
-export type DiaryFilter = { hood: string | null; category: Category | null };
-
-/** The diary's filters: your neighborhoods (most places first) and the kinds of places you go. */
-export function filterOptions(
-  meId: string,
-  visits: Visit[],
-  places: Map<string, Place>,
-  hoodName: (id: string) => string | undefined,
-): { hoods: { id: string; name: string; count: number }[]; categories: { category: Category; count: number }[] } {
-  const hoods = new Map<string, number>();
-  const cats = new Map<Category, number>();
-  for (const v of visits) {
-    if (v.userId !== meId || v.status !== 'been') continue;
-    const p = places.get(v.placeId);
-    if (!p) continue;
-    hoods.set(p.neighborhoodId, (hoods.get(p.neighborhoodId) ?? 0) + 1);
-    cats.set(p.category, (cats.get(p.category) ?? 0) + 1);
-  }
-  return {
-    hoods: [...hoods.entries()]
-      .map(([id, count]) => ({ id, name: hoodName(id) ?? '', count }))
-      .filter((h) => h.name)
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
-    categories: [...cats.entries()].map(([category, count]) => ({ category, count })).sort((a, b) => b.count - a.count),
-  };
-}
-
-export function matchesFilter(place: Place, f: DiaryFilter): boolean {
-  return (!f.hood || place.neighborhoodId === f.hood) && (!f.category || place.category === f.category);
 }
 
 /** One place on your list, for Home's "To try" row. */

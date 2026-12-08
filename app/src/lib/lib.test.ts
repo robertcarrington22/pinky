@@ -6,7 +6,7 @@ import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToW
 import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
 import { weekLabel } from './dates.ts';
 import { centerCrop, isStoredPhoto } from './photo.ts';
-import { edgesOfMap, filterOptions, friendsAt, friendsFeed, friendsThisWeek, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore } from './home.ts';
+import { edgesOfMap, friendsAt, friendsFeed, friendsThisWeek, greeting, rememberThis, toTry, tonightAsk, waitingForScore } from './home.ts';
 import { labelWidth, placeLabels } from './declutter.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, toScreen, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, heatText, luminance } from './heat.ts';
@@ -742,13 +742,6 @@ describe('home', () => {
     assert.deepEqual(edges.map((e) => e.hood.id), ['near', 'nearer']);
     assert.equal(edges[0].friend?.name, 'Mo');
     assert.equal(edges[1].next, 'known');
-  });
-  it('diary filters: your neighborhoods by count, and matching', () => {
-    const visits = [v('me', 'carota', 9, '2026-09-01'), v('me', 'dante', 8, '2026-09-02'), v('me', 'lilia', 10, '2026-09-03')];
-    const f = filterOptions('me', visits, places, (id) => ({ wv: 'West Village', wburg: 'Williamsburg' })[id]);
-    assert.deepEqual(f.hoods.map((h) => [h.name, h.count]), [['West Village', 2], ['Williamsburg', 1]]);
-    assert.ok(matchesFilter(places.get('dante')!, { hood: 'wv', category: 'bar' }));
-    assert.ok(!matchesFilter(places.get('carota')!, { hood: 'wv', category: 'bar' }));
   });
 });
 

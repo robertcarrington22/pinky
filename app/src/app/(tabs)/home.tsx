@@ -1,13 +1,11 @@
-// Home: what your New York is up to right now. A greeting for the moment, then only what's
-// worth doing: places waiting for your score, the friends' visits that matter to you, one
-// thing you wrote brought back, your diary (filter it by neighborhood or kind), the
-// neighborhoods at the edges of your map, and last, a Pinky+ plan for right now (locked
-// until you subscribe). Every section hides when it has nothing to say. Empty map: one clear way to start, then your friends' feed and To try. Logic: lib/home.ts.
-import { BlurView } from 'expo-blur';
+// Home, top to bottom (Robert, Dec 8, 2026): who and where you are; one thing to do, only when
+// there is one (features/home/slot); To try; what friends are saying; your places, filtered from
+// one dropdown (features/home/YourPlaces); your lists; one thing you wrote, brought back; and the
+// month that just ended. Every section hides when it has nothing to say. Logic: lib/home.ts.
 import * as Location from 'expo-location';
 import { router, useScrollToTop } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -17,31 +15,27 @@ import { ScoreRow } from '@/components/ScoreRow';
 import { Postmark, Quote, ScoreChip } from '@/components/Signature';
 import { Text } from '@/components/Text';
 import { shareInvite } from '@/data/invite';
-import { PAYWALL_ON, PLUS_ON, usePlus } from '@/data/plus';
 import { api, useStore } from '@/data/store';
 import { FromPhotos } from '@/features/home/FromPhotos';
 import { PlaceSheet, showPlace } from '@/features/home/PlaceSheet';
+import { ContextSlot, useSlot } from '@/features/home/slot';
+import { YourPlaces } from '@/features/home/YourPlaces';
 import { SentToYou } from '@/features/home/SentToYou';
 import { YoureAt } from '@/features/home/YoureAt';
 import { openOnMap } from '@/features/map/openOnMap';
 import { YouMenu } from '@/features/menu/YouMenu';
-import { Paywall } from '@/features/plus/Paywall';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { TopEdge } from '@/features/chrome/TopEdge';
-import { CITY } from '@/lib/city';
 import { monthName, shortDate, weekLabel } from '@/lib/dates';
-import { edgesOfMap, filterOptions, friendsAt, friendsFeed, greeting, matchesFilter, rememberThis, toTry, tonightAsk, waitingForScore, type DiaryFilter, type FeedItem, type TryItem } from '@/lib/home';
+import { friendsFeed, greeting, rememberThis, toTry, waitingForScore, type FeedItem, type TryItem } from '@/lib/home';
 import { kindLabel } from '@/lib/kinds';
-import { usePlaceDetails } from '@/data/details';
 import { formatMiles } from '@/lib/list';
-import { NEIGHBORHOODS, neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
+import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { lastMonth, monthRecap, showRecapCard } from '@/lib/recap';
 import { formatScore } from '@/lib/score';
 import type { LatLng, Place, PlaceList } from '@/lib/types';
 import { count } from '@/lib/words';
 import { categoryColor, categoryLabel, fonts, radius, usePalette } from '@/theme';
-
-type Entry = { key: string; place: Place; score: number | null; on: string; said?: string; photo?: string };
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 
@@ -67,59 +61,6 @@ function useLastKnownHere(): LatLng | null {
     };
   }, []);
   return here;
-}
-
-/**
- * Pinky+ on Home: a plan for right now, built from your map and your friends'. It's paid, so it
- * comes after all of your own things. Until you subscribe it's blurred with a lock in the middle
- * and nothing written under it; tapping opens what Pinky+ is (the paywall), right here on Home
- * (Robert, Oct 12, 2026). Subscribed, it's the plain idea and opens the plan on the map.
- */
-function PlanCard({ ask }: { ask: string }) {
-  const p = usePalette();
-  const insets = useSafeAreaInsets();
-  const { active } = usePlus();
-  const locked = PAYWALL_ON && !active;
-  const [about, setAbout] = useState(false);
-  return (
-    <>
-      <Label>Plan with Pinky+</Label>
-      <Pressable
-        onPress={() => (locked ? setAbout(true) : openOnMap({ ask }))}
-        style={({ pressed }) => [styles.tonight, { borderColor: p.hairline, opacity: pressed ? 0.7 : 1 }]}
-        accessibilityRole="button"
-        accessibilityLabel={locked ? 'Pinky+, locked. See what it does' : `Plan: ${ask}`}
-      >
-        <Icon name="creation" size={18} color={p.ink} />
-        <Text style={[styles.tonightText, { color: p.ink }]} numberOfLines={2}>
-          “{ask}?”
-        </Text>
-        <Icon name="chevron-right" size={20} color={p.ink3} />
-        {locked && (
-          <>
-            <BlurView intensity={26} tint={p.blurTint} style={[StyleSheet.absoluteFill, styles.planBlur]} />
-            <View style={styles.planLock} pointerEvents="none">
-              <View style={[styles.planLockDot, { backgroundColor: p.ink }]}>
-                <Icon name="lock" size={18} color={p.bg} />
-              </View>
-            </View>
-          </>
-        )}
-      </Pressable>
-      <Modal visible={about} animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={() => setAbout(false)}>
-        <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 14, paddingBottom: insets.bottom + 24 }}>
-          <Paywall
-            query={ask}
-            onClose={() => setAbout(false)}
-            onContinue={() => {
-              setAbout(false);
-              openOnMap({ ask });
-            }}
-          />
-        </ScrollView>
-      </Modal>
-    </>
-  );
 }
 
 /**
@@ -295,13 +236,31 @@ function Label({ children }: { children: string }) {
   return <Text style={[styles.label, { color: p.ink3 }]}>{children}</Text>;
 }
 
+/** A visit waiting for your score, one at a time; the next shows once you score this one. */
+function WaitingCard({ place, on }: { place: Place | null; on: string | null }) {
+  const p = usePalette();
+  // Home shows one card at a time (features/home/slot): this one comes last.
+  const shows = useSlot('score', !!place);
+  if (!shows || !place) return null;
+  return (
+    <View style={[styles.card, styles.slotCard, { backgroundColor: p.fill }]}>
+      <Pressable onPress={() => showPlace(place.id)} accessibilityRole="button">
+        <Postmark>{on ? `Waiting for your score · went ${shortDate(on)}` : 'Waiting for your score'}</Postmark>
+        <Text style={[styles.cardTitle, { color: p.ink }]}>{place.name}</Text>
+      </Pressable>
+      <View style={{ marginTop: 10 }}>
+        <ScoreRow key={place.id} compact value={undefined} onCommit={(s) => s !== null && api.rescore(place.id, s)} />
+      </View>
+    </View>
+  );
+}
+
 export default function Home() {
   const p = usePalette();
   const scrollRef = useRef<ScrollView>(null);
   useScrollToTop(scrollRef);
   // The ⋯ menu: you, From Beli, invite, settings, help (features/menu/YouMenu).
   const [menu, setMenu] = useState(false);
-  const { active: plusActive } = usePlus();
   const insets = useSafeAreaInsets();
   const bottom = useTabBarHeight();
   const meId = useStore((s) => s.meId);
@@ -314,34 +273,23 @@ export default function Home() {
   const lists = useStore((s) => s.lists);
   const here = useLastKnownHere();
   const [now] = useState(() => new Date());
-  const [filter, setFilter] = useState<DiaryFilter>({ hood: null, category: null });
 
   const view = useMemo(() => {
     const mine = visits.filter((v) => v.userId === meId && places.has(v.placeId));
     const been = mine.filter((v) => v.status === 'been');
-    const want = mine.filter((v) => v.status === 'want').map((v) => places.get(v.placeId)!);
-    const score = new Map(been.map((v) => [v.placeId, v.score]));
+    const want = mine.filter((v) => v.status === 'want');
     const latest = [...been].sort((a, b) => (b.firstVisitedOn ?? '').localeCompare(a.firstVisitedOn ?? ''))[0];
     const known = new Set(been.map((v) => places.get(v.placeId)!.neighborhoodId));
-    const faves = visits
-      .filter((v) => v.userId !== meId && v.status === 'been' && (v.score ?? 0) >= 8 && places.has(v.placeId))
-      .map((v) => ({
-        hoodId: places.get(v.placeId)!.neighborhoodId,
-        friend: people.find((x) => x.id === v.userId)?.name ?? '',
-        place: places.get(v.placeId)!.name,
-        score: v.score ?? 0,
-      }));
+    const waiting = waitingForScore(meId, visits, places)[0] ?? null;
     return {
       been,
       want,
-      score,
       latestHood: latest ? neighborhoodById(places.get(latest.placeId)!.neighborhoodId)?.name ?? null : null,
       known,
-      waiting: waitingForScore(meId, visits, places),
+      waiting,
+      waitingOn: waiting ? (mine.find((v) => v.placeId === waiting.id)?.firstVisitedOn ?? null) : null,
       feed: friendsFeed(meId, visits, thoughts, people, places, now),
       memory: rememberThis(meId, thoughts, now),
-      edges: edgesOfMap(known, NEIGHBORHOODS, faves),
-      options: filterOptions(meId, visits, places, (id) => neighborhoodById(id)?.name),
     };
   }, [visits, places, thoughts, people, meId, now]);
 
@@ -349,39 +297,6 @@ export default function Home() {
   const tryList = useMemo(() => toTry(meId, visits, places, people, here ?? null), [meId, visits, places, people, here]);
   const [allFeed, setAllFeed] = useState(false);
   const meHandle = people.find((x) => x.id === meId)?.handle;
-
-  // The diary: one entry per thing you wrote, plus places scored without a word; filtered.
-  const diary = useMemo(() => {
-    const entries: Entry[] = thoughts
-      .filter((t) => t.userId === meId && places.has(t.placeId) && view.score.has(t.placeId))
-      .map((t) => ({ key: t.id, place: places.get(t.placeId)!, score: view.score.get(t.placeId) ?? null, on: t.visitedOn, said: t.body || undefined, photo: t.photo }));
-    const wrote = new Set(entries.map((e) => e.place.id));
-    for (const v of view.been) {
-      if (wrote.has(v.placeId)) continue;
-      entries.push({ key: `v:${v.placeId}`, place: places.get(v.placeId)!, score: v.score, on: (v.firstVisitedOn ?? v.updatedAt).slice(0, 10) });
-    }
-    const shown = entries.filter((e) => matchesFilter(e.place, filter)).sort((a, b) => b.on.localeCompare(a.on));
-    const months: { key: string; name: string; entries: Entry[] }[] = [];
-    for (const e of shown.slice(0, 40)) {
-      const key = e.on.slice(0, 7);
-      const last = months[months.length - 1];
-      if (last?.key === key) last.entries.push(e);
-      else months.push({ key, name: monthName(e.on), entries: [e] });
-    }
-    // "8 places in Williamsburg. Your best: Lilia, a 10."
-    const placesShown = new Map(shown.map((e) => [e.place.id, e]));
-    const best = [...placesShown.values()].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))[0];
-    return { months, count: placesShown.size, best };
-  }, [thoughts, places, meId, view.score, view.been, filter]);
-  // The cuisine or type in a word or two ("Ukrainian", "Wine bar"), as on the place card.
-  const diaryDetails = usePlaceDetails(
-    [...new Map(diary.months.flatMap((m) => m.entries).map((e) => [e.place.id, e.place])).values()].map((pl) => ({
-      key: pl.id,
-      name: pl.name,
-      coord: pl.coord,
-      category: pl.category,
-    })),
-  );
 
   const months = monthsSince(movedIn ?? new Date().toISOString().slice(0, 10));
   // The month that just ended, in the first week of the next (lib/recap).
@@ -391,11 +306,7 @@ export default function Home() {
     return showRecapCard(today, r) ? r : null;
   }, [meId, visits, thoughts, places, now]);
   const empty = view.been.length === 0;
-  const ask = tonightAsk(now, hood ?? null);
-  const filtered = !!(filter.hood || filter.category);
-  const filterWords = [filter.category ? categoryLabel[filter.category].toLowerCase() : null, filter.hood ? `in ${neighborhoodById(filter.hood)?.name}` : null]
-    .filter(Boolean)
-    .join(' ');
+  const feedShown = allFeed ? view.feed : view.feed.slice(0, 3);
 
   return (
     <>
@@ -404,6 +315,7 @@ export default function Home() {
     {/* Tap Home again to come back to the top (useScrollToTop). */}
     <View style={styles.screen}>
       <ScrollView ref={scrollRef} style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: insets.top + 18, paddingBottom: bottom + 36 }}>
+        {/* 1. Who and where you are. */}
         <View style={styles.head}>
           <View style={styles.topLine}>
             <Postmark>{now.toLocaleDateString('en-US', { weekday: 'long' }) + ' · ' + now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</Postmark>
@@ -425,28 +337,14 @@ export default function Home() {
           )}
         </View>
 
-        {/* Where you are right now, if location is on: score it in two taps. */}
-        {recapCard && (
-          <Pressable
-            onPress={() => router.push({ pathname: '/recap', params: { month: recapCard.month } })}
-            style={({ pressed }) => [styles.recap, { backgroundColor: p.fill, opacity: pressed ? 0.85 : 1 }]}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.recapKicker, { color: p.ink2 }]}>Your month</Text>
-            <Text style={[styles.recapTitle, { color: p.ink }]}>
-              {monthName(`${recapCard.month}-01`)} in {CITY.name}
-            </Text>
-            <Text style={[styles.recapSub, { color: p.ink2 }]}>
-              {count(recapCard.newPlaces, 'new place')}
-              {recapCard.best ? ` · your best, ${recapCard.best.place.name}` : ''}
-            </Text>
-          </Pressable>
-        )}
-        <YoureAt />
-        <FromPhotos />
-
-        {/* Places friends sent you, and the ones you sent that they went to. */}
-        <SentToYou />
+        {/* 2. One thing to do, only when there is one: where you are, your photos, something
+            sent to you, a visit to score (features/home/slot picks the first that has something). */}
+        <ContextSlot>
+          <YoureAt />
+          <FromPhotos />
+          <SentToYou />
+          <WaitingCard place={empty ? null : view.waiting} on={view.waitingOn} />
+        </ContextSlot>
 
         {empty ? (
           <View style={styles.empty}>
@@ -464,32 +362,20 @@ export default function Home() {
             </Pressable>
           </View>
         ) : null}
-        {/* Friends show up from day one: an empty map still gets the feed and To try, so an
-            invited friend's first look is their friend's New York, not one button. */}
-        {!empty && view.waiting.length > 0 && (
-          <>
-            <Label>Waiting for your score</Label>
-            {view.waiting.slice(0, 3).map((place) => {
-              const v = visits.find((x) => x.userId === meId && x.placeId === place.id);
-              return (
-                <View key={place.id} style={[styles.card, { backgroundColor: p.fill }]}>
-                  <Pressable onPress={() => showPlace(place.id)}>
-                    <Text style={[styles.cardTitle, { color: p.ink }]}>{place.name}</Text>
-                    <Text style={[styles.cardBody, { color: p.ink2 }]}>
-                      You were here{v?.firstVisitedOn ? ` ${shortDate(v.firstVisitedOn)}` : ''}. How was it?
-                    </Text>
-                  </Pressable>
-                  <View style={{ marginTop: 10 }}>
-                    <ScoreRow compact value={undefined} onCommit={(s) => s !== null && api.rescore(place.id, s)} />
-                  </View>
-                </View>
-              );
-            })}
-          </>
-        )}
 
-        {/* The feed: what friends have been up to, newest first; your list sits between the first few and the rest. */}
-        <Label>Lately</Label>
+        {/* 3. To try. Friends show up from day one: an empty map still gets To try and the feed,
+            so an invited friend's first look is their friend's New York, not one button. */}
+        <ToTryRow items={tryList} total={view.want.length} />
+
+        {/* 4. What friends are saying: the newest three, the rest one tap away. */}
+        <View style={styles.tryHead}>
+          <Text style={[styles.label, styles.tryLabel, { color: p.ink3 }]}>What friends are saying</Text>
+          {view.feed.length > 3 && (
+            <Pressable onPress={() => setAllFeed((a) => !a)} hitSlop={10} accessibilityRole="button">
+              <Text style={[styles.rowLink, { color: p.ink2 }]}>{allFeed ? 'Less' : 'All'}</Text>
+            </Pressable>
+          )}
+        </View>
         {view.feed.length === 0 ? (
           <View style={styles.feedEmpty}>
             <Text style={[styles.feedEmptyText, { color: p.ink2 }]}>When friends add places, they show up here: where they went, what they gave it, what they said.</Text>
@@ -498,192 +384,52 @@ export default function Home() {
             </Pressable>
           </View>
         ) : (
-          view.feed.slice(0, 3).map((f) => <FeedRow key={f.key} item={f} now={now} />)
+          feedShown.map((f) => <FeedRow key={f.key} item={f} now={now} />)
         )}
 
-        <ToTryRow items={tryList} total={view.want.length} />
+        {/* 5. Your places, with the one dropdown filter (features/home/YourPlaces). */}
+        <YourPlaces />
 
+        {/* 6. Your lists. */}
         <ListsRow lists={lists ?? []} places={places} />
 
-        {view.feed.length > 3 && (
+        {/* 7. One thing you wrote, brought back. */}
+        {!empty && view.memory && places.has(view.memory.thought.placeId) && (
           <>
-            <View style={styles.feedGap} />
-            {view.feed.slice(3, allFeed ? undefined : 10).map((f) => (
-              <FeedRow key={f.key} item={f} now={now} />
-            ))}
-            {!allFeed && view.feed.length > 10 && (
-              <Pressable onPress={() => setAllFeed(true)} style={styles.feedMore} hitSlop={8} accessibilityRole="button">
-                <Text style={[styles.rowLink, { color: p.ink2 }]}>More from friends</Text>
-              </Pressable>
-            )}
+            <Label>Remember this</Label>
+            <Pressable onPress={() => showPlace(view.memory!.thought.placeId)} style={({ pressed }) => [styles.memory, { opacity: pressed ? 0.8 : 1 }]}>
+              {view.memory.thought.photo && <Photo uri={view.memory.thought.photo} size={92} />}
+              <View style={{ flex: 1 }}>
+                <Postmark>
+                  {view.memory.when} at {places.get(view.memory.thought.placeId)!.name}
+                </Postmark>
+                {view.memory.thought.body ? <Quote style={styles.memoryQuote}>{view.memory.thought.body}</Quote> : null}
+              </View>
+            </Pressable>
           </>
         )}
 
-        {!empty && (
-          <>
-            {view.memory && places.has(view.memory.thought.placeId) && (
-              <>
-                <Label>Remember this</Label>
-                <Pressable
-                  onPress={() => showPlace(view.memory!.thought.placeId)}
-                  style={({ pressed }) => [styles.memory, { opacity: pressed ? 0.8 : 1 }]}
-                >
-                  {view.memory.thought.photo && <Photo uri={view.memory.thought.photo} size={92} />}
-                  <View style={{ flex: 1 }}>
-                    <Postmark>
-                      {view.memory.when} at {places.get(view.memory.thought.placeId)!.name}
-                    </Postmark>
-                    {view.memory.thought.body ? <Quote style={styles.memoryQuote}>{view.memory.thought.body}</Quote> : null}
-                  </View>
-                </Pressable>
-              </>
-            )}
-
-            <Label>Your New York</Label>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-              <Chip on={!filtered} label="All" onPress={() => setFilter({ hood: null, category: null })} />
-              {view.options.hoods.slice(0, 8).map((h) => (
-                <Chip key={h.id} on={filter.hood === h.id} label={h.name} count={h.count} onPress={() => setFilter((f) => ({ ...f, hood: f.hood === h.id ? null : h.id }))} />
-              ))}
-              <View style={[styles.chipDivider, { backgroundColor: p.hairline }]} />
-              {view.options.categories.map((c) => (
-                <Chip
-                  key={c.category}
-                  on={filter.category === c.category}
-                  label={categoryLabel[c.category]}
-                  onPress={() => setFilter((f) => ({ ...f, category: f.category === c.category ? null : c.category }))}
-                />
-              ))}
-            </ScrollView>
-            {filtered && (
-              <Text style={[styles.summary, { color: p.ink }]}>
-                {diary.count} {diary.count === 1 ? 'place' : 'places'}
-                {filterWords ? ` ${filterWords}` : ''}.
-                {diary.best?.score !== null && diary.best ? ` Your best: ${diary.best.place.name}, a ${formatScore(diary.best.score!)}.` : ''}
+        {/* 8. The month that just ended, the first week of the next: tap for the card you can share. */}
+        {recapCard && (
+          <Pressable
+            onPress={() => router.push({ pathname: '/recap', params: { month: recapCard.month } })}
+            style={({ pressed }) => [styles.recap, { backgroundColor: p.ink, opacity: pressed ? 0.85 : 1 }]}
+            accessibilityRole="button"
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.recapKicker, { color: p.bg, opacity: 0.7 }]}>Your {monthName(`${recapCard.month}-01`)}</Text>
+              <Text style={[styles.recapTitle, { color: p.bg }]}>
+                {count(recapCard.newPlaces, 'new place')}
+                {recapCard.best ? `, your best ${recapCard.best.place.name}` : ''}
               </Text>
-            )}
-            {diary.months.length === 0 && <Text style={[styles.none, { color: p.ink2 }]}>Nothing here yet.</Text>}
-            {diary.months.map((m) => (
-              <View key={m.key}>
-                {/* Tap a month for its recap (app/recap): the card you can share. */}
-                <Pressable
-                  onPress={() => router.push({ pathname: '/recap', params: { month: m.key } })}
-                  hitSlop={6}
-                  style={styles.monthRow}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Your ${m.name}`}
-                >
-                  <Text style={[styles.month, styles.monthText, { color: p.ink3 }]}>{m.name}</Text>
-                  <View style={styles.monthChevron}>
-                    <Icon name="chevron-right" size={15} color={p.ink3} />
-                  </View>
-                </Pressable>
-                {m.entries.map((e) => {
-                  const takes = friendsAt(e.place.id, meId, visits, thoughts, people);
-                  // One tap opens the place itself: your notes, its hours and links, and what
-                  // friends who went shared. Closing the card comes back here.
-                  return (
-                  <View key={e.key} style={[styles.entry, { borderBottomColor: p.hairline }]}>
-                  <Pressable
-                    onPress={() => showPlace(e.place.id)}
-                    style={({ pressed }) => [pressed && { opacity: 0.7 }]}
-                    accessibilityRole="button"
-                    accessibilityHint="Opens the place: your notes, its hours, and the friends who went."
-                  >
-                    <View style={styles.entryRow}>
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.entryHead}>
-                          <ScoreChip score={e.score} size="sm" />
-                          <Text style={[styles.entryName, { color: p.ink }]} numberOfLines={1}>
-                            {e.place.name}
-                          </Text>
-                          <Postmark>{shortDate(e.on)}</Postmark>
-                        </View>
-                        {/* What it is and where, always; your note under it (Robert, Oct 22, 2026). */}
-                        <Text style={[styles.entryMeta, { color: p.ink2 }]}>
-                          {[diaryDetails.get(e.place.id)?.detail ?? kindLabel(e.place.kind, e.place.category, categoryLabel), neighborhoodById(e.place.neighborhoodId)?.name]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </Text>
-                        {e.said ? <Quote style={styles.entryQuote}>{e.said}</Quote> : null}
-                      </View>
-                      {e.photo && <Photo uri={e.photo} size={56} />}
-                    </View>
-                    {takes.length > 0 && (
-                      <View style={styles.faces}>
-                        {takes.slice(0, 3).map((t, i) => (
-                          <View key={t.person.id} style={[styles.face, { marginLeft: i ? -6 : 0, borderColor: p.bg }]}>
-                            <Avatar person={t.person} size={20} glow={false} />
-                          </View>
-                        ))}
-                        <Text style={[styles.facesText, { color: p.ink3 }]}>
-                          {takes.length === 1 ? `${takes[0].person.name} went` : `${takes.length} friends went`}
-                        </Text>
-                      </View>
-                    )}
-                  </Pressable>
-                  </View>
-                  );
-                })}
-              </View>
-            ))}
-
-            {view.edges.length > 0 && !filtered && (
-              <>
-                <Label>The edges of your map</Label>
-                {view.edges.map((e) => (
-                  <Pressable
-                    key={e.hood.id}
-                    onPress={() => openOnMap({ hood: e.hood.id })}
-                    style={({ pressed }) => [styles.row, { borderBottomColor: p.hairline }, pressed && { backgroundColor: p.fill }]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.edgeName, { color: p.ink }]}>{e.hood.name}</Text>
-                      <Text style={[styles.rowMeta, { color: p.ink2 }]}>
-                        {e.friend ? `${e.friend.name}’s ${formatScore(e.friend.score)} is there: ${e.friend.place}.` : `Next to ${e.next}, where you’ve been.`}
-                      </Text>
-                    </View>
-                    {/* Pinky+ plans a first afternoon there, shown only once you subscribe (Robert,
-                        Oct 12, 2026). The row itself always shows the neighborhood. */}
-                    {PLUS_ON && (!PAYWALL_ON || plusActive) && (
-                      <Pressable
-                        onPress={() => openOnMap({ ask: `A first afternoon in ${e.hood.name}: somewhere to start, somewhere to eat` })}
-                        hitSlop={8}
-                        style={({ pressed }) => [styles.planHere, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Plan an afternoon in ${e.hood.name}`}
-                      >
-                        <Icon name="creation" size={14} color={p.ink} />
-                        <Text style={[styles.planHereText, { color: p.ink }]}>Plan it</Text>
-                      </Pressable>
-                    )}
-                  </Pressable>
-                ))}
-              </>
-            )}
-            {/* Pinky+ goes last: Home is about your own map first (Robert, Oct 12, 2026). */}
-            {PLUS_ON && <PlanCard ask={ask} />}
-          </>
+            </View>
+            <Icon name="arrow-right" size={20} color={p.bg} />
+          </Pressable>
         )}
       </ScrollView>
       <TopEdge />
     </View>
     </>
-  );
-}
-
-function Chip({ on, label, count, onPress }: { on: boolean; label: string; count?: number; onPress: () => void }) {
-  const p = usePalette();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
-      style={({ pressed }) => [styles.chip, on ? { backgroundColor: p.ink } : { borderColor: p.hairline, borderWidth: StyleSheet.hairlineWidth }, { opacity: pressed ? 0.7 : 1 }]}
-    >
-      <Text style={[styles.chipText, { color: on ? p.bg : p.ink }]}>{label}</Text>
-      {count !== undefined && <Text style={[styles.chipCount, { color: on ? p.bg : p.ink3 }]}>{count}</Text>}
-    </Pressable>
   );
 }
 
@@ -707,9 +453,6 @@ const styles = StyleSheet.create({
   listGlyph: { width: 30, height: 30, borderRadius: 15, padding: 2 },
   listGlyphIn: { flex: 1, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   tryEmpty: { paddingHorizontal: 20, fontSize: 14.5, lineHeight: 20 },
-  faces: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-  face: { borderWidth: 1.5, borderRadius: 12 },
-  facesText: { fontSize: 12.5, marginLeft: 8 },
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   dots: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   empty: { paddingHorizontal: 20 },
@@ -720,25 +463,6 @@ const styles = StyleSheet.create({
   link: { fontSize: 14.5, textAlign: 'center', marginTop: 16, textDecorationLine: 'underline' },
   card: { marginHorizontal: 16, marginBottom: 10, padding: 16, borderRadius: radius.lg },
   cardTitle: { ...fonts.display, fontSize: 22, letterSpacing: -0.5 },
-  cardBody: { fontSize: 14.5, marginTop: 2 },
-  tonight: {
-    overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginHorizontal: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  tonightText: { ...fonts.quote, flex: 1, fontSize: 18, lineHeight: 24 },
-  planBlur: { borderRadius: radius.lg, overflow: 'hidden' },
-  planLock: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
-  planLockDot: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  rowName: { ...fonts.display, fontSize: 20, letterSpacing: -0.4, marginTop: 3 },
-  rowMeta: { fontSize: 13.5, marginTop: 2 },
   rowLink: { fontSize: 14, textDecorationLine: 'underline' },
   feedRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginHorizontal: 20, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth },
   feedBody: { flex: 1, gap: 2 },
@@ -747,34 +471,12 @@ const styles = StyleSheet.create({
   feedMeta: { fontSize: 13.5, marginBottom: 2 },
   feedQuote: { fontSize: 16.5, lineHeight: 23, marginTop: 6, marginBottom: 4 },
   feedSide: { alignItems: 'center', gap: 14, paddingTop: 2 },
-  feedGap: { height: 8 },
-  feedMore: { paddingHorizontal: 20, paddingVertical: 14 },
   feedEmpty: { paddingHorizontal: 20, gap: 10 },
   feedEmptyText: { fontSize: 14.5, lineHeight: 20 },
   memory: { flexDirection: 'row', gap: 14, marginHorizontal: 20 },
   memoryQuote: { fontSize: 19, lineHeight: 26, marginTop: 6 },
-  filters: { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 13, borderRadius: radius.pill },
-  chipText: { fontSize: 14.5 },
-  chipCount: { fontSize: 13 },
-  chipDivider: { width: StyleSheet.hairlineWidth, height: 20, marginHorizontal: 4 },
-  summary: { ...fonts.quote, fontSize: 18, lineHeight: 25, paddingHorizontal: 20, marginTop: 14 },
-  none: { paddingHorizontal: 20, paddingVertical: 16, fontSize: 15 },
-  month: { paddingHorizontal: 20, marginTop: 20, marginBottom: 2, fontSize: 13.5 },
-  monthRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' },
-  monthText: { paddingRight: 2 },
-  monthChevron: { marginTop: 20, marginBottom: 2 },
-  recap: { marginHorizontal: 16, marginTop: 22, padding: 18, borderRadius: radius.lg },
+  recap: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 30, padding: 18, borderRadius: radius.lg },
+  slotCard: { marginTop: 22, marginBottom: 0 },
   recapKicker: { fontSize: 13.5 },
-  recapTitle: { ...fonts.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.9, marginTop: 2 },
-  recapSub: { fontSize: 14.5, marginTop: 4 },
-  entry: { marginHorizontal: 20, paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth },
-  entryRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  entryHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  entryName: { flex: 1, fontSize: 17, letterSpacing: -0.2 },
-  entryQuote: { marginTop: 6 },
-  entryMeta: { fontSize: 13.5, marginTop: 4 },
-  edgeName: { ...fonts.display, fontSize: 21, letterSpacing: -0.5 },
-  planHere: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, height: 30, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
-  planHereText: { fontSize: 13.5 },
+  recapTitle: { ...fonts.display, fontSize: 21, lineHeight: 26, letterSpacing: -0.5, marginTop: 2 },
 });

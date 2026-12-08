@@ -118,6 +118,8 @@ export default function MapScreen() {
   const [is3d, setIs3d] = useState(false);
   // Your list: open state and where the map was looking when it opened (for "Nearest").
   const [listFrom, setListFrom] = useState<LatLng | null>(null);
+  // Home's filtered places ("Show these on the map"): only their pins until you tap Show all.
+  const [only, setOnly] = useState<Set<string> | null>(null);
   // Ask Places: open state (with an optional question from the search box) and the picks on the map.
   const [ask, setAsk] = useState<{ question?: string; key: number; near: LatLng } | null>(null);
   const [askPicks, setAskPicks] = useState<AskPick[]>([]);
@@ -138,8 +140,11 @@ export default function MapScreen() {
     return ids.map((id) => people.find((x) => x.id === id)).filter((x): x is (typeof people)[number] => !!x);
   }, [picks, people]);
   const lensItems = useMemo(() => itemsForLens(lens, { meId, places, visits, ranking }), [lens, meId, places, visits, ranking]);
-  // While your list is open, the map shows only what's on it.
-  const items = useMemo(() => (listFrom ? lensItems.filter((i) => i.role === 'want') : lensItems), [lensItems, listFrom]);
+  // While your list is open, the map shows only what's on it; from Home's filter, only those places.
+  const items = useMemo(
+    () => (listFrom ? lensItems.filter((i) => i.role === 'want') : only ? lensItems.filter((i) => only.has(i.place.id)) : lensItems),
+    [lensItems, listFrom, only],
+  );
   // The title names what's on screen (lib/neighborhoods scopeForView): the neighborhood, the
   // area, the borough when most of the land you see is in it (all of Manhattan says Manhattan),
   // New York City otherwise. While adding or viewing a place, it names that place's neighborhood.
@@ -366,6 +371,7 @@ export default function MapScreen() {
   const changeLens = (l: Lens) => {
     setSelectedId(null);
     setOpenBubble(null);
+    setOnly(null);
     setLens(l);
   };
 
@@ -669,6 +675,14 @@ export default function MapScreen() {
       sheet.current?.snapToIndex(1);
     } else if (r.ask) openAsk(typeof r.ask === 'string' ? r.ask : undefined);
     else if (r.add) onLongPress(r.add);
+    else if (r.only) {
+      changeLens({ kind: 'me' });
+      settle();
+      setOnly(new Set(r.only));
+      const coords = r.only.map((id) => places.get(id)?.coord).filter((c): c is LatLng => !!c);
+      if (coords.length === 1) map.current?.flyTo(coords[0], { zoom: 16 });
+      else if (coords.length) map.current?.fitTo(coords, { bottomInset: peek + 20 });
+    }
     else if (r.hood) {
       const n = neighborhoodById(r.hood);
       if (n) map.current?.flyTo(n.center, { zoom: BUBBLE_ZOOM + 0.6, offsetY: peek / 2 - 40 });
@@ -716,7 +730,10 @@ export default function MapScreen() {
 
       <TopFade />
       <NeighborhoodTitle {...title} />
-      {lens.kind === 'me' && mode === 'lens' && sheetIndex <= 0 && !searchOpen && picks.length > 0 && (
+      {only && lens.kind === 'me' && mode === 'lens' && sheetIndex <= 0 && !searchOpen && (
+        <PicksChip label="From Home · Show all" count={only.size} faces={[]} a11y="Showing the places you filtered on Home. Tap to show all your places" onPress={() => setOnly(null)} />
+      )}
+      {!only && lens.kind === 'me' && mode === 'lens' && sheetIndex <= 0 && !searchOpen && picks.length > 0 && (
         <PicksChip count={picks.length} faces={pickFaces} onPress={showPicks} />
       )}
       {lens.kind !== 'me' && mode === 'lens' && sheetIndex <= 0 && !searchOpen && (

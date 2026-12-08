@@ -16,6 +16,7 @@ import { usePlaceDetails } from '@/data/details';
 import { fetchDirectoryPois } from '@/data/nearby';
 import { storage } from '@/data/storage';
 import { api, getState, useStore } from '@/data/store';
+import { useSlot } from '@/features/home/slot';
 import { openOnMap } from '@/features/map/openOnMap';
 import { kindLabel } from '@/lib/kinds';
 import { formatDistance, mergeNearby, type Poi } from '@/lib/poi';
@@ -72,6 +73,9 @@ export function YoureAt() {
   // Its type ("Moroccan"), from the free directory details.
   const detail = usePlaceDetails(at ? [{ key: at.poi.id, name: at.poi.name, coord: at.poi.coord, category: at.poi.category, poiId: at.poi.id.startsWith('fsq:') ? at.poi.id : undefined }] : []).get(at?.poi.id ?? '')?.detail;
 
+  // Home shows one card at a time (features/home/slot): this one comes first.
+  const shows = useSlot('youreAt', !!done || !!at);
+  if (!shows) return null;
   if (done) {
     return (
       <Animated.View entering={FadeIn.duration(240)} style={[styles.card, { backgroundColor: p.fill }]}>

@@ -1,6 +1,7 @@
 // Places friends sent you, on Home (proposal 6, Oct 20, 2026): who sent it, the place, their note,
 // "Add to your list" or "Not for me". Below, the places you sent that a friend went to, with the
-// score they gave it. Sending lives on the place card (features/place/SendPlace).
+// score they gave it. Home shows one at a time (Dec 8, 2026): the next waits until you answer.
+// Sending lives on the place card (features/place/SendPlace).
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 
@@ -8,6 +9,7 @@ import { Avatar } from '@/components/Avatar';
 import { Quote, ScoreChip } from '@/components/Signature';
 import { Text } from '@/components/Text';
 import { api, useStore } from '@/data/store';
+import { useSlot } from '@/features/home/slot';
 import { openOnMap } from '@/features/map/openOnMap';
 import { kindLabel } from '@/lib/kinds';
 import { neighborhoodById } from '@/lib/neighborhoods';
@@ -23,12 +25,14 @@ export function SentToYou() {
   const places = useStore((s) => s.places);
   const waiting = sentToYou(sends).filter((x) => places.has(x.placeId));
   const went = theyWent(sends).filter((x) => places.has(x.placeId));
-  if (waiting.length === 0 && went.length === 0) return null;
+  // Home shows one card at a time (features/home/slot): this one comes third.
+  const shows = useSlot('sent', waiting.length > 0 || went.length > 0);
+  if (!shows) return null;
 
   return (
     <View>
       <Text style={[styles.label, { color: p.ink3 }]}>{waiting.length > 0 ? 'Sent to you' : 'Places you sent'}</Text>
-      {waiting.slice(0, 3).map((x) => {
+      {waiting.slice(0, 1).map((x) => {
         const place = places.get(x.placeId)!;
         const hood = neighborhoodById(place.neighborhoodId)?.name;
         return (
@@ -67,7 +71,7 @@ export function SentToYou() {
           </Animated.View>
         );
       })}
-      {went.map((x) => {
+      {(waiting.length ? [] : went.slice(0, 1)).map((x) => {
         const place = places.get(x.placeId)!;
         return (
           <Pressable

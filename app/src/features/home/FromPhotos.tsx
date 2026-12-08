@@ -12,6 +12,7 @@ import { Postmark } from '@/components/Signature';
 import { Text } from '@/components/Text';
 import { storage } from '@/data/storage';
 import { api, getState } from '@/data/store';
+import { useSlot } from '@/features/home/slot';
 import { askPhotoAccess, dismissMoment, findPlacesInPhotos, photoAccess, type PhotoSuggestion } from '@/features/photos/fromPhotos';
 import { storePhoto } from '@/features/photo/pickPhoto';
 import { CITY } from '@/lib/city';
@@ -54,7 +55,10 @@ export function FromPhotos() {
     };
   }, []);
 
-  if (!access || access === 'unavailable' || access === 'denied') return null;
+  // Home shows one card at a time (features/home/slot): this one comes second.
+  const usable = !!access && access !== 'unavailable' && access !== 'denied';
+  const shows = useSlot('photos', usable && (access === 'undetermined' ? invited : !!done || (!looking && !!list && list.length > 0)));
+  if (!shows || !access || access === 'unavailable' || access === 'denied') return null;
 
   if (access === 'undetermined') {
     if (!invited) return null;
