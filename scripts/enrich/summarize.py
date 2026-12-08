@@ -141,7 +141,9 @@ NOT_SITE = re.compile(r"(^|\.)(businessfinder\.[a-z]+\.com|nydailynews\.com|sili
                       r"loopnet\.com|delivery\.com|order\.online|order\.store|seamlessweb\.com|uber\.com|"
                       r"menugate\.com|absolutemenu\.com|themenustar\d*\.com|producemarketguide\.com|"
                       r"telefloristonline\.com|ticketleap\.com|curtaincalltickets\.com|schedulicity\.com|"
-                      r"youravon\.com|avon\.com|avonrepresentative\.com|goherbalife\.com|yextengtest\.com)$|"
+                      r"youravon\.com|avon\.com|avonrepresentative\.com|goherbalife\.com|yextengtest\.com|"
+                      r"bar-search\.com|food-places\.com|bzlnk\.com|chinesefoodmap\.com|everyrestaurantinthecity\.com|"
+                      r"momentfeed\.com|eventful\.com|citysmart\.info|cityvoter\.com|rymaps\.xyz)$|"
                       r"^wordpress\.com$", re.I)
 
 

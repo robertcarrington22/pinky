@@ -32,7 +32,9 @@ class DirectorySite(unittest.TestCase):
                   "https://www.whitepages.com/business/x", "http://lartusi.usdirectory.com/", "https://order.online/store/x",
                   "https://themenustar1.com/webspace/menus.php?code=lartusi.com", "https://www.silive.com/dining/x.html",
                   "https://prospectheights.patch.com/x", "http://www.clubplanet.com/Venues/1/New-York/Lartusi",
-                  "https://jane.avonrepresentative.com/", "https://x.394.landingpagesprod.yextengtest.com/", "https://wordpress.com/x"):
+                  "https://jane.avonrepresentative.com/", "https://x.394.landingpagesprod.yextengtest.com/", "https://wordpress.com/x",
+                  "http://bar-search.com/", "http://lartusi.food-places.com/", "http://lartusi.bzlnk.com/",
+                  "http://everyrestaurantinthecity.com/lartusi-r-1.html", "http://www.momentfeed.com/"):
             self.assertIsNone(directory_site({"url": u, "site_status": "robots_disallowed"}), u)
         # a venue's own site on a builder or a chain's own domain stays linked
         for u in ("https://lartusi.wordpress.com/", "https://lartusi.godaddysites.com/", "https://order.charleys.com/menu/x",
