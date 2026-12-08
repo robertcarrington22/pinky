@@ -1,13 +1,20 @@
-"""Upload the card-worthy fields of place_summary (scripts/enrich/out/enrich.sqlite) to
-public.poi_details (migration 20261203000070_poi_details.sql) through load_poi_details(), which a
-one-time secret guards (only its sha256 is stored), like scripts/overture/upload_overture.py.
-No service key needed. Run `summarize` first.
+"""Upload the place cards (card_qa.py's output, out/cards.jsonl) to public.poi_details (migration
+20261203000070_poi_details.sql) through load_poi_details(), which a one-time secret guards (only
+its sha256 is stored), like scripts/overture/upload_overture.py. No service key needed. Run
+`python run.py qa` first.
 
-    python scripts/enrich/upload_details.py estimate   # rows and MB, nothing sent
-    python scripts/enrich/upload_details.py secret     # make a secret, print the SQL to arm the loader
-    # run the printed insert (MCP or SQL editor)
-    python scripts/enrich/upload_details.py upload
-    # then disarm: delete from private.poi_details_secret;
+    python scripts/enrich/upload_details.py estimate [cards.jsonl]   # rows and MB, nothing sent
+    python scripts/enrich/upload_details.py secret                   # make a secret, print the SQL to arm the loader
+    # run the printed SQL (MCP or SQL editor)
+    python scripts/enrich/upload_details.py upload [cards.jsonl]
+    # then run the disarm SQL it prints, and delete scripts/enrich/.details_secret
+
+The cards file defaults to out/cards.jsonl beside this script (out/ is gitignored, so a fresh
+worktree may need the path of the checkout that ran the scraper).
+
+Each row is the card in the app's PlaceSummary shape (app/src/lib/placeCard.ts), trimmed to the
+fields the card reads: the QA's bookkeeping (fullness, dropped, closed flags), the directory's
+own name/category/kind and the per-image page links stay local.
 """
 
 from __future__ import annotations
@@ -15,8 +22,9 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
+import re
 import secrets
-import sqlite3
 import sys
 import time
 import urllib.error
@@ -25,81 +33,116 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from core import DB_PATH, HERE, ROOT  # noqa: E402
+from core import HERE, OUT, ROOT  # noqa: E402
 
 SECRET = HERE / ".details_secret"
+# The loader is shut between uploads (migration 20261208000074): arming lets anon call it again.
+ARM = "grant execute on function public.load_poi_details(text, jsonb) to anon; insert into private.poi_details_secret values ('{}');"
+DISARM = "delete from private.poi_details_secret; revoke execute on function public.load_poi_details(text, jsonb) from anon;"
 APP_ENV = ROOT / "app" / ".env.example"
-BATCH = 2000
-SOURCE_FAMILY = {"web:jsonld": "web", "web:text": "web", "web:page": "web", "web:link": "web", "web": "web",
-                 "commons:p18": "commons", "commons:geo": "commons"}
+BATCH = 1500
+MAX_CARD = 20000  # the table's check, in bytes of JSON
 
 
-def landmark_label(lm: dict | None) -> str | None:
-    if not lm:
+def _url(u: str | None) -> str | None:
+    """Wikimedia thumbs carry tracking parameters the image doesn't need."""
+    if not u:
         return None
-    t = lm.get("type")
-    if t == "nyc_landmark":
-        return "NYC Landmark"
-    if t == "scenic_landmark":
-        return "NYC Scenic Landmark"
-    if t == "heritage":
-        n = lm.get("name") or ""
-        return "National Register of Historic Places" if "National Register" in n else ("National Historic Landmark" if "National Historic Landmark" in n else None)
-    if t == "historic_district":
-        return (lm.get("name") or "")[:120] or None
-    return None
+    if "wikimedia.org/" in u:
+        u = re.sub(r"\?utm_[^#]*$", "", u)
+    return u
 
 
-def row_for(s: dict) -> list | None:
-    src = s.get("sources", {})
-    photo = s.get("photo") or {}
-    book = s.get("booking_url") or {}
-    hg = s.get("health_grade") or {}
-    year = s.get("opened_year")
-    if year and src.get("opened_year") == "osm":
-        year = None  # too often a building or renovation date
-    used = {k: v for k, v in {
-        "photo": photo.get("url"), "opened_year": year, "hours": s.get("hours"), "price_range": s.get("price_range"),
-        "booking": book.get("url"), "menu_url": s.get("menu_url"), "health_grade": hg.get("grade"),
-        "liquor": s.get("liquor") if s.get("liquor") in ("full_bar", "beer_wine") else None,
-        "outdoor": True if s.get("outdoor_seating") is True else None, "landmark": landmark_label(s.get("landmark")),
-        "wikipedia_url": s.get("wikipedia_url")}.items() if v not in (None, "", {}, [])}
-    if not used:
+def _pick(d: dict | None, keys: tuple[str, ...]) -> dict | None:
+    if not isinstance(d, dict):
         return None
-    fam = {"photo": "photo", "opened_year": "opened_year", "hours": "hours", "price_range": "price_range", "booking": "booking_url",
-           "menu_url": "menu_url", "health_grade": "health_grade", "liquor": "liquor", "outdoor": "outdoor_seating",
-           "landmark": "landmark", "wikipedia_url": "wikipedia_url"}
-    sources = sorted({SOURCE_FAMILY.get(src.get(fam[k], ""), src.get(fam[k], "").split(":")[0]) for k in used} - {""})
-    return [s["place_id"], photo.get("url") if used.get("photo") else None, (photo.get("credit") or "")[:200] or None,
-            (photo.get("license") or "")[:40] or None, used.get("opened_year"), used.get("hours"),
-            used.get("price_range"), (book.get("url") or "")[:400] or None, book.get("provider") if used.get("booking") else None,
-            (used.get("menu_url") or "")[:400] or None, used.get("health_grade"), hg.get("date") if used.get("health_grade") else None,
-            used.get("liquor"), used.get("outdoor"), used.get("landmark"), used.get("wikipedia_url"), sources, date.today().isoformat()]
+    out = {k: d[k] for k in keys if d.get(k) not in (None, "", [], {})}
+    return out or None
 
 
-def rows() -> list[list]:
-    db = sqlite3.connect(DB_PATH)
+def card_for(c: dict) -> dict | None:
+    """The card as the app reads it (PlaceSummary), or None when it has nothing to show."""
+    out: dict = {}
+    for k in ("website", "phone", "instagram", "kind_line", "hours_pattern", "menu_url", "menu_host"):
+        v = c.get(k)
+        if isinstance(v, str) and v.strip():
+            out[k] = v.strip()
+    cover = _pick(c.get("cover"), ("url", "kind", "credit", "theme_color"))
+    if cover and cover.get("url") and cover.get("kind") and cover.get("credit"):
+        cover["url"] = _url(cover["url"])
+        out["cover"] = cover
+    if isinstance(c.get("michelin"), dict) and c["michelin"].get("award") and c["michelin"].get("url"):
+        out["michelin"] = {"award": c["michelin"]["award"], "url": c["michelin"]["url"]}
+    if isinstance(c.get("hours"), dict) and any(c["hours"].values()):
+        out["hours"] = c["hours"]
+    for k in ("booking", "order"):
+        v = _pick(c.get(k), ("url", "provider"))
+        if v and v.get("url") and v.get("provider"):
+            out[k] = v
+    urls = [u for u in c.get("menu_urls") or [] if isinstance(u, str) and u]
+    if urls:
+        out["menu_urls"] = urls
+    photos = []
+    for p in c.get("photos") or []:
+        if not isinstance(p, dict) or not p.get("url"):
+            continue
+        x = {"url": _url(p["url"])}
+        if p.get("credit"):
+            x["credit"] = p["credit"]
+        # The QA's alt is always "Photo from <host>"; the card writes a better one ("Photo 2 of 5
+        # from <host>") when there's none, so only a real description travels.
+        if p.get("alt") and p["alt"] != f"Photo from {p.get('credit')}":
+            x["alt"] = p["alt"]
+        photos.append(x)
+    if photos:
+        out["photos"] = photos
+    q = _pick(c.get("quote"), ("text", "credit", "url"))
+    if q and q.get("text") and q.get("credit") and q.get("url"):
+        out["quote"] = q
+    g = [_pick(x, ("text", "source")) for x in c.get("good_to_know") or []]
+    g = [x for x in g if x and x.get("text")]
+    if g:
+        out["good_to_know"] = g
+    sp = [_pick(x, ("label", "source")) for x in c.get("small_print") or []]
+    sp = [x for x in sp if x and x.get("label") and x.get("source")]
+    if sp:
+        out["small_print"] = sp
+    if not out:
+        return None
+    # Never past the table's limit: the photo strip goes first, then the menus list.
+    for k in ("photos", "menu_urls"):
+        if len(json.dumps(out, ensure_ascii=False).encode()) <= MAX_CARD:
+            break
+        out.pop(k, None)
+    return out if len(json.dumps(out, ensure_ascii=False).encode()) <= MAX_CARD else None
+
+
+def cards_path(args: list[str]) -> Path:
+    return Path(args[0]) if args else Path(os.environ.get("PINKY_CARDS", OUT / "cards.jsonl"))
+
+
+def rows(path: Path) -> list[list]:
+    built = date.fromtimestamp(path.stat().st_mtime).isoformat()
     out = []
-    for (j,) in db.execute("select json from place_summary"):
-        r = row_for(json.loads(j))
-        if r:
-            out.append(r)
+    with io.open(path, encoding="utf-8") as f:
+        for line in f:
+            c = json.loads(line)
+            card = card_for(c)
+            if card and c.get("place_id"):
+                out.append([c["place_id"], card, built])
     return out
 
 
-def estimate() -> None:
-    rs = rows()
-    data = sum(len(json.dumps(r, separators=(",", ":"))) for r in rs)
-    # Postgres: ~24 B tuple header + ~8 B alignment/null bitmap per row; text ~ its bytes; jsonb a bit
-    # larger than its JSON; a btree index on a 24-char text key ~ 60 B a row; TOAST is unlikely.
-    heap = data * 1.05 + len(rs) * 32
+def estimate(path: Path) -> None:
+    rs = rows(path)
+    data = sum(len(json.dumps(r[1], ensure_ascii=False).encode()) for r in rs)
+    # Postgres: ~24 B tuple header + ~8 B alignment per row; jsonb a bit larger than its JSON
+    # (cards over ~2 KB are TOASTed and compressed, so this errs high); a btree index on a
+    # 24-char text key ~60 B a row.
+    heap = data * 1.1 + len(rs) * 45
     idx = len(rs) * 60
-    print(f"{len(rs)} rows; ~{data / len(rs) if rs else 0:.0f} B of data a row; "
+    print(f"{len(rs)} rows; ~{data / len(rs) if rs else 0:.0f} B of card a row; "
           f"~{(heap + idx) / 1e6:.1f} MB in Postgres (heap {heap / 1e6:.1f} MB + pkey {idx / 1e6:.1f} MB)")
-    total = sqlite3.connect(DB_PATH).execute("select count(*) from places").fetchone()[0]
-    done = sqlite3.connect(DB_PATH).execute("select count(*) from place_summary").fetchone()[0]
-    if done and done < total:
-        print(f"(summary covers {done} of {total} places; scaled to all: ~{(heap + idx) / 1e6 * total / done:.1f} MB if the rate holds)")
 
 
 def app_env() -> dict[str, str]:
@@ -112,11 +155,11 @@ def app_env() -> dict[str, str]:
 
 
 def post(url: str, key: str, body: dict) -> int:
-    req = urllib.request.Request(url, data=json.dumps(body).encode(),
+    req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
                                  headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(req, timeout=120) as r:
+            with urllib.request.urlopen(req, timeout=180) as r:
                 return int(json.load(r))
         except urllib.error.HTTPError as e:
             if attempt == 3:
@@ -128,28 +171,28 @@ def post(url: str, key: str, body: dict) -> int:
     return 0
 
 
-def upload() -> None:
+def upload(path: Path) -> None:
     env = app_env()
     url = env["EXPO_PUBLIC_SUPABASE_URL"].rstrip("/") + "/rest/v1/rpc/load_poi_details"
     key = env["EXPO_PUBLIC_SUPABASE_KEY"]
     secret = io.open(SECRET, encoding="utf-8").read().strip()
-    rs, total = rows(), 0
+    rs, total = rows(path), 0
     for i in range(0, len(rs), BATCH):
         total += post(url, key, {"secret": secret, "rows": rs[i:i + BATCH]})
-        print(f"{total} rows", file=sys.stderr, end="\r")
-    print(f"\n{total} rows upserted; now run: delete from private.poi_details_secret;", file=sys.stderr)
+        print(f"{total} of {len(rs)} rows", file=sys.stderr, end="\r")
+    print(f"\n{total} rows upserted; now run: {DISARM}  and delete {SECRET}", file=sys.stderr)
 
 
 def main() -> None:
-    cmd = sys.argv[1:]
+    cmd, args = sys.argv[1:2], sys.argv[2:]
     if cmd == ["secret"]:
         s = secrets.token_urlsafe(32)
         io.open(SECRET, "w", encoding="utf-8").write(s)
-        print(f"insert into private.poi_details_secret values ('{hashlib.sha256(s.encode()).hexdigest()}');")
+        print(ARM.format(hashlib.sha256(s.encode()).hexdigest()))
     elif cmd == ["estimate"]:
-        estimate()
+        estimate(cards_path(args))
     elif cmd == ["upload"]:
-        upload()
+        upload(cards_path(args))
     else:
         print(__doc__)
 

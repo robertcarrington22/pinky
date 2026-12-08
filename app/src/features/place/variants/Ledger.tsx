@@ -28,7 +28,7 @@ import { Icon, type IconName } from '@/components/Glyph';
 import { Text } from '@/components/Text';
 import type { PlaceDetails } from '@/data/details';
 import { api } from '@/data/store';
-import { placeSummary } from '@/data/summaries';
+import { usePlaceSummary } from '@/data/summaries';
 import { FriendsWent } from '@/features/place/FriendsWent';
 import { JustMe } from '@/features/place/JustMe';
 import { CITY } from '@/lib/city';
@@ -101,14 +101,17 @@ export function LedgerCard({ s, placeId, onClose }: CardProps) {
   const p = usePalette();
   const [listing, setListing] = useState(false);
   const c = useCard(s, placeId);
+  // The scraper's card for the directory place this matched (data/summaries), once it arrives.
+  const summary = usePlaceSummary(c?.details?.poiId);
   if (!c) return null;
   const { place, mine, status, score, sentBy } = c;
-  const m = cardModel(placeSummary(place.name) ?? fromDetails(c.details), whenIn(new Date(), CITY.timeZone));
+  const sum = summary ?? fromDetails(c.details);
+  const m = cardModel(sum, whenIn(new Date(), CITY.timeZone));
   // No hours from the scraper: OpenStreetMap's, if it has them (credited in the small print).
   const osm = m.hours ? null : facts(c.details);
   const hours = m.hours ?? (osm?.hours ? { line: osm.hours, open: osm.open, pattern: null } : null);
   const smallPrint = [m.smallPrint, osm?.hours ? 'hours: OpenStreetMap' : null].filter(Boolean).join(' · ');
-  const website = m.actions.includes('website') ? (placeSummary(place.name) ?? fromDetails(c.details))?.website : undefined;
+  const website = m.actions.includes('website') ? sum?.website : undefined;
 
   const tiles: Record<ActionKey, { icon: IconName; label: string; onPress: () => void; active?: boolean }> = {
     list: { icon: listing ? 'playlist-check' : 'playlist-plus', label: 'Add to list', onPress: () => setListing((v) => !v), active: listing },
