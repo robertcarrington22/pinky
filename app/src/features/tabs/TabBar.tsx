@@ -2,10 +2,10 @@
 // on a floating Liquid Glass capsule (frosted glass on builds or iPhones without it). A light
 // haptic on every switch.
 //
-// Search is its own round button at the far right, beside Friends (Robert, Dec 5, 2026). Tapping
-// it goes to the Map, turns the capsule into the search field and the button into an X; the
-// results fill the Map's sheet (features/search/searchBar). While you type, the bar rides on top
-// of the keyboard.
+// Search sits in the same capsule, at the far right after Friends (Robert, Dec 5 and Dec 8, 2026).
+// Tapping it goes to the Map and turns the capsule into the search field with an X; the results
+// fill the Map's sheet (features/search/searchBar). While you type, the bar rides on top of the
+// keyboard.
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, View } from 'react-native';
@@ -25,7 +25,6 @@ import { fonts, radius, usePalette } from '@/theme';
 export const TAB_BAR_HEIGHT = 54;
 const CAPSULE_H = TAB_BAR_HEIGHT - 8;
 const SIDE = 20;
-const GAP = 8;
 
 export function useTabBarHeight(): number {
   return TAB_BAR_HEIGHT + useSafeAreaInsets().bottom;
@@ -66,6 +65,14 @@ export function TabBar({ state, navigation }: Props) {
   const search = useSearchBar();
   const input = useRef<RNTextInput>(null);
   const keyboard = useKeyboardHeight();
+  // Only search rides the keyboard (a note on a place card must not lift the tabs). The gate is
+  // multiplied in rather than the transform being added and removed: a native-driven transform
+  // that is taken off the style keeps its last value, which left the bar stuck mid-screen over
+  // the place card after picking a result (build 23, Dec 7).
+  const [gate] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(gate, { toValue: search.open ? 1 : 0, duration: 200, useNativeDriver: true }).start();
+  }, [gate, search.open]);
   const onMap = state.routes[state.index]?.name === 'index';
 
   // Opening the field puts the cursor in it; closing it puts the keyboard away.
@@ -157,7 +164,7 @@ export function TabBar({ state, navigation }: Props) {
   const lifted = {
     transform: [
       {
-        translateY: keyboard.interpolate({
+        translateY: Animated.multiply(keyboard, gate).interpolate({
           inputRange: flatUntil > 0 ? [0, flatUntil, 2000] : [0, 2000],
           outputRange: flatUntil > 0 ? [0, 0, -(2000 + 8 - rest)] : [0, -(2000 + 8 - rest)],
           extrapolate: 'clamp',
@@ -170,17 +177,19 @@ export function TabBar({ state, navigation }: Props) {
     // The words float on a Liquid Glass capsule, and what scrolls under it
     // dissolves into a feathered blur instead of meeting a line.
     return (
-      <Animated.View pointerEvents="box-none" style={[styles.bar, { height: TAB_BAR_HEIGHT + insets.bottom }, search.open && lifted]}>
+      <Animated.View pointerEvents="box-none" style={[styles.bar, { height: TAB_BAR_HEIGHT + insets.bottom }, lifted]}>
         <Feather edge="bottom" height={TAB_BAR_HEIGHT + insets.bottom + 28} />
-        <LiquidGlass style={[styles.capsule, { bottom: rest }]}>{search.open ? field : tabs}</LiquidGlass>
-        <LiquidGlass interactive style={[styles.circle, { bottom: rest }]}>
-          {button}
+        <LiquidGlass style={[styles.capsule, { bottom: rest }]}>
+          <View style={styles.row}>
+            {search.open ? field : tabs}
+            <View style={styles.slot}>{button}</View>
+          </View>
         </LiquidGlass>
       </Animated.View>
     );
   }
   return (
-    <Animated.View style={[styles.bar, search.open && lifted]}>
+    <Animated.View style={[styles.bar, lifted]}>
       <Glass style={[styles.flat, { paddingBottom: insets.bottom, height: TAB_BAR_HEIGHT + insets.bottom }]} intensity={80}>
         <View style={styles.flatRow}>
           {search.open ? <View style={[styles.flatField, { backgroundColor: p.fill }]}>{field}</View> : tabs}
@@ -197,8 +206,8 @@ const styles = StyleSheet.create({
   flatRow: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 4 },
   flatField: { flex: 1, height: 40, borderRadius: radius.pill },
   flatButton: { width: 52, alignItems: 'center', justifyContent: 'center' },
-  capsule: { position: 'absolute', left: SIDE, right: SIDE + CAPSULE_H + GAP, height: CAPSULE_H, borderRadius: radius.pill },
-  circle: { position: 'absolute', right: SIDE, width: CAPSULE_H, height: CAPSULE_H, borderRadius: radius.pill },
+  capsule: { position: 'absolute', left: SIDE, right: SIDE, height: CAPSULE_H, borderRadius: radius.pill },
+  slot: { width: CAPSULE_H + 4, alignSelf: 'stretch' },
   circleTap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5, paddingTop: 2 },
