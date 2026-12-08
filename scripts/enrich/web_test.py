@@ -1,4 +1,5 @@
 """Tests for what the web stage may fetch (python -m unittest web_test). No network."""
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -33,6 +34,49 @@ class NeverFetch(unittest.TestCase):
         f = web.Fetch("http://www.moethebutcher.com/")
         f.status, f.final_url, f.error = 301, "https://www.facebook.com/moethebutcher", "http 301"
         self.assertEqual(web.site_status(f, None, "moethebutcher.com", ["Moe the Butcher"]), "redirected_platform")
+
+
+class RetryAfter(unittest.TestCase):
+    def test_a_long_retry_after_is_waited_out_next_run(self):
+        host = "slow.example"
+        web._ip_key[host] = None  # no DNS lookup in a test
+        calls = []
+
+        def told_to_wait(url, lax=False, binary=False):
+            f = web.Fetch(url)
+            f.status, f.error, f.retry_after = 429, "http 429", 3600.0
+            calls.append(url)
+            return f
+        real, web._raw_get = web._raw_get, told_to_wait
+        try:
+            f = web.polite_get(f"https://{host}/")
+        finally:
+            web._raw_get = real
+        self.assertEqual((len(calls), f.status), (1, 429))  # no second try an hour early
+        self.assertGreater(web.GATE._until[host], time.time() + 3500)  # nothing to it before then
+
+    def test_a_bot_check_429_is_a_refusal_not_slow_down(self):
+        host = "pekinggarden.example"
+        web._ip_key[host] = None
+        calls = []
+
+        def checkpoint(url, lax=False, binary=False):
+            f = web.Fetch(url)
+            f.status, f.error, f.challenge = 429, "http 429 challenge", True
+            calls.append(url)
+            return f
+        real, web._raw_get = web._raw_get, checkpoint
+        try:
+            f = web.polite_get(f"https://{host}/")
+        finally:
+            web._raw_get = real
+        self.assertEqual(len(calls), 1)  # never asked again
+        self.assertNotIn(host, web.GATE._until)
+        self.assertEqual(web.site_status(f, None, host, ["Peking Garden"]), "blocked")
+
+    def test_unread_covers_what_the_retry_reads_again(self):
+        self.assertEqual(set(web.UNREAD), {"blocked", "robots_disallowed", "robots_5xx", "rate_limited", "timeout",
+                                           "error", "server_error"})
 
 
 if __name__ == "__main__":

@@ -373,5 +373,25 @@ class Dec4(unittest.TestCase):
         self.assertIn("hours", build_card(s, EMPTY))
 
 
+class Dec8(unittest.TestCase):
+    """Sites we couldn't read (refused, timed out) link to the directory's website (summarize.directory_site)."""
+
+    def unread(self, pid, phone):
+        return summ(place_id=pid, name="L'Artusi", website="http://www.lartusi.com/", phone=phone,
+                    sources={"website": "directory", "phone": "directory"},
+                    website_trust={"ok": False, "chain": False, "why": ["status blocked"]})
+
+    def test_the_card_keeps_the_directory_website(self):
+        card = build_card(self.unread("p1", "2122555224"), EMPTY)
+        self.assertEqual(card["website"], "http://www.lartusi.com/")
+        self.assertEqual(card["phone"], "2122555224")
+
+    def test_a_directory_link_does_not_merge_places_for_the_shared_counts(self):
+        from card_qa import shared_counts
+        # four directory rows with one phone and one (unread) site count as four places, as before Dec 8
+        rows = [self.unread(f"p{i}", "2125550100") for i in range(4)]
+        self.assertEqual(shared_counts(rows)["phone_spots"]["2125550100"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()
