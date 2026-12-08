@@ -24,12 +24,15 @@ export type PlaceDetails = {
   vegan?: string;
   /** Whether anything came from OpenStreetMap (for the credit). */
   fromOsm: boolean;
+  /** The directory place this matched (pois.id), for its card (data/summaries). */
+  poiId?: string;
 };
 
 export type DetailsAsk = { key: string; name: string; coord: LatLng; category?: Category; poiId?: string };
 
 type Row = {
   key: string;
+  poi_id: string | null;
   detail: string | null;
   website: string | null;
   tel: string | null;
@@ -71,6 +74,7 @@ async function fetchDetails(asks: DetailsAsk[]): Promise<void> {
       vegetarian: clean(r.vegetarian),
       vegan: clean(r.vegan),
       fromOsm: !!r.osm_id,
+      poiId: clean(r.poi_id),
     });
   }
   // Asked and found nothing: remember that too, so we don't ask again this session.

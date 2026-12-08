@@ -4,7 +4,7 @@ For the session taking over Pinky's data scraping. Read this first, then `run.py
 
 ## What this is
 
-Pinky (the app in `app/`, NYC social map) has a directory of ~134k shown places (`public.pois`, tier 2 = shown, 3 = notable). Place cards are thin. `scripts/enrich` collects **legally obtainable public facts** for every place, keeps everything **local**, and builds one summary row per place to choose what goes on cards. Nothing has been uploaded to the live database yet.
+Pinky (the app in `app/`, NYC social map) has a directory of ~134k shown places (`public.pois`, tier 2 = shown, 3 = notable). Place cards are thin. `scripts/enrich` collects **legally obtainable public facts** for every place, keeps everything **local**, and builds one summary row per place to choose what goes on cards. Since Dec 8 the cards (`out/cards.jsonl`, 134,021) are live in `public.poi_details`, one jsonb `card` per place.
 
 - Branch: `claude/live-backend`. Worktree: `C:\Users\rober\OneDrive\Documents\places\.claude\worktrees\live-backend`. Run every command from the **worktree root**.
 - Commits: `22ef7b8` (the machine), `0d84173` (web v2: read venue sites in full), `b0955a3` (speed, this file), `6e64041` (slow down for shared-host 429s), `b3b6697` (generated directory sites are platforms; the closed check reads site text again).
@@ -94,7 +94,7 @@ Robert's review of the first pass (Dec 3, Via Carota): *"think about photos, bar
 - **Web stage:** the stored cover is the picker's choice, not og:image. It makes at most 3 tries and skips thumbnails and banners using the size read from the bytes (`image_size`). Images record the heading above them (`near`), the srcset width taken (`sw`) and, from Dec 3 evening, their `figcaption`.
 - **Coverage on Dec 3 data (working sites, after Robert's rules):** a photo cover on 34% of restaurants (11% room, 22% food), 42% of coffee shops and 35% of bars; with a logo as the fallback, 68%, 71% and 70%. A strip of 3 or more on 14% of restaurants, 19% of coffee shops and 7% of bars. (Before the rules: 41% / 48% / 41% covers.) Styled file names are rare (well under 1% of sites). Alt text and plain file names do most of the work.
 - **Propose to Robert (needs his yes): a pixel check.** File names and alt text can't tell a plated dish from prep: "ChocolateMousse" can be a mixing bowl, "Scallops" raw on ice, and alts are often wrong ("iced tea with lemon" on a red cocktail). That is the main reason to look at pixels. A check would read each candidate image once (one fetch per photo, same politeness rules; the raw store holds only the one cover per site) and tell plated vs raw/prep, blur, clutter, faces (drop), flat graphics, and a logo's dominant colour for the badge tint. The scripts are stdlib only, so it also means adding an image library (Pillow) or a vision model. Nothing pixel-level runs until he says yes.
-- `poi_details` has no photo columns yet; adding them is a new migration and needs his yes.
+- `poi_details` stores the whole card as jsonb (Dec 8), so covers and photo strips travel as hotlinked URLs; no new columns needed.
 
 ## Card data gates (`summarize.py`, Dec 3 card audit)
 
@@ -195,7 +195,7 @@ Robert: "an agent to ensure that cards look presentable … wed much rather have
 - **Venue content:** Robert said on Dec 3, "website photos and wording are not off limits". A venue's own og:image or cover and its own description may be **stored and shown in the app**, credited to the site with a tap through, and removed if the venue asks. This covers the venue's own site only, never platform photos or reviews.
 - **Scope:** "scrape and store as much as possible" (Robert, Dec 3). Keep raw bodies, so new fields can be pulled later without visiting the site again.
 - **No personal data about individuals** in the extracted fields: no staff names, personal emails or reviews. A business phone and email are fine.
-- **Nothing goes to the live DB without Robert's yes.** The `poi_details` migration (`supabase/migrations/20261203000070_poi_details.sql`, about 15–20 MB) and `upload_details.py` are prepared and **not applied**. Ask before applying the migration or running the upload. Never put the Supabase service key anywhere in the repo or the app. The upload uses a one-time secret (see that file's docstring).
+- **Nothing goes to the live DB without Robert's yes.** He said yes on Dec 8: `20261203000070_poi_details.sql` (reshaped to one jsonb `card` per place before it was applied) and `20261208000074_poi_details_loader_off.sql` are live, and 134,021 cards were uploaded (49 MB; DB 199 -> 248 MB). A refresh is `python run.py qa`, then `upload_details.py estimate` / `secret` / `upload` and the disarm SQL it prints; ask him before each refresh. Never put the Supabase service key anywhere in the repo or the app. The upload uses a one-time secret (see that file's docstring).
 - **Never commit** `out/` data, the raw store, or `docs/review-account.local.md`.
 - **Windows:** use `encoding="utf-8"` in Python file I/O, and never round-trip source files through PowerShell `Get-Content`/`Set-Content`.
 - **Every visible app design change** (cards showing this data) needs Robert's yes first. He picked the **Ledger** card style on Dec 3.
@@ -208,8 +208,8 @@ Robert: "an agent to ensure that cards look presentable … wed much rather have
 4. A web run to retry the 1,469 timeouts and 313 rate-limited sites (resumable, hours).
 5. Review `out/closed_candidates.csv` with Robert: 172 strong candidates (Dec 4), each with the quoted sentence or signal. Nothing gets re-tiered without his OK.
 6. **Place photos:** the logo-vs-Commons cover order is still Robert's call. A re-parse of stored pages from the raw store (no new requests) would give every site `near`, `sw` and `figcaption`; it isn't written yet. Real cards in the Ledger shape are on the Design canvas TC4ejzqqCVcKuYWfDuUjEQ (version 44).
-7. With his OK, apply `20261203000070_poi_details.sql` and run `upload_details.py` (`estimate` → `secret` → `upload` → disarm). The upload should send the `place_card` shape, not the raw summary.
-8. Photos: decide hosting, and add photo columns to `poi_details` (a new migration; needs his yes). Hotlinking the venue's own URL is the simplest. Copying to Supabase Storage needs the free-tier size checked first (the DB is limited to 500 MB).
+7. Done Dec 8: `poi_details` is live with the card QA's output; the app's Ledger card reads it (app/src/data/summaries.ts).
+8. Photos: decide hosting. Today the card hotlinks the venue's own URLs (in `poi_details.card`). Copying to Supabase Storage needs the free-tier size checked first (the DB is limited to 500 MB).
 9. Re-run monthly with `--refresh-days 30`.
 
 ## Related memory and docs

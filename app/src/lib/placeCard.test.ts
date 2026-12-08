@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { cardModel, formatPhone, hoursPattern, providerName, weekFromDays, type PlaceSummary } from './placeCard.ts';
+import { cardModel, formatPhone, hoursPattern, providerName, summaryFromCard, weekFromDays, type PlaceSummary } from './placeCard.ts';
 
 const TUE_8PM = { day: 1, minute: 20 * 60 };
 const daily = (o: string, c: string, weekend?: [string, string]) => ({
@@ -127,5 +127,44 @@ describe('place card words', () => {
     assert.equal(providerName('newthing'), 'Newthing');
     assert.deepEqual(formatPhone('+1 (718) 576-3095'), { shown: '(718) 576-3095', tel: '+17185763095' });
     assert.equal(formatPhone('12'), null);
+  });
+});
+
+describe('place card from the database', () => {
+  it('reads a stored card whole', () => {
+    // The Dec 4 card for The York (poi_details.card), as the database returns it.
+    const york = {
+      cover: { url: 'https://theyork.nyc/assets/interior.jpg', kind: 'photo', credit: 'theyork.nyc' },
+      phone: '6469984138',
+      website: 'https://theyork.nyc/',
+      instagram: 'theyorknyc',
+      kind_line: 'American · Alphabet City',
+      small_print: [{ label: 'Health inspection: A, Nov 2026', source: 'NYC Health' }],
+      good_to_know: [{ text: 'Beer, wine and spirits', source: 'sla' }],
+    };
+    assert.deepEqual(summaryFromCard(york), york);
+    assert.deepEqual(summaryFromCard(VIA_CAROTA), VIA_CAROTA);
+  });
+
+  it('drops malformed parts instead of showing them half-filled', () => {
+    const s = summaryFromCard({
+      website: 'javascript:alert(1)',
+      cover: { url: 'https://x/c.jpg', kind: 'poster', credit: 'x.com' },
+      hours: { mon: [['11:00']], tue: [['11:00', '23:00']] },
+      booking: { url: 'https://resy.com/v' },
+      photos: [{ url: 'https://x/1.jpg' }, { alt: 'no url' }, 'nope'],
+      quote: { text: 'Hello there.', credit: 'x.com' },
+      good_to_know: [{ text: '' }, { text: 'Here since 1995', source: 'web' }],
+      small_print: [{ label: 'drinks' }],
+      michelin: { award: 4, url: 'https://guide.michelin.com/x' },
+      kind_line: '  Wine bar  ',
+    });
+    assert.deepEqual(s, { kind_line: 'Wine bar', photos: [{ url: 'https://x/1.jpg' }], good_to_know: [{ text: 'Here since 1995', source: 'web' }] });
+  });
+
+  it('has nothing to say about nothing', () => {
+    assert.equal(summaryFromCard(null), undefined);
+    assert.equal(summaryFromCard([]), undefined);
+    assert.equal(summaryFromCard({ small_print: [] }), undefined);
   });
 });

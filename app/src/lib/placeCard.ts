@@ -148,6 +148,94 @@ function hostOf(url: string): string | null {
 
 const HANDLE = /^[A-Za-z0-9._]{1,30}$/;
 
+type Json = Record<string, unknown>;
+const obj = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+const link = (v: unknown): string | undefined => {
+  const s = str(v);
+  return s && /^https?:\/\//i.test(s) ? s : undefined;
+};
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/**
+ * A card as the database stores it (public.poi_details.card, written by scripts/enrich's card QA)
+ * read into a PlaceSummary, keeping only parts of the expected shape: a malformed part is
+ * dropped, never shown half-filled. Undefined when nothing is left.
+ */
+export function summaryFromCard(raw: unknown): PlaceSummary | undefined {
+  const c = obj(raw);
+  if (!c) return undefined;
+  const s: PlaceSummary = {};
+  const website = link(c.website);
+  if (website) s.website = website;
+  for (const k of ['phone', 'instagram', 'kind_line', 'hours_pattern', 'menu_host'] as const) {
+    const v = str(c[k]);
+    if (v) s[k] = v;
+  }
+  const menu = link(c.menu_url);
+  if (menu) s.menu_url = menu;
+  const menus = list(c.menu_urls).map(link).filter((u): u is string => !!u);
+  if (menus.length) s.menu_urls = menus;
+
+  const cover = obj(c.cover);
+  const coverUrl = link(cover?.url);
+  const coverKind = cover?.kind;
+  if (cover && coverUrl && str(cover.credit) && (coverKind === 'photo' || coverKind === 'logo_art' || coverKind === 'logo_badge')) {
+    s.cover = { url: coverUrl, kind: coverKind, credit: str(cover.credit)! };
+    const tint = str(cover.theme_color);
+    if (tint && /^#[0-9a-f]{3,8}$/i.test(tint)) s.cover.theme_color = tint;
+  }
+
+  const mich = obj(c.michelin);
+  const award = mich?.award;
+  const michUrl = link(mich?.url);
+  if (michUrl && (award === 1 || award === 2 || award === 3 || award === 'bib')) s.michelin = { award, url: michUrl };
+
+  const hours = obj(c.hours);
+  if (hours) {
+    const days: NonNullable<PlaceSummary['hours']> = {};
+    let ok = true;
+    for (const k of DAY_KEYS) {
+      const spans = list(hours[k]);
+      if (!spans.every((x) => Array.isArray(x) && x.length === 2 && typeof x[0] === 'string' && typeof x[1] === 'string')) ok = false;
+      else if (spans.length) days[k] = spans as [string, string][];
+      else if (k in hours) days[k] = [];
+    }
+    if (ok && weekFromDays(days)) s.hours = days;
+  }
+
+  for (const k of ['booking', 'order'] as const) {
+    const v = obj(c[k]);
+    const url = link(v?.url);
+    const provider = str(v?.provider);
+    if (url && provider) s[k] = { url, provider };
+  }
+
+  const photos = list(c.photos)
+    .map(obj)
+    .filter((p): p is Json => !!p && !!link(p.url))
+    .map((p) => ({ url: link(p.url)!, ...(str(p.alt) ? { alt: str(p.alt) } : {}), ...(str(p.credit) ? { credit: str(p.credit) } : {}) }));
+  if (photos.length) s.photos = photos;
+
+  const q = obj(c.quote);
+  const qUrl = link(q?.url);
+  if (q && str(q.text) && str(q.credit) && qUrl) s.quote = { text: str(q.text)!, credit: str(q.credit)!, url: qUrl };
+
+  const gtk = list(c.good_to_know)
+    .map(obj)
+    .filter((g): g is Json => !!g && !!str(g.text))
+    .map((g) => ({ text: str(g.text)!, source: str(g.source) ?? '' }));
+  if (gtk.length) s.good_to_know = gtk;
+
+  const sp = list(c.small_print)
+    .map(obj)
+    .filter((x): x is Json => !!x && !!str(x.label) && !!str(x.source))
+    .map((x) => ({ label: str(x.label)!, source: str(x.source)! }));
+  if (sp.length) s.small_print = sp;
+
+  return Object.keys(s).length ? s : undefined;
+}
+
 /** What the card shows for this place, top to bottom. With no summary, only the actions. */
 export function cardModel(sum: PlaceSummary | undefined, at: When): CardModel {
   const s = sum ?? {};
