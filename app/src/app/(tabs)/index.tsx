@@ -1,6 +1,8 @@
 // The app is one screen: the map, floating chrome, and one sheet.
 import BottomSheet, { BottomSheetFooter, BottomSheetScrollView, type BottomSheetFooterProps } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
+import { useAnimatedReaction, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
@@ -69,7 +71,8 @@ export default function MapScreen() {
   const sheet = useRef<BottomSheet>(null);
   const cameraCenter = useRef<LatLng>(FALLBACK.center);
   // Search opened from another tab mounts the map with its results up.
-  const [startAt] = useState(() => (searchBar.get().open ? 2 : 0));
+  // -1: no sheet at all, the map at rest (see `settle`).
+  const [startAt] = useState(() => (searchBar.get().open ? 2 : -1));
   const [sheetIndex, setSheetIndex] = useState(startAt);
 
   const meId = useStore((s) => s.meId);
@@ -82,6 +85,17 @@ export default function MapScreen() {
   const s: State = useMemo(() => ({ meId, people, places, visits, thoughts, sends, lists }), [meId, people, places, visits, thoughts, sends, lists]);
 
   const [lens, setLens] = useState<Lens>({ kind: 'me' });
+  // Something in the sheet closed: on your own map the sheet goes away (no handle left behind);
+  // on a friend's map it rests on its handle, their list under it. Read through a ref: callers
+  // are callbacks made before the lens last changed.
+  const lensNow = useRef(lens);
+  useEffect(() => {
+    lensNow.current = lens;
+  }, [lens]);
+  const settle = useCallback(() => {
+    if (lensNow.current.kind === 'me') sheet.current?.close();
+    else sheet.current?.snapToIndex(0);
+  }, []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<LatLng | null>(null);
   const [session, setSession] = useState(0); // one per press-and-hold, keys the add form
@@ -350,13 +364,13 @@ export default function MapScreen() {
       searchBar.restore(back.query);
       return;
     }
-    sheet.current?.snapToIndex(0);
+    settle();
     if (backTo.current) {
       const to = backTo.current;
       backTo.current = null;
       router.navigate(to as '/home');
     }
-  }, [is3d, startDraft]);
+  }, [is3d, startDraft, settle]);
 
   const changeLens = (l: Lens) => {
     setSelectedId(null);
@@ -438,16 +452,40 @@ export default function MapScreen() {
     );
   }, [items, zoom, viewCenter, screen.width, screen.height]);
 
-  // Anything opened in the sheet (a place, your list, Ask, a search) raises it to fit; at
-  // rest it's only its handle.
-  const sheetAt = useRef(0);
+  // Anything opened in the sheet (a place, your list, Ask, a search) raises it to fit. At rest
+  // on your own map there's no sheet at all, not even its handle: a handle with nothing under it
+  // was a hidden swipe (Robert's TestFlight feedback, Dec 8, 2026). A friend's map or Friends'
+  // picks still rest on the handle, with their list under it.
+  const sheetAt = useRef(startAt);
   useEffect(() => {
     sheetAt.current = sheetIndex;
   }, [sheetIndex]);
+  // Whatever was open is gone (closed, or swiped down to the handle) and you're on your own map:
+  // the sheet goes too. Asked again when a swipe lands (onChange), since a close asked while the
+  // swipe is still animating is dropped.
+  const atRest = useRef(false);
+  useEffect(() => {
+    atRest.current = mode === 'lens' && lens.kind === 'me' && !searchOpen;
+    if (atRest.current && sheetAt.current === 0) sheet.current?.close();
+  }, [mode, lens.kind, searchOpen]);
+  // Hidden only while the sheet is really all the way down, read from where it is rather than from
+  // its callbacks: sent back up mid-close, gorhom reports neither the rise nor the landing.
+  const sheetPos = useSharedValue(startAt);
+  const [closed, setClosed] = useState(startAt < 0);
+  useAnimatedReaction(
+    () => sheetPos.value <= -0.99,
+    (now, before) => {
+      if (now !== before) scheduleOnRN(setClosed, now);
+    },
+  );
+  const onSheetChange = useCallback((i: number) => {
+    setSheetIndex(i);
+    if (i === 0 && atRest.current) sheet.current?.close();
+  }, []);
   useEffect(() => {
     if (mode === 'lens' || mode === 'search') return;
     const raise = () => {
-      if (sheetAt.current === 0) sheet.current?.snapToIndex(1);
+      if (sheetAt.current <= 0) sheet.current?.snapToIndex(1);
     };
     raise();
     // The first time the map mounts (a place opened from Home), the sheet isn't laid out yet
@@ -495,12 +533,12 @@ export default function MapScreen() {
   });
   const closePaywall = () => {
     setPaywall(null);
-    sheet.current?.snapToIndex(0);
+    settle();
   };
   const closeAsk = () => {
     setAsk(null);
     setAskPicks([]);
-    sheet.current?.snapToIndex(0);
+    settle();
   };
   const closeList = () => {
     setListFrom(null);
@@ -508,7 +546,7 @@ export default function MapScreen() {
   };
   const closeBubble = () => {
     setOpenBubble(null);
-    sheet.current?.snapToIndex(0);
+    settle();
   };
   // What the open sheet's X does; the left-edge swipe does the same (SwipeBack).
   // Searching goes back to the map; a friend's map (or the NYC or friends view) goes back to yours.
@@ -566,10 +604,10 @@ export default function MapScreen() {
       // ignores the first ask (Dec 8: once at 350 ms wasn't always late enough): ask again until
       // it's up. Put away in the meantime (a swipe down closes the search), it stays down.
       return askAgain(() => {
-        if (searchBar.get().open && sheetAt.current === 0) sheet.current?.snapToIndex(2);
+        if (searchBar.get().open && sheetAt.current <= 0) sheet.current?.snapToIndex(2);
       });
     }
-    if (mode === 'lens') sheet.current?.snapToIndex(0);
+    if (mode === 'lens') settle();
     // Only when the search opens or closes; `mode` is read as it is right then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchOpen]);
@@ -681,14 +719,14 @@ export default function MapScreen() {
 
       <TopFade />
       <NeighborhoodTitle {...title} />
-      {lens.kind === 'me' && mode === 'lens' && sheetIndex === 0 && !searchOpen && picks.length > 0 && (
+      {lens.kind === 'me' && mode === 'lens' && sheetIndex <= 0 && !searchOpen && picks.length > 0 && (
         <PicksChip count={picks.length} faces={pickFaces} onPress={showPicks} />
       )}
       {/* Drop a pin where you're standing; press-and-hold anywhere does the same at your finger. */}
       {/* Only on your own map: arriving on a friend's map (an invite) or Friends' picks, let them look first. */}
-      {showGuide && lens.kind === 'me' && sheetIndex === 0 && !searchOpen && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
-      {showHold && !showGuide && lens.kind === 'me' && sheetIndex === 0 && !searchOpen && !draft && !selectedId && !locCard && <HoldHint bottom={peek + 12} onDone={holdDone} />}
-      {sheetIndex === 0 && !searchOpen && !draft && !selectedId && locCard && (
+      {showGuide && lens.kind === 'me' && sheetIndex <= 0 && !searchOpen && !draft && !selectedId && !locCard && <MapGuide bottom={peek + 12} onDone={holdHintDone} />}
+      {showHold && !showGuide && lens.kind === 'me' && sheetIndex <= 0 && !searchOpen && !draft && !selectedId && !locCard && <HoldHint bottom={peek + 12} onDone={holdDone} />}
+      {sheetIndex <= 0 && !searchOpen && !draft && !selectedId && locCard && (
         <LocationCard
           variant={locCard}
           dropping={dropping}
@@ -716,9 +754,10 @@ export default function MapScreen() {
         index={startAt}
         snapPoints={snapPoints}
         bottomInset={tabBar}
-        onChange={setSheetIndex}
+        onChange={onSheetChange}
         // Follow where the sheet is heading, not only where it lands, so the Save bar leaves as
         // soon as you let go of a swipe down.
+        animatedIndex={sheetPos}
         onAnimate={(from, to) => {
           setSheetIndex(to);
           if (from > 0 && to === 0) swipedDown();
@@ -731,7 +770,12 @@ export default function MapScreen() {
         backgroundComponent={SheetBackground}
         handleIndicatorStyle={{ backgroundColor: p.ink3, width: 40 }}
         handleStyle={styles.handle}
+        // Closed, it waits behind the tab bar: unseen (its shadow too) and not something to drag up.
         style={styles.sheetShadow}
+        // On the outer container: the sheet's body forces its own opacity back to 1.
+        containerStyle={closed ? styles.gone : undefined}
+        enableHandlePanningGesture={!closed}
+        enableContentPanningGesture={!closed}
         // Adding: the Save bar rides only on the raised sheet. Swiped down, it gets out of the
         // way so the X is right there (Robert, Oct 12, 2026).
         footerComponent={mode === 'add' && addBar && sheetIndex > 0 ? renderAddFooter : undefined}
@@ -995,6 +1039,7 @@ const SHEET_PEEK = HANDLE_H + 18;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  gone: { opacity: 0 },
   sheetShadow: { shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
   // 3 + 4 px indicator + 3 (HANDLE_H): the slimmest handle that still reads as one.
   handle: { paddingVertical: 3 },
