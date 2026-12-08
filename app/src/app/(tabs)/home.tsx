@@ -106,7 +106,7 @@ function PlanCard({ ask }: { ask: string }) {
           </>
         )}
       </Pressable>
-      <Modal visible={about} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAbout(false)}>
+      <Modal visible={about} animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={() => setAbout(false)}>
         <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 14, paddingBottom: insets.bottom + 24 }}>
           <Paywall
             query={ask}

@@ -3,6 +3,7 @@
 // sheet you swipe down to close; "See it on the map" is there when you want the map.
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Glyph';
@@ -41,27 +42,31 @@ export function PlaceSheet() {
   const open = !!placeId && places.has(placeId);
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={[styles.root, { backgroundColor: p.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[styles.grabber, { backgroundColor: p.hairline }]} />
-        <ScrollView contentContainerStyle={{ paddingTop: 10, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
-          {open && <PlaceCard s={s} placeId={placeId} onClose={onClose} />}
-          {open && (
-            <Pressable
-              onPress={() => {
-                const id = placeId;
-                onClose();
-                openOnMap({ place: id, back: 'home' });
-              }}
-              style={({ pressed }) => [styles.map, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}
-              accessibilityRole="button"
-            >
-              <Icon name="map-outline" size={17} color={p.ink} />
-              <Text style={[styles.mapText, { color: p.ink }]}>See it on the map</Text>
-            </Pressable>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+    // A native sheet: it follows your finger down and closes (allowSwipeDismissal). Its own
+    // gesture root, or the score slider on the card can't be dragged inside it.
+    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={onClose}>
+      <GestureHandlerRootView style={styles.root}>
+        <KeyboardAvoidingView style={[styles.root, { backgroundColor: p.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={[styles.grabber, { backgroundColor: p.hairline }]} />
+          <ScrollView contentContainerStyle={{ paddingTop: 10, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
+            {open && <PlaceCard s={s} placeId={placeId} onClose={onClose} />}
+            {open && (
+              <Pressable
+                onPress={() => {
+                  const id = placeId;
+                  onClose();
+                  openOnMap({ place: id, back: 'home' });
+                }}
+                style={({ pressed }) => [styles.map, { borderColor: p.hairline, opacity: pressed ? 0.6 : 1 }]}
+                accessibilityRole="button"
+              >
+                <Icon name="map-outline" size={17} color={p.ink} />
+                <Text style={[styles.mapText, { color: p.ink }]}>See it on the map</Text>
+              </Pressable>
+            )}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

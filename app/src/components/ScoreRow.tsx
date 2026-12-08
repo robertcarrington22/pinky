@@ -71,9 +71,11 @@ export function ScoreRow({ value, onChange, onCommit, allowNotYet = false, compa
     onCommit?.(v);
   };
 
+  // Sideways is a slide; up or down is the list scrolling past (Dec 8, 2026: at 3 pt sideways a
+  // thumb scrolling Home or a list over a slider could set a score, or check a place off).
   const pan = Gesture.Pan()
-    .activeOffsetX([-3, 3])
-    .failOffsetY([-12, 12])
+    .activeOffsetX([-8, 8])
+    .failOffsetY([-10, 10])
     .onStart(() => {
       held.value = withSpring(1, SPRING);
     })
@@ -100,6 +102,8 @@ export function ScoreRow({ value, onChange, onCommit, allowNotYet = false, compa
     });
   const tap = Gesture.Tap()
     .enabled(tapToScore)
+    // A touch that moves is a scroll, not a tap.
+    .maxDistance(10)
     .onEnd((e) => {
     const w = width.value;
     if (w <= 0) return;

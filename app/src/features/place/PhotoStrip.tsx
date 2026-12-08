@@ -5,8 +5,11 @@
 // yours, only the week for anyone else's (never finer than a week to others). In the viewer,
 // your own photo can be shared with everyone on Pinky (Oct 22, 2026: Pinky grows from what
 // people add), and anyone else's can be reported; two reports take it down.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -110,7 +113,8 @@ export function PhotoStrip({ s, placeId, canAdd }: { s: State; placeId: string; 
   );
 }
 
-/** Full screen, swipe between photos. Black behind them in either theme, like Photos. */
+/** Full screen, swipe between photos, swipe down to put it away. Black behind them in either
+ *  theme, like Photos. */
 function Viewer({
   s,
   items,
@@ -128,59 +132,85 @@ function Viewer({
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  // Pull the photo down and it follows your finger while the black thins; let go past a short
+  // way (or flick) and the viewer closes, short of it the photo springs back. Sideways stays
+  // with the photos (the pan fails on a sideways move).
+  const drop = useSharedValue(0);
+  useEffect(() => {
+    if (index !== null) drop.set(0);
+  }, [index, drop]);
+  const pan = Gesture.Pan()
+    .activeOffsetY(14)
+    .failOffsetX([-14, 14])
+    .onUpdate((e) => {
+      drop.set(Math.max(0, e.translationY));
+    })
+    .onEnd((e) => {
+      if (e.translationY > 110 || e.velocityY > 900) {
+        drop.set(withTiming(height, { duration: 180 }));
+        scheduleOnRN(onClose);
+      } else drop.set(withSpring(0, { damping: 20, stiffness: 260 }));
+    });
+  const photoStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drop.value }] }));
+  const backStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.min(drop.value / 500, 0.6) }));
   return (
     <Modal visible={index !== null} animationType="fade" transparent onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
-        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: (index ?? 0) * width, y: 0 }}>
-          {items.map((it) => {
-            const t = it.thought;
-            const mine = !!t && t.userId === s.meId;
-            const person = t && !mine ? s.people.find((x) => x.id === t.userId) : null;
-            return (
-              <View key={it.key} style={{ width, height, justifyContent: 'center' }}>
-                <Image source={{ uri: it.uri }} style={{ width, height: height * 0.72 }} resizeMode="contain" accessibilityIgnoresInvertColors />
-                <View style={[styles.caption, { paddingBottom: insets.bottom + 24 }]}>
-                  <Text style={styles.captionWho}>
-                    {it.pinky ? `From someone on Pinky · ${weekLabel(it.pinky.week)}` : person ? `${person.name} · ${weekLabel(t!.visitedOn)}` : `You · ${shortDate(t!.visitedOn)}`}
-                  </Text>
-                  {t?.body ? <Text style={styles.captionBody}>“{t.body}”</Text> : null}
-                  {mine && LIVE !== undefined && (
-                    <View style={styles.shareRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.shareTitle}>Share with everyone on Pinky</Text>
-                        <Text style={styles.shareSub}>{onlyMe ? 'Not for Just me places.' : 'It shows on this place, without your name.'}</Text>
-                      </View>
-                      <Switch
-                        value={!!t!.photoPublic}
-                        disabled={onlyMe}
-                        onValueChange={(on) => api.setPhotoPublic(t!.id, on)}
-                        trackColor={{ true: viewer.ink, false: viewer.button }}
-                        thumbColor="#FFFFFF"
-                        ios_backgroundColor={viewer.button}
-                        accessibilityLabel="Share with everyone on Pinky"
-                      />
+      <GestureHandlerRootView style={styles.root}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: viewer.bg }, backStyle]} />
+        <GestureDetector gesture={pan}>
+          <Animated.View style={[styles.root, photoStyle]}>
+            <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: (index ?? 0) * width, y: 0 }}>
+              {items.map((it) => {
+                const t = it.thought;
+                const mine = !!t && t.userId === s.meId;
+                const person = t && !mine ? s.people.find((x) => x.id === t.userId) : null;
+                return (
+                  <View key={it.key} style={{ width, height, justifyContent: 'center' }}>
+                    <Image source={{ uri: it.uri }} style={{ width, height: height * 0.72 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+                    <View style={[styles.caption, { paddingBottom: insets.bottom + 24 }]}>
+                      <Text style={styles.captionWho}>
+                        {it.pinky ? `From someone on Pinky · ${weekLabel(it.pinky.week)}` : person ? `${person.name} · ${weekLabel(t!.visitedOn)}` : `You · ${shortDate(t!.visitedOn)}`}
+                      </Text>
+                      {t?.body ? <Text style={styles.captionBody}>“{t.body}”</Text> : null}
+                      {mine && LIVE !== undefined && (
+                        <View style={styles.shareRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.shareTitle}>Share with everyone on Pinky</Text>
+                            <Text style={styles.shareSub}>{onlyMe ? 'Not for Just me places.' : 'It shows on this place, without your name.'}</Text>
+                          </View>
+                          <Switch
+                            value={!!t!.photoPublic}
+                            disabled={onlyMe}
+                            onValueChange={(on) => api.setPhotoPublic(t!.id, on)}
+                            trackColor={{ true: viewer.ink, false: viewer.button }}
+                            thumbColor="#FFFFFF"
+                            ios_backgroundColor={viewer.button}
+                            accessibilityLabel="Share with everyone on Pinky"
+                          />
+                        </View>
+                      )}
+                      {it.pinky && (
+                        <Pressable onPress={() => onReport(it.pinky!)} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+                          <Text style={styles.report}>Report</Text>
+                        </Pressable>
+                      )}
                     </View>
-                  )}
-                  {it.pinky && (
-                    <Pressable onPress={() => onReport(it.pinky!)} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
-                      <Text style={styles.report}>Report</Text>
-                    </Pressable>
-                  )}
-                </View>
-              </View>
-            );
-          })}
-        </ScrollView>
+                  </View>
+                );
+              })}
+            </ScrollView>
+          </Animated.View>
+        </GestureDetector>
         <Pressable onPress={onClose} hitSlop={12} style={[styles.close, { top: insets.top + 12 }]} accessibilityRole="button" accessibilityLabel="Close">
           <Icon name="close" size={20} color={viewer.ink} />
         </Pressable>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: viewer.bg },
+  root: { flex: 1 },
   strip: { paddingHorizontal: 16, gap: 8, paddingTop: 14 },
   tile: { width: W, height: H, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
   add: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 6 },

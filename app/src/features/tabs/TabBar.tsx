@@ -75,14 +75,16 @@ export function TabBar({ state, navigation }: Props) {
   }, [gate, search.open]);
   const onMap = state.routes[state.index]?.name === 'index';
 
-  // Opening the field puts the cursor in it; closing it puts the keyboard away.
+  // Opening the field puts the cursor in it (not when search comes back after a card: you're
+  // looking at results, tap the field to type); closing it puts the keyboard away.
   useEffect(() => {
     if (search.open) {
+      if (!search.focus) return;
       const t = setTimeout(() => input.current?.focus(), 60);
       return () => clearTimeout(t);
     }
     Keyboard.dismiss();
-  }, [search.open]);
+  }, [search.open, search.focus]);
 
   const openSearch = () => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();

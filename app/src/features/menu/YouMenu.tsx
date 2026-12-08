@@ -140,7 +140,7 @@ export function YouMenu({ visible, onClose }: { visible: boolean; onClose: () =>
   const sw = { trackColor: { true: p.ink, false: p.hairline }, thumbColor: '#FFFFFF', ios_backgroundColor: p.hairline } as const;
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={onClose}
       // Opens fresh each time: nothing left expanded from last time.
       onShow={() => {
         setOpen(null);

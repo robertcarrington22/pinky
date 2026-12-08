@@ -68,7 +68,9 @@ export default function MapScreen() {
   const map = useRef<PlacesMapHandle>(null);
   const sheet = useRef<BottomSheet>(null);
   const cameraCenter = useRef<LatLng>(FALLBACK.center);
-  const [sheetIndex, setSheetIndex] = useState(0);
+  // Search opened from another tab mounts the map with its results up.
+  const [startAt] = useState(() => (searchBar.get().open ? 2 : 0));
+  const [sheetIndex, setSheetIndex] = useState(startAt);
 
   const meId = useStore((s) => s.meId);
   const people = useStore((s) => s.people);
@@ -228,6 +230,11 @@ export default function MapScreen() {
   // A card opened from Home closes back to Home (openOnMap's `back`); anything else you do
   // on the map, or leaving it, forgets that.
   const backTo = useRef<string | null>(null);
+  // A card opened from search results closes back to them (the X, a swipe down, the edge
+  // swipe), with what you'd typed and the results as they were (Robert, Dec 8, 2026: swipe
+  // the card down and the search comes back). Opening anything else forgets it.
+  const fromSearch = useRef<{ query: string; from: LatLng } | null>(null);
+  const restoreFrom = useRef<LatLng | null>(null);
   useFocusEffect(
     useCallback(
       () => () => {
@@ -243,6 +250,7 @@ export default function MapScreen() {
       const place = places.get(placeId);
       if (!place) return;
       backTo.current = null;
+      fromSearch.current = null;
       tookOver.current = true;
       startDraft(null);
       setSelectedId(placeId);
@@ -297,6 +305,7 @@ export default function MapScreen() {
     holdHintDone();
     holdDone();
     tookOver.current = true;
+    fromSearch.current = null;
     setSelectedId(null);
     searchBar.close();
     startDraft(coord);
@@ -329,11 +338,19 @@ export default function MapScreen() {
     [places, tier, screen.width, screen.height],
   );
 
-  const closeCard = useCallback(() => {
+  const closeCard = useCallback((toSearch = true) => {
     setSelectedId(null);
     startDraft(null);
-    sheet.current?.snapToIndex(0);
     if (!is3d) map.current?.setPitch(0);
+    const back = fromSearch.current;
+    fromSearch.current = null;
+    if (back && toSearch) {
+      // The search opening raises the sheet to its results (the effect on searchOpen).
+      restoreFrom.current = back.from;
+      searchBar.restore(back.query);
+      return;
+    }
+    sheet.current?.snapToIndex(0);
     if (backTo.current) {
       const to = backTo.current;
       backTo.current = null;
@@ -434,9 +451,8 @@ export default function MapScreen() {
     };
     raise();
     // The first time the map mounts (a place opened from Home), the sheet isn't laid out yet
-    // and ignores the first ask: ask again once it is.
-    const again = setTimeout(raise, 350);
-    return () => clearTimeout(again);
+    // and ignores the first ask: ask again until it is.
+    return askAgain(raise);
     // Only when what's open changes, not when you drag the sheet.
   }, [mode]);
   // The assistant's picks as named dots on the map (matched to your places when they're yours).
@@ -508,13 +524,35 @@ export default function MapScreen() {
     else if (mode === 'list') closeList();
     else if (mode === 'bubble') closeBubble();
   };
+  // Swiping the sheet all the way down puts away what it had open, as its X does: the sheet comes
+  // to rest on its handle, never on a sliver of card (Robert, Dec 2 and Dec 8, 2026). It closes on
+  // release, so the card is already gone as the sheet settles; a card from search goes back to
+  // the results. A short drag snaps back (gorhom), and dragging between half and full never
+  // closes. Adding keeps its draft (the X stays right there), and a plan stays open under the
+  // handle with its picks on the map. Read through a ref: gorhom calls onAnimate from the
+  // render before, and closing from a stale mode would undo what just opened.
+  const swipe = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    swipe.current = () => {
+      if (mode === 'place' || mode === 'preview') closeCard();
+      else if (mode === 'search' || starting) searchBar.close();
+      else if (mode === 'list') setListFrom(null);
+      else if (mode === 'bubble') setOpenBubble(null);
+      else if (mode === 'plus') setPaywall(null);
+    };
+  });
+  const swipedDown = () => swipe.current();
   const person = lens.kind === 'person' ? people.find((x) => x.id === lens.id) : undefined;
 
   // The tab bar's search opened: whatever the sheet had open makes way and the sheet rises for
   // the results. Closed with nothing else open, the sheet goes back down.
   useEffect(() => {
     if (searchOpen) {
-      setSearchFrom(cameraCenter.current);
+      // Back from a card: the results are ranked from where they were, not from the card's place.
+      const near = restoreFrom.current ?? cameraCenter.current;
+      restoreFrom.current = null;
+      setSearchFrom(near);
+      fromSearch.current = null;
       backTo.current = null;
       setSelectedId(null);
       startDraft(null);
@@ -525,11 +563,11 @@ export default function MapScreen() {
       setOpenBubble(null);
       sheet.current?.snapToIndex(2);
       // Opened from another tab the first time the map mounts, the sheet isn't laid out yet and
-      // ignores the first ask: ask again once it is.
-      const again = setTimeout(() => {
-        if (searchBar.get().open) sheet.current?.snapToIndex(2);
-      }, 350);
-      return () => clearTimeout(again);
+      // ignores the first ask (Dec 8: once at 350 ms wasn't always late enough): ask again until
+      // it's up. Put away in the meantime (a swipe down closes the search), it stays down.
+      return askAgain(() => {
+        if (searchBar.get().open && sheetAt.current === 0) sheet.current?.snapToIndex(2);
+      });
     }
     if (mode === 'lens') sheet.current?.snapToIndex(0);
     // Only when the search opens or closes; `mode` is read as it is right then.
@@ -636,7 +674,7 @@ export default function MapScreen() {
         onPressPlace={select}
         onPressBubble={onPressBubble}
         onPressMap={() => {
-          if (selectedId) closeCard();
+          if (selectedId) closeCard(false);
         }}
         onDraftMoved={startDraft}
       />
@@ -673,7 +711,9 @@ export default function MapScreen() {
 
       <BottomSheet
         ref={sheet}
-        index={0}
+        // Search opened from another tab mounts the map with its results up (gorhom applies the
+        // starting index once it has measured itself, where a snap before then is dropped).
+        index={startAt}
         snapPoints={snapPoints}
         bottomInset={tabBar}
         onChange={setSheetIndex}
@@ -681,12 +721,7 @@ export default function MapScreen() {
         // soon as you let go of a swipe down.
         onAnimate={(from, to) => {
           setSheetIndex(to);
-          // Swiping a place card all the way down closes it, as the X does: the sheet comes to
-          // rest on its handle, not on a sliver of card (Robert, Dec 2, 2026). It closes
-          // on release, so the card is already gone as the sheet settles. A short drag snaps
-          // back to where it was (gorhom), and dragging between half and full never closes.
-          // Adding keeps its draft when swiped down: the X stays right there instead.
-          if (mode === 'place' && from > 0 && to === 0) closeCard();
+          if (from > 0 && to === 0) swipedDown();
         }}
         enableDynamicSizing={false}
         animateOnMount={false}
@@ -855,23 +890,32 @@ export default function MapScreen() {
               me={loc.status === 'granted' ? loc.here : null}
               onSelect={(id) => {
                 rememberSearch(query);
+                const back = { query, from: searchFrom };
                 searchBar.close();
                 select(id);
+                fromSearch.current = back;
               }}
               onSelectPerson={openFriend}
               onChangeQuery={searchBar.setQuery}
               onPickCity={(poi) => {
                 Keyboard.dismiss();
+                rememberSearch(query);
+                const back = { query, from: searchFrom };
                 searchBar.close();
                 // Already on your map (or a friend's) under another spelling: open that card.
                 const mine = new Set(visits.filter((v) => v.userId === meId).map((v) => v.placeId));
                 const known = [...places.values()].filter((pl) => samePlace(pl, poi)).sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)));
-                if (known[0]) return select(known[0].id);
+                if (known[0]) {
+                  select(known[0].id);
+                  fromSearch.current = back;
+                  return;
+                }
                 // New to you: a card like the place card, with "Been?" and "Add to your list".
                 tookOver.current = true;
                 setSelectedId(null);
                 startDraft(null);
                 setPreview({ ...poi, distanceM: 0 });
+                fromSearch.current = back;
                 sheet.current?.snapToIndex(1);
                 map.current?.flyTo(poi.coord, { zoom: 17.2, offsetY: halfOffset });
               }}
@@ -932,6 +976,18 @@ function SheetBackground({ style }: { style?: StyleProp<ViewStyle> }) {
 // Resting, the sheet is just its handle, sitting right on the tab bar (Robert, Oct 12, 2026: as
 // far down as possible, no wasted space). Search moved into the tab bar on Dec 5, 2026, so the
 // resting sheet is a strip you pull up for what's in view.
+/** Ask the sheet again while the map finishes mounting: gorhom ignores a snap until it has
+ *  measured itself, which on a cold start can take a few seconds. `ask` checks whether it's
+ *  still wanted, so asking after it took is a no-op. Returns the cleanup. */
+function askAgain(ask: () => void): () => void {
+  let tries = 0;
+  const timer = setInterval(() => {
+    ask();
+    if (++tries >= 16) clearInterval(timer);
+  }, 250);
+  return () => clearInterval(timer);
+}
+
 const HANDLE_H = 10;
 const SHEET_PEEK = HANDLE_H + 18;
 
