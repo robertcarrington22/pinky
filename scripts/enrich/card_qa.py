@@ -407,6 +407,236 @@ def shared_image(j: dict, ctx: dict) -> str | None:
     return None
 
 
+# ---------------------------------------------------------------------------------------------- one site, several locations
+# Robert (Dec 8): when several places share one website (one registered domain), what belongs to one
+# location shows only there. Russ & Daughters at the Brooklyn Navy Yard had the 179 E Houston St
+# storefront photo, the Houston St phone and the Toast order link. Location facts (a storefront or
+# room cover, a Commons photo cover, hours, phone, booking and order links) stay only on the place whose
+# address the page (or the photo's file name) names; when the pages can't tell, no location keeps them.
+# The brand's things stay on every location: a logo cover, food photos, About, Good to know, the menu,
+# Instagram, the Website link. A domain with one location is not a chain.
+DIRECTION = {"e", "w", "n", "s", "east", "west", "north", "south"}
+
+
+def loc_key(address: str | None) -> tuple | None:
+    """'502 W 34th St' -> ('502', '34'); '141 Flushing Ave' -> ('141', 'flushing'); no number -> None."""
+    t = fold(address).split()
+    if not t or not t[0][0].isdigit():
+        return None
+    num = [t.pop(0)]
+    while t and t[0].isdigit():  # Queens: '35-01 36th St' folds to '35 01 36th st'
+        num.append(t.pop(0))
+    while t and t[0] in DIRECTION:
+        t.pop(0)
+    if not t:
+        return None
+    return (" ".join(num), ORDINAL.get(t[0], re.sub(r"^(\d+)(st|nd|rd|th)$", r"\1", t[0])))
+
+
+ORDINAL = {w: str(i) for i, w in enumerate("first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split(), 1)}
+SAME_SPOT_M = 200  # a listing without a street number belongs to the location this close (the Met's café, 1000 5th Ave)
+
+
+def loc_pattern(key: tuple) -> re.Pattern:
+    """'179 E. Houston St' gives ('179', 'houston'); '1000 Fifth Avenue' gives ('1000', '5')."""
+    street = re.escape(key[1]) + "(?:st|nd|rd|th)?"
+    word = next((w for w, n in ORDINAL.items() if n == key[1]), None)
+    if word:
+        street = f"(?:{street}|{word})"
+    return re.compile(rf"\b{re.escape(key[0])} (?:(?:e|w|n|s|east|west|north|south) )?{street}\b")
+
+
+def names_loc(text: str, key: tuple) -> bool:
+    """Does the (folded) text give this street address?"""
+    return bool(key and text and loc_pattern(key).search(text))
+
+
+def locations(ss: list[dict], places: dict) -> dict[str, int]:
+    """{place_id: location number}: one street address is one location (two listings of one shop count
+    once); a listing without a street number joins the location within SAME_SPOT_M, or makes its own."""
+    def metres(a, b):
+        return ((a[0] - b[0]) * 111_000) ** 2 + ((a[1] - b[1]) * 84_000) ** 2 <= SAME_SPOT_M ** 2
+    out, by_key, spots = {}, {}, []  # spots: (location, (lat, lng))
+    keyed = [(s["place_id"], loc_key((places.get(s["place_id"]) or {}).get("address"))) for s in ss]
+    for pid, k in sorted(keyed, key=lambda x: x[1] is None):
+        p = places.get(pid) or {}
+        ll = (p["lat"], p["lng"]) if p.get("lat") is not None and p.get("lng") is not None else None
+        if k is not None:
+            out[pid] = by_key.setdefault(k, len(by_key))
+        else:
+            out[pid] = next((loc for loc, x in spots if ll and metres(ll, x)), None)
+            if out[pid] is None:
+                out[pid] = len(by_key) + len(spots) + 1000
+        if ll:
+            spots.append((out[pid], ll))
+    return out
+
+
+def has_phone(text: str, phone: str) -> bool:
+    d = re.sub(r"\D", "", phone or "")[-10:]
+    return len(d) == 10 and bool(re.search(rf"(?<!\d)(?:1 )?{d[:3]} ?{d[3:6]} ?{d[6:]}(?!\d)", text or ""))
+
+
+def page_key(url: str | None) -> str:
+    """One page, however it was written: no scheme, www, fragment or trailing slash."""
+    p = urlsplit(url or "")
+    return (p.hostname or "").removeprefix("www.") + (p.path.rstrip("/") or "") + (f"?{p.query}" if p.query else "")
+
+
+def page_texts(sites) -> dict[str, str]:
+    """{page_key: folded text} for every page a site's read gave us (home page with its JSON-LD address,
+    and its subpages). sites: (url, final_url, text_snippet, extract json)."""
+    out: dict[str, list] = defaultdict(list)
+
+    def street(o, acc):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k in ("streetAddress", "telephone") and isinstance(v, str):
+                    acc.append(v)
+                else:
+                    street(v, acc)
+        elif isinstance(o, list):
+            for v in o:
+                street(v, acc)
+        return acc
+
+    for url, final, text, ex in sites:
+        e = json.loads(ex) if isinstance(ex, str) else (ex or {})
+        home = " ".join([text or "", " ".join(street(e.get("jsonld_all") or e.get("jsonld") or {}, [])),
+                         " ".join((e.get("links") or {}).get("phones") or [])])
+        for u in {url, final} - {None}:
+            out[page_key(u)].append(home)
+        for sp in (e.get("subpages") or {}).values():
+            if isinstance(sp, dict) and sp.get("url") and sp.get("text"):
+                out[page_key(sp["url"])].append(sp["text"])
+    return {k: fold(" ".join(dict.fromkeys(v))) for k, v in out.items()}
+
+
+def is_root(url: str | None) -> bool:
+    p = urlsplit(url or "")
+    return p.path.strip("/") in ("", "index.html", "index.php", "home") and not p.query
+
+
+def chain_locations(rows: list[dict], places: dict, pages: dict[str, str]) -> dict:
+    """{place_id: {"drop": {field: why}, "cover": the brand's cover or None}} for places on a shared
+    website whose location facts belong to another location (or to no location we can tell).
+    places: {place_id: {"address", "lat", "lng"}}; pages: page_texts()."""
+    groups = defaultdict(list)
+    for s in rows:
+        if s.get("website"):
+            groups[reg_host(s["website"])].append(s)
+    by_dom = defaultdict(dict)
+    for k, t in pages.items():
+        by_dom[reg_host("http://" + k)][k] = t
+    out = {}
+    for dom, ss in groups.items():
+        if len(ss) < 2:
+            continue
+        where = locations(ss, places)
+        if len(set(where.values())) < 2:
+            continue  # one location: not a chain
+        pats = defaultdict(list)  # location -> its street addresses' patterns
+        for s in ss:
+            k = loc_key((places.get(s["place_id"]) or {}).get("address"))
+            if k and k not in [x[0] for x in pats[where[s["place_id"]]]]:
+                pats[where[s["place_id"]]].append((k, loc_pattern(k)))
+        seen: dict[str, set] = {}
+
+        def named(text: str) -> set:
+            if text not in seen:
+                seen[text] = {loc for loc, ps in pats.items() if text and any(p.search(text) for _, p in ps)}
+            return seen[text]
+        group_pages = by_dom.get(dom, {})
+        phone_at: dict[str, object] = {}
+
+        def owns(s) -> bool:
+            """Is the place's own page about its location? It names only this address; or it's a
+            location page (not the home page) that names this address, or names none and no other
+            location points at it."""
+            u, me = s["website"], where[s["place_id"]]
+            n = named(pages.get(page_key(u), ""))
+            if n == {me}:
+                return True
+            if is_root(u) or n - {me} and me not in n:
+                return False
+            if me in n:
+                return True
+            return not n and all(where[o["place_id"]] == me for o in ss if page_key(o["website"]) == page_key(u))
+
+        def phone_loc(ph: str):
+            """The one location whose pages give this phone, or None."""
+            if ph not in phone_at:
+                locs = {next(iter(n)) for t in group_pages.values() if has_phone(t, ph) for n in [named(t)] if len(n) == 1}
+                phone_at[ph] = next(iter(locs)) if len(locs) == 1 else None
+            return phone_at[ph]
+
+        phones = defaultdict(set)
+        for s in ss:
+            if s.get("phone"):
+                phones[re.sub(r"\D", "", s["phone"])[-10:]].add(where[s["place_id"]])
+        commons = defaultdict(set)  # a Wikidata (P18) photo -> the locations it's on
+        for s in ss:
+            for u in {(s.get("photo") or {}).get("url"), (s.get("cover") or {}).get("url")
+                      if (s.get("sources") or {}).get("cover") == "commons:p18" else None} - {None}:
+                commons[u].add(where[s["place_id"]])
+        for s in ss:
+            src, me, drop = s.get("sources") or {}, where[s["place_id"]], {}
+            mine = owns(s)
+            ph = s.get("phone")
+            if ph and len(phones[re.sub(r"\D", "", ph)[-10:]]) > 1:
+                at = phone_loc(ph)
+                if at != me:
+                    drop["phone"] = ("another location's number (one site, several locations)" if at is not None else
+                                     "one number on several locations of one site; its pages don't say whose")
+            elif ph and str(src.get("phone") or "").startswith("web") and not mine:
+                drop["phone"] = "from a page that isn't this location's"
+            if s.get("hours") and str(src.get("hours") or "").startswith("web") and not mine:
+                drop["hours"] = "from a page that isn't this location's"
+            for f, field in (("booking_url", "booking"), ("order_url", "order")):
+                if s.get(f) and src.get(f) == "web" and not mine:
+                    drop[field] = "from a page that isn't this location's"
+            c, role = s.get("cover") or {}, str(src.get("cover") or "")
+            if role == "web:room":
+                shot = named(fold(fname(c.get("url"))) + " " + fold(c.get("caption") or ""))
+                if shot:
+                    keep = shot == {me}  # 'facade 179 E Houston St ... storefront.jpg'
+                elif page_key(c.get("page")) == page_key(s["website"]):
+                    keep = mine
+                else:
+                    n = named(pages.get(page_key(c.get("page")), ""))
+                    keep = n == {me} or (mine and not is_root(c.get("page")) and n <= {me} and
+                                         page_key(c.get("page")).startswith(page_key(s["website"])))
+                if not keep:
+                    drop["cover"] = "a photo of another location (or one the pages don't place)"
+            elif role == "commons:p18" and len(commons[c.get("url")]) > 1:
+                drop["cover"] = "the brand's Wikidata photo, on several locations"
+            if drop:
+                new = None
+                if "cover" in drop:  # the brand's cover instead, in summarize's order (COVER_ORDER)
+                    lg = s.get("logos") or []
+                    photo = s.get("photo")
+                    psrc = str(src.get("photo") or "")
+                    ok_photo = photo and (psrc == "commons:geo" or psrc == "commons:p18" and len(commons[photo.get("url")]) <= 1)
+                    new = (next((x for x in lg if x.get("kind") == "art"), None)
+                           or ({"url": photo["url"], "role": "commons", "caption": None, "page": photo.get("page"),
+                                "credit": photo.get("credit"), "license": photo.get("license")} if ok_photo else None)
+                           or next((x for x in lg if x.get("kind") == "badge"), None))
+                    if new and new.get("url") == c.get("url"):
+                        new = None
+                out[s["place_id"]] = {"drop": drop, "cover": new, "domain": dom}
+    return out
+
+
+def chain_stats(rows: list[dict], places: dict) -> tuple[int, int]:
+    """(domains on 2+ places, domains on 2+ different locations)."""
+    groups = defaultdict(list)
+    for s in rows:
+        if s.get("website"):
+            groups[reg_host(s["website"])].append(s)
+    multi = [ss for ss in groups.values() if len(ss) > 1]
+    return len(multi), sum(len(set(locations(ss, places).values())) > 1 for ss in multi)
+
+
 # ---------------------------------------------------------------------------------------------- the card
 def build_card(s: dict, ctx: dict) -> dict:
     """What the card shows, after every check. ctx: cross-place counts from shared_counts()."""
@@ -426,6 +656,21 @@ def build_card(s: dict, ctx: dict) -> dict:
     if why:
         s = without_site(s, why, drop)
         src = s.get("sources") or {}
+
+    # ---- one site, several locations: another location's photo, phone, hours and links go
+    loc = (ctx.get("locations") or {}).get(s["place_id"])
+    elsewhere = set()  # another location's booking and order links, never shown as the menu instead
+    if loc:
+        s = dict(s)
+        for field, why in loc["drop"].items():
+            v = s.pop({"booking": "booking_url", "order": "order_url"}.get(field, field), None)
+            if isinstance(v, dict) and v.get("url") and field in ("booking", "order"):
+                elsewhere.add(clean_url(v["url"]))
+            if v:
+                drop(field, why, (v.get("url") if isinstance(v, dict) and v.get("url") else json.dumps(v)[:120]
+                                  if isinstance(v, dict) else v))
+        if "cover" in loc["drop"] and loc.get("cover"):
+            s["cover"] = loc["cover"]
 
     # ---- website and phone (the action row)
     if s.get("website"):
@@ -498,6 +743,8 @@ def build_card(s: dict, ctx: dict) -> dict:
             drop("menu", "the home page, not a menu", mu)
         elif "website" not in card and host_of(mu).removeprefix("www.") == host_of(s.get("website") or "").removeprefix("www."):
             drop("menu", "on a site that failed its check", mu)
+        elif mu in elsewhere:
+            drop("menu", "another location's order or booking link", mu)
         elif MENU_IMAGE.search(urlsplit(mu).path):
             drop("menu", "a single image, not a menu", mu)  # Lion Dance: one drink photo
         elif mu not in menus:
@@ -722,6 +969,14 @@ def run(args) -> None:
         ctx = shared_counts(rows)
         ctx["where"] = {pid: (lat, lng) for pid, lat, lng in db.execute("select id, lat, lng from places")}
         ctx["order_spots"] = order_spots(rows, ctx["where"])
+        places = {pid: {"address": a, "lat": la, "lng": lo} for pid, a, la, lo in db.execute("select id, address, lat, lng from places")}
+        doms = {d for d, n in Counter(reg_host(r["website"]) for r in rows if r.get("website")).items() if n > 1}
+        pages = page_texts((u, f, t, e) for u, f, t, e in db.execute("select url, final_url, text_snippet, extract from web_sites")
+                           if reg_host(f or u) in doms)
+        ctx["locations"] = chain_locations(rows, places, pages)
+        n_shared, n_chains = chain_stats(rows, places)
+        log(f"[qa] {n_shared} websites on 2+ places, {n_chains} on 2+ locations; "
+            f"{len(ctx['locations'])} places lose another location's facts")
         t = now_iso()
         cards = [build_card(s, ctx) for s in rows]
         db.execute("begin immediate")

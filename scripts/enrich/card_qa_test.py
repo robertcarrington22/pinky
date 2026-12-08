@@ -3,7 +3,8 @@ gets a case here, with the real place it came from."""
 
 import unittest
 
-from card_qa import build_card, clean_url, hours_problem, img_key, low_info, phone_problem, text_problem
+from card_qa import (build_card, chain_locations, clean_url, hours_problem, img_key, loc_key, low_info, names_loc,
+                     page_texts, phone_problem, text_problem)
 from core import fold
 
 EMPTY = {"image_hosts": {}, "text_hosts": {}, "phone_spots": {}}
@@ -391,6 +392,112 @@ class Dec8(unittest.TestCase):
         # four directory rows with one phone and one (unread) site count as four places, as before Dec 8
         rows = [self.unread(f"p{i}", "2125550100") for i in range(4)]
         self.assertEqual(shared_counts(rows)["phone_spots"]["2125550100"], 4)
+
+
+class Chains(unittest.TestCase):
+    """Robert (Dec 8): Russ & Daughters at the Brooklyn Navy Yard showed the 179 E Houston St storefront,
+    the Houston St phone and the Toast order link. One site, several locations: a location's facts stay
+    on that location; the brand's things stay on all of them."""
+
+    STORE = ("https://images.squarespace-cdn.com/content/v1/57be/1496-2SB0/"
+             "facade+179+E+Houston+St+Russ+%26+Daughters_storefront+shop.jpg")
+    LOGO = {"url": "https://www.russanddaughters.com/assets/images/big-logo.jpg", "role": "logo_art", "kind": "art",
+            "page": "https://www.russanddaughters.com/", "credit": "russanddaughters.com"}
+    ORDER = {"url": "https://order.toasttab.com/online/locations/9b08/default", "provider": "toast"}
+
+    def rows(self):
+        def rd(pid, site, **kw):
+            s = summ(place_id=pid, name="Russ & Daughters", website=site, phone="2124754880", logos=[self.LOGO],
+                     sources={"website": "web", "cover": "web:room", "phone": "directory", "order_url": "web",
+                              "hours": "osm", "logos": "web"},
+                     cover={"url": self.STORE, "role": "room", "page": "https://shop.russanddaughters.com/",
+                            "credit": "russanddaughters.com"},
+                     order_url=self.ORDER, hours=WEEK, photo_strip=[img(n, "russanddaughters.com") for n in range(3)])
+            s.update(kw)
+            return s
+        return [rd("houston", "https://www.russanddaughters.com/"),
+                rd("navy", "https://www.russanddaughters.com/"),
+                rd("34th", "https://shop.russanddaughters.com/34thst",
+                   cover={"url": "https://images.squarespace-cdn.com/content/v1/57be/1680/Pickles+from+the+Barrel.jpg",
+                          "role": "room", "page": "https://shop.russanddaughters.com/34thst"},
+                   order_url={"url": "https://order.toasttab.com/online/russanddaughters34th", "provider": "toast"}),
+                summ(place_id="cafe", name="Russ & Daughters Cafe", website="https://www.russanddaughterscafe.com/",
+                     phone="2124754881", sources={"phone": "directory"})]
+
+    PLACES = {"houston": {"address": "179 E Houston St", "lat": 40.72275, "lng": -73.98822},
+              "navy": {"address": "141 Flushing Ave", "lat": 40.69822, "lng": -73.97103},
+              "34th": {"address": "502 W 34th St", "lat": 40.75452, "lng": -73.99946},
+              "cafe": {"address": "127 Orchard St", "lat": 40.71965, "lng": -73.98964}}
+    SITES = [("https://www.russanddaughters.com/", "https://www.russanddaughters.com/",
+              "Call in an advance order at the Shop (212-475-4880) for courier or pick-up. Or come by 179 E.\n"
+              "Houston St. and take a number. Visit us or order online at Russ & Daughters Brooklyn", {}),
+             ("https://shop.russanddaughters.com/34thst", "https://shop.russanddaughters.com/34thst",
+              "Russ & Daughters 34th St. 502 West 34th Street, New York, NY 10001 Open every day: 8:00AM - 4:00PM "
+              "179 E. Houston St, NYC 212.475.4880, ext. 1",
+              {"subpages": {"contact": {"url": "https://shop.russanddaughters.com/locations",
+                                        "text": "179 E Houston St, 141 Flushing Ave, 502 W 34th St. 212-475-4880"}}})]
+
+    def cards(self):
+        rows = self.rows()
+        ctx = dict(EMPTY, locations=chain_locations(rows, self.PLACES, page_texts(self.SITES)))
+        return {s["place_id"]: build_card(s, ctx) for s in rows}
+
+    def test_navy_yard_loses_houston_st(self):
+        c = self.cards()["navy"]
+        self.assertNotIn("phone", c)  # the Houston St number (the site's home page gives it with that address)
+        self.assertNotIn("order", c)  # the home page's order link is Houston St's
+        self.assertEqual(c["cover"]["url"], self.LOGO["url"])  # the storefront photo names 179 E Houston St
+        self.assertEqual(c["cover"]["kind"], "logo_art")
+        # the brand's things stay, and the OpenStreetMap hours are this location's own listing
+        self.assertEqual(c["website"], "https://www.russanddaughters.com/")
+        self.assertEqual(len(c["photos"]), 3)
+        self.assertIn("hours", c)
+        self.assertTrue(any(d["field"] == "phone" and "another location" in d["rule"] for d in c["dropped"]))
+
+    def test_dropped_order_link_doesnt_come_back_as_the_menu(self):
+        # Noribar, Dec 8: the menu row had been the order link's duplicate; with the order gone it showed alone
+        rows = self.rows()
+        rows[1]["menu_url"] = self.ORDER["url"]
+        ctx = dict(EMPTY, locations=chain_locations(rows, self.PLACES, page_texts(self.SITES)))
+        c = build_card(rows[1], ctx)
+        self.assertNotIn("menu_url", c)
+        self.assertNotIn("order", c)
+
+    def test_houston_keeps_its_own(self):
+        c = self.cards()["houston"]
+        self.assertEqual(c["phone"], "2124754880")
+        self.assertEqual(c["order"]["url"], self.ORDER["url"])
+        self.assertEqual(c["cover"]["url"], self.STORE)
+
+    def test_34th_keeps_its_page_not_the_number(self):
+        c = self.cards()["34th"]
+        self.assertIn("Pickles", c["cover"]["url"])  # its own location page's photo
+        self.assertEqual(c["order"]["url"], "https://order.toasttab.com/online/russanddaughters34th")
+        self.assertNotIn("phone", c)  # 212-475-4880 is Houston St's
+
+    def test_one_location_is_not_a_chain(self):
+        self.assertEqual(self.cards()["cafe"]["phone"], "2124754881")
+        rows = self.rows()[:2]  # two listings, one shop: nothing goes
+        places = dict(self.PLACES, navy=self.PLACES["houston"])
+        self.assertEqual(chain_locations(rows, places, page_texts(self.SITES)), {})
+
+    def test_cant_tell_drops_from_all(self):
+        sites = [("https://www.russanddaughters.com/", None, "Bagels and lox since 1914. 212-475-4880", {})]
+        rows = self.rows()[:2]
+        loc = chain_locations(rows, self.PLACES, page_texts(sites))
+        for pid in ("houston", "navy"):
+            self.assertIn("phone", loc[pid]["drop"])
+            self.assertIn("order", loc[pid]["drop"])
+        self.assertNotIn("cover", loc["houston"]["drop"])  # the photo's file name still says 179 E Houston St
+
+    def test_addresses(self):
+        self.assertEqual(loc_key("502 W 34th St"), ("502", "34"))
+        self.assertEqual(loc_key("35-01 36th St"), ("35 01", "36"))
+        self.assertEqual(loc_key("1000 Fifth Avenue"), ("1000", "5"))
+        self.assertIsNone(loc_key("Central Park"))
+        self.assertTrue(names_loc(fold("1000 5th Ave"), ("1000", "5")))
+        self.assertTrue(names_loc(fold("502 West 34th Street"), ("502", "34")))
+        self.assertFalse(names_loc(fold("1179 E Houston St"), ("179", "houston")))
 
 
 if __name__ == "__main__":
