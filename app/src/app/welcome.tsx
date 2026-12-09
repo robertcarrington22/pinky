@@ -1,6 +1,8 @@
 // First run. No tutorial: the point lands when your own map appears. Four short steps:
 // what this is, location (it starts where you are), your favorite places (search, slide a
-// score; as many as you like), and one friend. Then Home; the map's short guide shows what
+// score; as many as you like), and one friend: Invite is the big button, and a small link skips it,
+// since Apple doesn't allow making people invite others to get in (guideline 3.2.2; Robert,
+// Dec 9, 2026). Then Home; the map's short guide shows what
 // you can do the first time you open it (features/map/MapGuide). `?step=places` jumps straight to adding (Home's empty state).
 // Arriving from a friend's invite (data/invite), the first screen says who invited you; saying
 // yes makes you friends, then location, then straight onto their map: no places or invite steps.
@@ -55,6 +57,10 @@ export default function Welcome() {
   const [inviter, setInviter] = useState<Inviter | null | undefined>(code ? undefined : null);
   const [friend, setFriend] = useState<Inviter | null>(null);
   const [joining, setJoining] = useState(false);
+  // The invite step: sending, and whether you closed the share sheet without sending (then it
+  // says so and waits: Invite again, or the small skip).
+  const [sharing, setSharing] = useState(false);
+  const [unsent, setUnsent] = useState(false);
   useEffect(() => {
     if (!code) return;
     let live = true;
@@ -196,23 +202,36 @@ export default function Welcome() {
         </Animated.View>
       )}
 
-      {step === 'places' && <AddLoved near={near} added={added} onAdded={(a) => setAdded((x) => [...x, a])} onNext={() => setStep('friend')} />}
+      {/* Opened from Home's empty state you're already in, so adding places ends there. */}
+      {step === 'places' && <AddLoved near={near} added={added} onAdded={(a) => setAdded((x) => [...x, a])} onNext={() => (params.step === 'places' ? finish() : setStep('friend'))} />}
 
       {step === 'friend' && (
         <Animated.View entering={FadeInDown.duration(320)} style={styles.flex}>
           <View style={styles.pad}>
-            <Text style={[styles.title, { color: p.ink }]}>Pinky is better with one friend.</Text>
+            <Text style={[styles.title, { color: p.ink }]}>Bring one friend.</Text>
             <Text style={[styles.body, { color: p.ink2 }]}>
-              Who do you trust about food? When they join, you can compare places and see the ones you both love.
+              Pinky is better with someone whose taste you trust. Send one friend an invite. When they join, you’ll see the places you both love.
             </Text>
           </View>
           <View style={styles.flex} />
           <View style={styles.pad}>
+            {unsent && (
+              <Animated.View entering={FadeIn.duration(200)}>
+                <Text style={[styles.unsent, { color: p.ink2 }]}>Not sent yet. One friend is all it takes.</Text>
+              </Animated.View>
+            )}
             <Primary
-              label="Invite a friend"
-              onPress={() => shareInvite(me?.handle).finally(finish)}
+              label={sharing ? 'Opening…' : 'Invite a friend'}
+              onPress={async () => {
+                if (sharing) return;
+                setSharing(true);
+                const sent = await shareInvite(me?.handle);
+                setSharing(false);
+                if (sent) finish();
+                else setUnsent(true);
+              }}
             />
-            <Secondary label="Skip for now" onPress={finish} />
+            <Secondary label="I’ll invite someone later" onPress={finish} />
           </View>
         </Animated.View>
       )}
@@ -419,6 +438,7 @@ const styles = StyleSheet.create({
   primaryCompact: { height: 46, paddingHorizontal: 26, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   primaryText: { fontSize: 17, letterSpacing: -0.2 },
   secondary: { alignItems: 'center', paddingVertical: 14 },
+  unsent: { fontSize: 15, textAlign: 'center', marginBottom: 12 },
   secondaryText: { fontSize: 15.5, textDecorationLine: 'underline' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20, paddingHorizontal: 12, height: 48, borderRadius: radius.md },
   searchInput: { flex: 1, fontSize: 17, height: 46 },

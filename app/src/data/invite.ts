@@ -3,7 +3,7 @@
 // link (app/i.tsx) keeps the code on the phone until you're signed in and through first run;
 // then you see who invited you, and one tap makes you friends both ways, no approval to wait for.
 // The demo has no server: a code "demo-<person id>" stands for that seeded friend's invite.
-import { Share } from 'react-native';
+import { Platform, Share } from 'react-native';
 
 import { inviteText } from '@/lib/share';
 
@@ -65,8 +65,17 @@ function demoInviter(code: string): Inviter | null {
   return p ? { id: p.id, name: p.name, handle: p.handle } : null;
 }
 
-/** "Invite a friend" anywhere: the plain line, your handle, and a fresh link when there is one. */
-export async function shareInvite(handle?: string | null): Promise<void> {
+/**
+ * "Invite a friend" anywhere: the plain line, your handle, and a fresh link when there is one.
+ * True once the share sheet says it went somewhere (any app, Copy included); false if you closed
+ * it. The web preview has no real share sheet, so there it always counts.
+ */
+export async function shareInvite(handle?: string | null): Promise<boolean> {
   const link = await invites.link().catch(() => null);
-  await Share.share({ message: inviteText(handle, link) }).catch(() => undefined);
+  try {
+    const r = await Share.share({ message: inviteText(handle, link) });
+    return r.action === Share.sharedAction || Platform.OS === 'web';
+  } catch {
+    return Platform.OS === 'web';
+  }
 }

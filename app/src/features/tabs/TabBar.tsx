@@ -2,7 +2,9 @@
 // on a floating Liquid Glass capsule (frosted glass on builds or iPhones without it). A light
 // haptic on every switch.
 //
-// Search sits in the same capsule, at the far right after Friends (Robert, Dec 5 and Dec 8, 2026).
+// Search sits in the same capsule, at the far right after Friends (Robert, Dec 5 and Dec 8, 2026),
+// but never on Home: you can't search from Home (Robert, Dec 8 and Dec 9, 2026), so there the
+// three tabs have the whole capsule.
 // Tapping it goes to the Map and turns the capsule into the search field with an X; the results
 // fill the Map's sheet (features/search/searchBar). While you type, the bar rides on top of the
 // keyboard.
@@ -74,6 +76,8 @@ export function TabBar({ state, navigation }: Props) {
     Animated.timing(gate, { toValue: search.open ? 1 : 0, duration: 200, useNativeDriver: true }).start();
   }, [gate, search.open]);
   const onMap = state.routes[state.index]?.name === 'index';
+  const onHome = state.routes[state.index]?.name === 'home';
+  const searchable = !onHome || search.open;
 
   // Opening the field puts the cursor in it (not when search comes back after a card: you're
   // looking at results, tap the field to type); closing it puts the keyboard away.
@@ -184,7 +188,7 @@ export function TabBar({ state, navigation }: Props) {
         <LiquidGlass style={[styles.capsule, { bottom: rest }]}>
           <View style={styles.row}>
             {search.open ? field : tabs}
-            <View style={styles.slot}>{button}</View>
+            {searchable && <View style={styles.slot}>{button}</View>}
           </View>
         </LiquidGlass>
       </Animated.View>
@@ -195,7 +199,7 @@ export function TabBar({ state, navigation }: Props) {
       <Glass style={[styles.flat, { paddingBottom: insets.bottom, height: TAB_BAR_HEIGHT + insets.bottom }]} intensity={80}>
         <View style={styles.flatRow}>
           {search.open ? <View style={[styles.flatField, { backgroundColor: p.fill }]}>{field}</View> : tabs}
-          <View style={styles.flatButton}>{button}</View>
+          {searchable && <View style={styles.flatButton}>{button}</View>}
         </View>
       </Glass>
     </Animated.View>
