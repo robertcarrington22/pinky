@@ -20,6 +20,8 @@
 | Export compliance | `ITSAppUsesNonExemptEncryption: false` (HTTPS only, exempt). |
 | Build SDK | Since Apr 28, 2026 uploads must be built with Xcode 26 / the iOS 26 SDK. EAS's default image for SDK 57 does this; builds 5 and 6 were accepted. |
 | Screenshots | **Plan** in section 5. Not captured yet. |
+| Current build | **Build 27** (Dec 9, 2026, commit 9ef9245): the new Home (one card at a time, To try with covers, Your places filter), search only on the Map (no search button on Home), first run's Bring one friend with a small skip (3.2.2: invites are never required). Auto-submitted to TestFlight. Submit this one or a later build. |
+| Privacy policy | Updated Dec 9 for Places from your photos, Save to Pinky (TikTok captions), Beli import and invites. **Not deployed yet**: `npx eas-cli@latest deploy --prod --export-dir ../site` from app/, with Robert's OK. |
 
 ## 1. Only Robert can do these
 
@@ -79,6 +81,9 @@ nyc,new york,map,restaurants,bars,coffee,friends,rate,journal,list,brooklyn,manh
 > YOUR LIST
 > Save the places you want to try. When you go, score it and check it off. Turn on auto check-in and Pinky notices when you've spent a while at a place on your list and adds the visit for you. It saves that visit, never your route.
 >
+> SAVE IT FROM ANYWHERE
+> Saw a place on TikTok or Instagram? Share it to Pinky and it lands on your list with a note of where you saw it. Pinky can also suggest places from where your recent photos were taken, and bring over your Beli list from a screen recording.
+>
 > COMPARE PLACES WITH FRIENDS
 > Follow friends and see their maps next to yours: the places you both love, what they rate highly that you haven't tried, and how closely your taste matches.
 >
@@ -123,7 +128,7 @@ Apple's current spec: **6.9" is the required iPhone size** (1320 x 2868, 1290 x 
 | 3 | Adding a place: the score row mid-slide ("obsessed") | **Score it in a second.** |
 | 4 | Your list with a few checked off | **Keep a list. Check it off.** |
 | 5 | Mo Demo's page: "You've both been to…" and their loves | **Compare places with friends.** |
-| 6 | Home: "Four months here", recent notes | **Your New York, kept.** |
+| 6 | Home: the greeting, To try with cover photos, Your places with the filter open | **Your New York, kept.** |
 
 **How to capture:**
 - **Best: an iPhone with a 6.9" screen** (16/17/18 Pro Max or Plus) on the TestFlight build, signed in as the review account. Screenshots come out at the native 6.9" size. For 6.5", either capture on an 11 Pro Max/XS Max-class phone or let Apple scale the 6.9" set.
@@ -168,6 +173,7 @@ From the code and schema (`supabase/migrations`, `app/src/data/live`), v1 with P
 | Location > Precise Location | Yes | The places you save, and visits auto check-in records, with their coordinates. The phone's own location isn't stored |
 | Location > Coarse Location | No | Search uses the map's position for that request only |
 | Search History | No | Searches aren't stored |
+| Photos metadata (where photos were taken) | No | Read on the phone for Places from your photos; only a spot goes to the place lookup for that request, nothing stored |
 | Contacts | No | "Find friends from your contacts" sends one-way hashes, matches them and keeps nothing (only the time, for the rate limit), so not collected under Apple's definition. The policy discloses it |
 | Health, Financial, Browsing, Purchases, Diagnostics, Usage Data, Sensitive Info, Other | No | |
 
@@ -200,7 +206,11 @@ Pinky signs in with Apple or an email and password. The review account's passwor
 >
 > SIGN IN: Use the demo account. Tap "Have an account? Sign in", then enter appreview@example.com and the password above. Sign in with Apple also works.
 >
-> TO TRY: Map tab: tap a pin to see its notes; press and hold anywhere to add a place and score it. Home: your places and notes. Friends tab: Mo Demo, a demo friend; tap him, then "See Mo's map" to compare places.
+> FIRST RUN: the last step asks you to invite a friend. It's optional: tap "I'll invite someone later".
+>
+> TO TRY: Map tab: tap a pin to see its notes; press and hold anywhere to add a place and score it; the magnifier in the tab bar searches. Home: what's on your list, what friends are saying, and all your places with a filter. Friends tab: Mo Demo, a demo friend; tap him, then "See Mo's map" to compare places. Share sheet: share a TikTok or web link to "Save to Pinky" to add that place to your list.
+>
+> PHOTOS: Photos access is optional. Pinky reads where recent photos were taken, on the phone, to suggest places you've been; only the place lookup leaves the phone and nothing about the photos is stored. Contacts access is optional and only for "Find friends from your contacts" (one-way hashes, nothing kept).
 >
 > ACCOUNT DELETION: Friends tab > Edit (next to your name) > Delete account.
 >

@@ -11,7 +11,7 @@
 <main>
   <a class="logo" href="../">Pinky.</a>
   <h1>Privacy Policy</h1>
-  <p class="meta">Effective November 13, 2026</p>
+  <p class="meta">Effective December 9, 2026</p>
 
   <p class="lede">Pinky is a map of the places you choose to remember: your scores, your notes, your photos, and the friends you let see them. We never know where you are, only where you’ve been, if you tell us.</p>
 
@@ -47,6 +47,19 @@
     <li>Only when you tap <b>Find friends from your contacts</b> and allow access. Your phone turns each email address and phone number in your contacts into a one-way code (a SHA-256 hash) and sends only those codes, never names or the numbers themselves. We compare them with the codes for people on Pinky and send back the matches. We don’t keep your contacts or the codes you sent, only the time you looked, so we can limit how often it runs.</li>
     <li>To be found this way, we keep the same kind of code for your email and, if you add one, your phone number. Turn off <b>Let friends find me from their contacts</b> in Friends, Edit, and nobody can find you from their contacts.</li>
   </ul>
+  <h3>Places from your photos</h3>
+  <ul>
+    <li>Only if you allow Photos access. Your phone reads where and when your recent photos were taken and groups them into outings, leaving out home and work. For each outing, only that spot goes to Pinky’s place lookup to suggest where you were. Your photos, and where they were taken, aren’t kept or sent anywhere else. Only the places you choose to add are saved, with a photo if you attach one.</li>
+  </ul>
+  <h3>Saving from other apps</h3>
+  <ul>
+    <li>When you share a link or text to Pinky (<b>Save to Pinky</b>), we use it to find the place. For a TikTok link, your phone asks TikTok’s public embed service for the video’s caption. Nothing is fetched from Instagram. If you save the place, the link and caption are kept as a private note on it.</li>
+    <li><b>Importing from Beli:</b> your phone reads the screen recordings you pick with Apple’s on-device text recognition. The video never leaves your phone. Only the place names and neighborhoods it read are sent, to find them in Pinky’s directory, and only the places you choose are added.</li>
+  </ul>
+  <h3>Invites</h3>
+  <ul>
+    <li>Each <b>Invite a friend</b> link carries a one-time code. We keep who made it and who used it, so the two of you become friends. Sending one is always optional.</li>
+  </ul>
   <h3>Location</h3>
   <ul>
     <li><b>While you use the app,</b> your phone’s location centers the map, sorts search results by distance and shows what’s nearby. It’s used on your phone or to answer that one request, and it isn’t stored.</li>
@@ -70,6 +83,7 @@
     <li><b>Supabase</b> stores your account and everything you add, in the United States.</li>
     <li><b>Apple</b> provides Sign in with Apple, maps on iPhone, notifications and App Store payments.</li>
     <li><b>Expo</b> delivers app updates; your phone checks for updates with its app version.</li>
+    <li><b>TikTok</b> receives a TikTok link from your phone only when you share one to Pinky, to return its public caption.</li>
     <li><b>Our email provider</b> sends password-reset codes.</li>
     <li><b>Anthropic</b> writes Ask Pinky’s answers, only when you use it, as described above.</li>
   </ul>
