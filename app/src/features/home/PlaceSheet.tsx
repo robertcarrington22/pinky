@@ -13,19 +13,22 @@ import { openOnMap } from '@/features/map/openOnMap';
 import { PlaceCardAny } from '@/features/place/variants';
 import { radius, usePalette } from '@/theme';
 
-const listeners = new Set<(id: string) => void>();
-/** Open a place's card over Home (any row on Home calls this). */
+// Home's sheet stays mounted under pages pushed over it (the To try page has its own), so only
+// the newest sheet answers.
+const listeners: ((id: string) => void)[] = [];
+/** Open a place's card over Home or the page you're on (any row calls this). */
 export function showPlace(id: string) {
-  listeners.forEach((l) => l(id));
+  listeners[listeners.length - 1]?.(id);
 }
 
 /** The sheet itself, mounted once on Home. */
 export function PlaceSheet() {
   const [placeId, setPlaceId] = useState<string | null>(null);
   useEffect(() => {
-    listeners.add(setPlaceId);
+    listeners.push(setPlaceId);
     return () => {
-      listeners.delete(setPlaceId);
+      const i = listeners.lastIndexOf(setPlaceId);
+      if (i >= 0) listeners.splice(i, 1);
     };
   }, []);
   const onClose = () => setPlaceId(null);

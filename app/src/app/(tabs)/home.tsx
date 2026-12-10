@@ -2,10 +2,9 @@
 // there is one (features/home/slot); To try; what friends are saying; your places, filtered from
 // one dropdown (features/home/YourPlaces); your lists; one thing you wrote, brought back; and the
 // month that just ended. Every section hides when it has nothing to say. Logic: lib/home.ts.
-import * as Location from 'expo-location';
 import { router, useScrollToTop } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -24,7 +23,7 @@ import { ContextSlot, useSlot } from '@/features/home/slot';
 import { YourPlaces } from '@/features/home/YourPlaces';
 import { SentToYou } from '@/features/home/SentToYou';
 import { YoureAt } from '@/features/home/YoureAt';
-import { openOnMap } from '@/features/map/openOnMap';
+import { useLastKnownHere } from '@/features/location/useLastKnownHere';
 import { YouMenu } from '@/features/menu/YouMenu';
 import { useTabBarHeight } from '@/features/tabs/TabBar';
 import { TopEdge } from '@/features/chrome/TopEdge';
@@ -36,7 +35,7 @@ import { neighborhoodAt, neighborhoodById } from '@/lib/neighborhoods';
 import { cardModel } from '@/lib/placeCard';
 import { lastMonth, monthRecap, showRecapCard } from '@/lib/recap';
 import { formatScore } from '@/lib/score';
-import type { LatLng, Place, PlaceList } from '@/lib/types';
+import type { Place, PlaceList } from '@/lib/types';
 import { count } from '@/lib/words';
 import { categoryColor, categoryLabel, fonts, onPhoto, radius, usePalette } from '@/theme';
 
@@ -45,25 +44,6 @@ const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'E
 function monthsSince(iso: string, now = new Date()): number {
   const [y, m] = iso.split('-').map(Number);
   return Math.max(1, (now.getFullYear() - y) * 12 + now.getMonth() + 1 - m);
-}
-
-/** Where the phone last knew you were, once, without watching (the Map tab does that). */
-function useLastKnownHere(): LatLng | null {
-  const [here, setHere] = useState<LatLng | null>(null);
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-    let live = true;
-    Location.getForegroundPermissionsAsync()
-      .then((p) => (p.granted ? Location.getLastKnownPositionAsync() : null))
-      .then((pos) => {
-        if (live && pos) setHere({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
-  return here;
 }
 
 /**
@@ -166,7 +146,8 @@ function ListsRow({ lists, places }: { lists: PlaceList[]; places: Map<string, P
 
 /**
  * Your list, given a real place on Home (Robert, Oct 13, 2026): a row of cards, nearest first
- * when we know where you are, each with the friend who loved it most, then "See all".
+ * when we know where you are, each with the friend who loved it most, then "See all", which opens
+ * the whole list as a page of Home (app/to-try.tsx), not the map (Robert, Dec 9, 2026).
  * Each card wears the place's cover from its directory card (the same photo or logo the place
  * sheet opens with, credited); without one it keeps the category icon (Robert, Dec 8, 2026).
  * Empty, it says how to start one.
@@ -179,7 +160,7 @@ function ToTryRow({ items, total }: { items: TryItem[]; total: number }) {
       <View style={styles.tryHead}>
         <Text style={[styles.label, styles.tryLabel, { color: p.ink3 }]}>{total > 0 ? `To try · ${total}` : 'To try'}</Text>
         {total > 0 && (
-          <Pressable onPress={() => openOnMap({ list: true })} hitSlop={10} accessibilityRole="button">
+          <Pressable onPress={() => router.push('/to-try')} hitSlop={10} accessibilityRole="button">
             <Text style={[styles.rowLink, { color: p.ink2 }]}>See all</Text>
           </Pressable>
         )}
@@ -192,7 +173,7 @@ function ToTryRow({ items, total }: { items: TryItem[]; total: number }) {
             <TryCard key={t.place.id} t={t} poiId={details.get(t.place.id)?.poiId} />
           ))}
           {total > items.length && (
-            <Pressable onPress={() => openOnMap({ list: true })} style={({ pressed }) => [styles.tryCard, styles.tryMore, { borderColor: p.hairline, opacity: pressed ? 0.75 : 1 }]} accessibilityRole="button">
+            <Pressable onPress={() => router.push('/to-try')} style={({ pressed }) => [styles.tryCard, styles.tryMore, { borderColor: p.hairline, opacity: pressed ? 0.75 : 1 }]} accessibilityRole="button">
               <Text style={[styles.tryName, { color: p.ink }]}>See all {total}</Text>
               <Icon name="chevron-right" size={20} color={p.ink3} />
             </Pressable>
@@ -300,13 +281,11 @@ export default function Home() {
   const view = useMemo(() => {
     const mine = visits.filter((v) => v.userId === meId && places.has(v.placeId));
     const been = mine.filter((v) => v.status === 'been');
-    const want = mine.filter((v) => v.status === 'want');
     const latest = [...been].sort((a, b) => (b.firstVisitedOn ?? '').localeCompare(a.firstVisitedOn ?? ''))[0];
     const known = new Set(been.map((v) => places.get(v.placeId)!.neighborhoodId));
     const waiting = waitingForScore(meId, visits, places)[0] ?? null;
     return {
       been,
-      want,
       latestHood: latest ? neighborhoodById(places.get(latest.placeId)!.neighborhoodId)?.name ?? null : null,
       known,
       waiting,
@@ -317,7 +296,8 @@ export default function Home() {
   }, [visits, places, thoughts, people, meId, now]);
 
   const hood = (here && neighborhoodAt(here)?.name) || view.latestHood;
-  const tryList = useMemo(() => toTry(meId, visits, places, people, here ?? null), [meId, visits, places, people, here]);
+  // The whole list, so the count matches the To try page (a save whose place isn't loaded isn't shown, or counted).
+  const tryAll = useMemo(() => toTry(meId, visits, places, people, here ?? null, Infinity), [meId, visits, places, people, here]);
   const [allFeed, setAllFeed] = useState(false);
   const meHandle = people.find((x) => x.id === meId)?.handle;
 
@@ -388,7 +368,7 @@ export default function Home() {
 
         {/* 3. To try. Friends show up from day one: an empty map still gets To try and the feed,
             so an invited friend's first look is their friend's New York, not one button. */}
-        <ToTryRow items={tryList} total={view.want.length} />
+        <ToTryRow items={tryAll.slice(0, 8)} total={tryAll.length} />
 
         {/* 4. What friends are saying: the newest three, the rest one tap away. */}
         <View style={styles.tryHead}>

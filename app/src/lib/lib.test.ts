@@ -6,7 +6,7 @@ import { DWELL_MS, MAX_REGIONS, REGION_M, dueArrivals, onRegionEvent, regionsToW
 import { AREA_ZOOM, BOROUGH_ZOOM, bubbleSize, bubbleTier, bubblesBy, mergeOverlapping, nextTierZoom } from './bubbles.ts';
 import { weekLabel } from './dates.ts';
 import { centerCrop, isStoredPhoto } from './photo.ts';
-import { edgesOfMap, friendsAt, friendsFeed, friendsThisWeek, greeting, rememberThis, toTry, tonightAsk, waitingForScore } from './home.ts';
+import { edgesOfMap, friendsAt, friendsFeed, friendsThisWeek, greeting, rememberThis, sortToTry, toTry, tonightAsk, waitingForScore, type TryItem } from './home.ts';
 import { labelWidth, placeLabels } from './declutter.ts';
 import { BUBBLE_ZOOM, distanceM, longitudeDeltaForZoom, toScreen, zoomFromLongitudeDelta, zoomToFit } from './geo.ts';
 import { contrast, heat, heatText, luminance } from './heat.ts';
@@ -1449,5 +1449,21 @@ describe('streetAddress', () => {
       ['', undefined],
     ];
     for (const [raw, want] of cases) assert.equal(streetAddress(raw), want, String(raw));
+  });
+});
+
+describe('To try page', () => {
+  const pl = (id: string) => ({ id, name: id, category: 'food', coord: { latitude: 0, longitude: 0 }, neighborhoodId: 'x' }) as unknown as TryItem['place'];
+  const a: TryItem = { place: pl('a'), listedOn: '2026-11-01', away: 900, friend: { name: 'Priya', score: 8.5 } };
+  const b: TryItem = { place: pl('b'), listedOn: '2026-12-01', away: 300, friend: null };
+  const c: TryItem = { place: pl('c'), listedOn: '2026-10-01', away: 100, friend: { name: 'Mo', score: 9.6 } };
+  const ids = (xs: TryItem[]) => xs.map((x) => x.place.id).join('');
+  it('nearest, newest and friends picks', () => {
+    assert.equal(ids(sortToTry([a, b, c], 'near')), 'cba');
+    assert.equal(ids(sortToTry([a, b, c], 'new')), 'bac');
+    assert.equal(ids(sortToTry([a, b, c], 'friends')), 'cab');
+  });
+  it('nearest without a location falls back to newest', () => {
+    assert.equal(ids(sortToTry([a, { ...b, away: null }, c], 'near')), 'bac');
   });
 });

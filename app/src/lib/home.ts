@@ -169,6 +169,23 @@ export function toTry(meId: string, visits: Visit[], places: Map<string, Place>,
   return items.slice(0, max);
 }
 
+/** How the To try page orders your list. */
+export type TrySort = 'near' | 'new' | 'friends';
+
+/**
+ * Your whole list in one order (the To try page, Robert, Dec 9, 2026). Nearest needs to know
+ * where you are (without it, newest). Friends' picks: the best friend score first, then places
+ * no friend has been to, newest first. Ties keep the newest first.
+ */
+export function sortToTry(items: TryItem[], by: TrySort): TryItem[] {
+  const newest = (a: TryItem, b: TryItem) => (b.listedOn ?? '').localeCompare(a.listedOn ?? '') || a.place.name.localeCompare(b.place.name);
+  const out = [...items];
+  if (by === 'near' && out.every((t) => t.away !== null)) out.sort((a, b) => (a.away as number) - (b.away as number) || newest(a, b));
+  else if (by === 'friends') out.sort((a, b) => (b.friend?.score ?? -1) - (a.friend?.score ?? -1) || newest(a, b));
+  else out.sort(newest);
+  return out;
+}
+
 /** What one friend brings to a place on your feed: their score and what they shared. */
 export type FriendTake = { person: Person; score: number | null; notes: { id: string; body: string; photo?: string; on: string }[] };
 
