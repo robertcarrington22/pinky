@@ -1,10 +1,12 @@
 # Pinky on the App Store: the submission checklist
 
-*Oct 13, 2026. App Store Connect record "Pinky", Apple ID 6820272885, bundle `com.robertcarrington.places`, team L99SY4NPKT (Robert Carrington, Individual). Requirements were checked against Apple's current guidelines and help pages (sources at the end).*
+*Oct 13, 2026, updated Dec 15. App Store Connect record "Pinky", Apple ID 6820272885, bundle `com.robertcarrington.places`, team L99SY4NPKT (Robert Carrington, Individual). Requirements were checked against Apple's current guidelines and help pages (sources at the end).*
 
 **v1 is the free social map. Pinky+ is hidden** (Robert, Oct 12, 2026): the production profile sets `EXPO_PUBLIC_PLUS=0`, so Ask Pinky, the paywall, Home's Pinky+ card and "Plan it" don't appear. Pinky+ ships in 1.1 with real App Store subscriptions (section 14).
 
 ## 0. Where it stands
+
+*Checked in App Store Connect on Dec 15, 2026: the record is named "Pinky." and version 1.0 is "Prepare for Submission" with nothing filled in. The **Free Apps agreement is active** and the **Digital Services Act status is active**, so neither blocks v1 (the bank account and W-9 are for paid apps, 1.1). The listing lives in `app/store.config.json`; `npx eas-cli@latest metadata:push` (from app/, with Robert's OK) sends it to App Store Connect with the key EAS holds.*
 
 | | Status |
 |---|---|
@@ -19,16 +21,16 @@
 | Privacy manifest (required-reason APIs) | Added to app.json: UserDefaults CA92.1, FileTimestamp C617.1, SystemBootTime 35F9.1, DiskSpace E174.1. |
 | Export compliance | `ITSAppUsesNonExemptEncryption: false` (HTTPS only, exempt). |
 | Build SDK | Since Apr 28, 2026 uploads must be built with Xcode 26 / the iOS 26 SDK. EAS's default image for SDK 57 does this; builds 5 and 6 were accepted. |
-| Screenshots | **Plan** in section 5. Not captured yet. |
-| Current build | **Build 27** (Dec 9, 2026, commit 9ef9245): the new Home (one card at a time, To try with covers, Your places filter), search only on the Map (no search button on Home), first run's Bring one friend with a small skip (3.2.2: invites are never required). Auto-submitted to TestFlight. Submit this one or a later build. |
-| Privacy policy | Updated Dec 9 for Places from your photos, Save to Pinky (TikTok captions), Beli import and invites. **Not deployed yet**: `npx eas-cli@latest deploy --prod --export-dir ../site` from app/, with Robert's OK. |
+| Screenshots | Being captured by `.github/workflows/screenshots.yml` (section 5). |
+| Current build | **Build 27** (Dec 9, 2026, commit 9ef9245): the new Home (one card at a time, To try with covers, Your places filter), search only on the Map (no search button on Home), first run's Bring one friend with a small skip (3.2.2: invites are never required). Auto-submitted to TestFlight. It doesn't have the To try page (commit 86d4289); a build 28 from the hub would. |
+| Privacy policy | Updated Dec 15: Places from your photos, Save to Pinky (TikTok captions), Beli import, invites, photos shared with everyone, what a place is like, sends, list and plan links, notifications. The terms and support page match. **Not deployed yet**: `npx eas-cli@latest deploy --prod --export-dir ../site` from app/, with Robert's OK. |
 
 ## 1. Only Robert can do these
 
 In order of what blocks submission:
 
-1. **Agreements, tax and banking** (App Store Connect > Business). The Free Apps agreement is enough for v1. The **Paid Apps agreement + banking + tax forms** are needed before Pinky+ (1.1).
-2. **EU trader status** (App Store Connect > Business > Compliance, DSA). It must be declared before submitting. Recommendation: make v1 available in the **United States only** (Pinky's directory and neighborhoods are New York's), and declare honestly. If you're a trader (you will be once Pinky+ charges money), Apple publishes your address, phone and email on EU product pages, so use a business address or mailbox and a business number, not your home.
+1. **Agreements, tax and banking** (App Store Connect > Business). The Free Apps agreement is enough for v1 and is **active** (Dec 15). The **Paid Apps agreement + banking + tax forms** are needed before Pinky+ (1.1).
+2. **EU trader status** (App Store Connect > Business > Compliance, DSA): **active** since Oct 12. Recommendation: make v1 available in the **United States only** (Pinky's directory and neighborhoods are New York's), and declare honestly. If you're a trader (you will be once Pinky+ charges money), Apple publishes your address, phone and email on EU product pages, so use a business address or mailbox and a business number, not your home.
 3. **Contact email.** The pages use robertcarrington22@gmail.com (Robert, Oct 13). Switch to an address on your domain once it exists (`/site`, then redeploy).
 4. **Domain + Resend SMTP** for password-reset emails (sign-in is Apple or email + password since Oct 19, so email is only sent when someone forgets their password): buy the domain, verify it in Resend, paste Resend's SMTP settings into Supabase (Authentication > Emails > SMTP). Supabase's built-in sender allows only a few emails an hour; fine for resets at launch, not at scale. Later, move the legal pages to this domain (change `BASE` in `app/src/data/links.ts` and the URLs in App Store Connect).
 5. **Sign in with Apple key, for revocation.** Apple requires revoking the Sign in with Apple token when an account is deleted. In the Apple Developer portal: Keys > + > Sign in with Apple (primary App ID `com.robertcarrington.places`), download the `.p8` once. In Supabase > Edge Functions > Secrets set `APPLE_TEAM_ID` (L99SY4NPKT), `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (the whole .p8 text). Until then, deleting still works and the app tells Apple users how to remove Pinky from their Apple ID.
@@ -43,7 +45,7 @@ In order of what blocks submission:
 
 | Field | Value |
 |---|---|
-| Name (30) | **Pinky** (if taken: `Pinky: Worth Remembering`) |
+| Name (30) | **Pinky.** (what the record is called) |
 | Subtitle (30) | **Places worth remembering** |
 | Primary category | **Lifestyle** |
 | Secondary category | **Food & Drink** |
@@ -82,7 +84,7 @@ nyc,new york,map,restaurants,bars,coffee,friends,rate,journal,list,brooklyn,manh
 > Save the places you want to try. When you go, score it and check it off. Turn on auto check-in and Pinky notices when you've spent a while at a place on your list and adds the visit for you. It saves that visit, never your route.
 >
 > SAVE IT FROM ANYWHERE
-> Saw a place on TikTok or Instagram? Share it to Pinky and it lands on your list with a note of where you saw it. Pinky can also suggest places from where your recent photos were taken, and bring over your Beli list from a screen recording.
+> Saw a place in a video or a post? Share it to Pinky and it lands on your list with a note of where you saw it. Pinky can also suggest places from where your recent photos were taken.
 >
 > COMPARE PLACES WITH FRIENDS
 > Follow friends and see their maps next to yours: the places you both love, what they rate highly that you haven't tried, and how closely your taste matches.
@@ -94,6 +96,8 @@ nyc,new york,map,restaurants,bars,coffee,friends,rate,journal,list,brooklyn,manh
 >
 > Terms: https://pinky.expo.app/terms/
 > Privacy: https://pinky.expo.app/privacy/
+
+(No other apps' names: guideline 2.3.7.)
 
 The 1.1 description adds the Pinky+ section from [PINKY_PLUS.md](PINKY_PLUS.md) and Apple's standard EULA link (section 14).
 
@@ -117,7 +121,7 @@ The 1.1 description adds the Pinky+ section from [PINKY_PLUS.md](PINKY_PLUS.md) 
 
 ## 5. Screenshots
 
-Apple's current spec: **6.9" is the required iPhone size** (1320 x 2868, 1290 x 2796 or 1260 x 2736, portrait); Apple scales it down for smaller iPhones. **6.5"** (1284 x 2778 or 1242 x 2688) is required only without a 6.9" set, but you asked for both, so upload both. 1 to 10 per size, PNG or JPEG, no transparency. No iPad set (iPhone only).
+Apple's current spec (read Dec 15, 2026): the required iPhone size is now **Dynamic Island, medium** (1206 x 2622 or 1179 x 2556), plus either **Dynamic Island, large** (1320 x 2868, 1290 x 2796 or 1260 x 2736) or Face ID, large (1284 x 2778). We make the two Dynamic Island sets. 1 to 10 per size, PNG or JPEG, no transparency. No iPad set (iPhone only).
 
 **Six shots, in this order** (a short caption above each, in Gloock on paper, the screen below; captions in Pinky's voice):
 
@@ -130,24 +134,23 @@ Apple's current spec: **6.9" is the required iPhone size** (1320 x 2868, 1290 x 
 | 5 | Mo Demo's page: "You've both been to…" and their loves | **Compare places with friends.** |
 | 6 | Home: the greeting, To try with cover photos, Your places with the filter open | **Your New York, kept.** |
 
-**How to capture:**
-- **Best: an iPhone with a 6.9" screen** (16/17/18 Pro Max or Plus) on the TestFlight build, signed in as the review account. Screenshots come out at the native 6.9" size. For 6.5", either capture on an 11 Pro Max/XS Max-class phone or let Apple scale the 6.9" set.
-- **Or the EAS cloud simulator** (paid, works from Windows): run the production build on an iPhone 17 Pro Max simulator and save screenshots. The `expo:eas-simulator` skill has the steps.
-- **Not the web preview** for the store: its map is the MapLibre stand-in, not Apple Maps on iPhone, so map shots wouldn't match the app (2.3.3). It's fine for drafts.
-- Frame them (caption + screen on paper `#F6F4F0`) at 1320 x 2868 and 1284 x 2778. `docs/brand/assets` has the type.
+**How to capture:** `.github/workflows/screenshots.yml` builds the real app with the demo data (Jess and friends, no real person) and drives it on iPhone 17 Pro Max and iPhone 17 Pro simulators on GitHub's Macs, Apple Maps included (`store/shots`). It runs when `store/shots` changes and returns the pictures as an artifact. Venues' own photos are left out of that build: they aren't ours to advertise with. The web preview is never used for the store: its map isn't the app's (2.3.3).
 
 **App Preview video**: optional; skip for v1.
 
 ## 6. Age rating (App Store Connect > App Information > Age Rating)
 
-Apple's questionnaire changed in 2025 (new 13+, 16+ and 18+ ratings; the new questions were required by Jan 31, 2026). Answers for v1:
+Apple's questionnaire changed in 2025 (new 13+, 16+ and 18+ ratings) and again by Dec 2026 (social media, shared location, dating). Answers for v1:
 
 | Question | Answer |
 |---|---|
 | Parental controls / age assurance | No / No |
 | Unrestricted web access | No |
-| User-generated content | **Yes**: names, photos and notes, shared with approved followers; report and block are in the app |
-| Messaging and chat | No (sharing goes through the iOS share sheet) |
+| User-generated content | **Yes**: names, photos and notes shared with approved followers, and photos you choose to share with everyone on Pinky (without your name). Report (people and photos) and block are in the app |
+| Messaging and chat | **Yes**: you can send a friend a place with a note (140 characters), and they see it on their Home |
+| Social media | No: no likes, comments, reposts or feed that spreads people's posts to strangers; friends' places show only to followers you approved, and a photo shared with everyone shows only on that place's card. If Robert would rather answer Yes, the rating is the same 13+ |
+| Shared location | No: nobody ever sees where you are; check-ins show a week, not a time |
+| Dating and relationships | None |
 | Advertising | No |
 | Alcohol, tobacco or drug use or references | **Infrequent/Mild** (bars and wine bars are places people save) |
 | Gambling, simulated gambling, contests | None |
@@ -168,8 +171,10 @@ From the code and schema (`supabase/migrations`, `app/src/data/live`), v1 with P
 | Contact Info > Name | Yes | Your display name and handle |
 | Contact Info > Phone Number | Yes | Only if you add it (Friends > Edit), so friends can find you from their contacts; stored as a hash, never shown |
 | Identifiers > User ID | Yes | Your account id |
-| User Content > Photos or Videos | Yes | Photos on notes, profile picture |
-| User Content > Other User Content | Yes | Places you add, scores, notes, your list, follows, blocks and reports |
+| Identifiers > Device ID | Yes | The push token, only if you allow notifications (`push_tokens`) |
+| User Content > Emails or Text Messages | Yes | The short note you can send a friend with a place |
+| User Content > Photos or Videos | Yes | Photos on notes (including the ones you share with everyone), profile picture |
+| User Content > Other User Content | Yes | Places you add, scores, notes, lists and plans (with the names voters type), what a place costs and is good for, follows, blocks and reports |
 | Location > Precise Location | Yes | The places you save, and visits auto check-in records, with their coordinates. The phone's own location isn't stored |
 | Location > Coarse Location | No | Search uses the map's position for that request only |
 | Search History | No | Searches aren't stored |
@@ -214,7 +219,7 @@ Pinky signs in with Apple or an email and password. The review account's passwor
 >
 > ACCOUNT DELETION: Friends tab > Edit (next to your name) > Delete account.
 >
-> SAFETY: Friends tab > tap Mo Demo > ··· (top right) > Report or Block. Follow requests and search results have the same ··· menu. We review reports within 24 hours. Friends > Edit > Blocked lists blocked people.
+> SAFETY: Friends tab > tap Mo Demo > ··· (top right) > Report or Block. Follow requests and search results have the same ··· menu. Photos people share with everyone have a Report button when you open them; two reports hide a photo. We review reports within 24 hours. Friends > Edit > Blocked lists blocked people.
 >
 > LOCATION: "When In Use" centers the map. "Always" is requested only if the user turns on Auto check-in (Map > Your list > Auto check-in). It uses iOS region monitoring (geofences around up to 20 places on the user's own list) to add a visit after about 10 minutes there, even when the app is closed. That is why the app declares the location background mode; expo-location's geofencing requires it. Pinky never records a route, never stores the device's location, and never shows anyone's location to others.
 >
@@ -232,7 +237,8 @@ Pinky signs in with Apple or an email and password. The review account's passwor
 Apple requires: a way to filter objectionable content, report it, block abusive users, and published contact info.
 - **Report:** ··· > Report > a reason (harassing, offensive, impersonation, spam, something else) into `private.reports` (20 a day per account).
 - **Block:** ··· > Block. It ends follows both ways, hides each from the other's search, blocks new follow requests and cuts map access (`blocked_between` in `can_see`). Unblock in Friends > Edit > Blocked.
-- **Who sees what:** a map is private until you approve a follower; notes are private unless shared.
+- **Who sees what:** a map is private until you approve a follower; notes are private unless shared. A photo can also be shared with everyone on Pinky, one at a time, without your name.
+- **Photo reports:** Report on any photo someone else shared, into `private.photo_reports` (20 a day). Two reports take the photo down at once.
 - **Terms:** no tolerance for objectionable content or abuse; reports reviewed within 24 hours (`site/terms`).
 - **Robert's routine** (daily until there's a better tool), in the Supabase SQL editor:
   ```sql
@@ -241,6 +247,12 @@ Apple requires: a way to filter objectionable content, report it, block abusive 
   where r.status = 'open' order by r.created_at;
   -- act: delete the offending note or photo, or the account; then
   update private.reports set status = 'actioned', resolved_at = now() where id = <id>;
+  ```
+  ```sql
+  -- Reported photos. Look at each one; to take it down for good, turn photo_public off (or delete the thought).
+  select r.photo_path, count(*) as reports, array_agg(r.reason) as reasons, max(r.created_at) as latest, t.id as thought_id, t.user_id
+  from private.photo_reports r left join thoughts t on t.photo_path = r.photo_path
+  where t.photo_public group by r.photo_path, t.id, t.user_id order by latest desc;
   ```
   Next step: email Robert on each new report (a database webhook to Resend once the domain exists).
 

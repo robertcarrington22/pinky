@@ -1,0 +1,70 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "version": "1.0",
+    "release": {
+      "automaticRelease": true
+    },
+    "info": {
+      "en-US": {
+        "title": "Pinky.",
+        "subtitle": "Places worth remembering",
+        "promoText": "Every place you chose to keep, with your score and what you thought. Add a place in seconds, keep a list of where to go next, and compare places with friends.",
+        "description": "Pinky is your map of the city: every place you chose to keep, with your score and what you thought.\n\nYou went somewhere great last month. What was it called? What did you order? Pinky remembers for you.\n\nKEEP THE PLACES YOU LOVE\nPress and hold the map, or search, to add a place. Slide a score from 0 to 10, write a line about it, add a photo. The places you love glow deep red on your map; the ones you'd skip fade to pale blue.\n\nA NOTE FOR EVERY VISIT\nEach visit gets its own dated note: who you were with, what to order next time. Search finds the bar with the red booths even when you've forgotten its name.\n\nYOUR LIST\nSave the places you want to try. When you go, score it and check it off. Turn on auto check-in and Pinky notices when you've spent a while at a place on your list and adds the visit for you. It saves that visit, never your route.\n\nSAVE IT FROM ANYWHERE\nSaw a place in a video or a post? Share it to Pinky and it lands on your list with a note of where you saw it. Pinky can also suggest places from where your recent photos were taken.\n\nCOMPARE PLACES WITH FRIENDS\nFollow friends and see their maps next to yours: the places you both love, what they rate highly that you haven't tried, and how closely your taste matches.\n\nPRIVATE BY DEFAULT\nYour map stays yours until you approve a follower. Notes stay private unless you share them. Pinky never shows anyone where you are and never keeps a location trail. Block or report anyone, any time.\n\nStarting in New York.\n\nTerms: https://pinky.expo.app/terms/\nPrivacy: https://pinky.expo.app/privacy/",
+        "keywords": [
+          "nyc",
+          "new york",
+          "map",
+          "restaurants",
+          "bars",
+          "coffee",
+          "friends",
+          "rate",
+          "journal",
+          "list",
+          "brooklyn",
+          "manhattan",
+          "food",
+          "date"
+        ],
+        "marketingUrl": "https://pinky.expo.app/",
+        "supportUrl": "https://pinky.expo.app/support/",
+        "privacyPolicyUrl": "https://pinky.expo.app/privacy/"
+      }
+    },
+    "advisory": {
+      "ageRatingOverride": "NONE",
+      "alcoholTobaccoOrDrugUseOrReferences": "INFREQUENT_OR_MILD",
+      "contests": "NONE",
+      "gambling": false,
+      "gamblingSimulated": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "kidsAgeBand": null,
+      "koreaAgeRatingOverride": "NONE",
+      "lootBox": false,
+      "matureOrSuggestiveThemes": "NONE",
+      "medicalOrTreatmentInformation": "NONE",
+      "profanityOrCrudeHumor": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "unrestrictedWebAccess": false,
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+      "advertising": false,
+      "ageAssurance": false,
+      "ageRatingOverrideV2": "NONE",
+      "developerAgeRatingInfoUrl": null,
+      "gunsOrOtherWeapons": "NONE",
+      "healthOrWellnessTopics": false,
+      "messagingAndChat": true,
+      "parentalControls": false,
+      "userGeneratedContent": true
+    },
+    "copyright": "2026 Robert Carrington",
+    "categories": [
+      "LIFESTYLE",
+      "FOOD_AND_DRINK"
+    ]
+  }
+}
