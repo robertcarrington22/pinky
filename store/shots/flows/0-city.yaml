@@ -1,0 +1,7 @@
+appId: com.robertcarrington.places
+---
+- launchApp: { stopApp: true }
+- waitForAnimationToEnd: { timeout: 8000 }
+- tapOn: "Map"
+- waitForAnimationToEnd: { timeout: 12000 }
+- takeScreenshot: city

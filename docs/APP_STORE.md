@@ -6,7 +6,7 @@
 
 ## 0. Where it stands
 
-*Checked in App Store Connect on Dec 15, 2026: the record is named "Pinky." and version 1.0 is "Prepare for Submission" with nothing filled in. The **Free Apps agreement is active** and the **Digital Services Act status is active**, so neither blocks v1 (the bank account and W-9 are for paid apps, 1.1). The listing lives in `app/store.config.json`; `npx eas-cli@latest metadata:push` (from app/, with Robert's OK) sends it to App Store Connect with the key EAS holds.*
+*Filled in on Dec 15, 2026, with Robert's OK. Version 1.0 has its text, build 28, review notes and release setting; price is free, availability is the United States, age rating 13+. The privacy answers are entered but not published. **Left:** screenshots, and what only Robert can do: publish the privacy answers, answer content rights, and type the review account's code and his contact details. Nothing has been submitted. The Free Apps agreement and the Digital Services Act status (non-trader) are active. The listing also lives in `app/store.config.json`; `metadata:push` sends it but stops at the age rating, which is answered on Apple's page.*
 
 | | Status |
 |---|---|
@@ -21,9 +21,9 @@
 | Privacy manifest (required-reason APIs) | Added to app.json: UserDefaults CA92.1, FileTimestamp C617.1, SystemBootTime 35F9.1, DiskSpace E174.1. |
 | Export compliance | `ITSAppUsesNonExemptEncryption: false` (HTTPS only, exempt). |
 | Build SDK | Since Apr 28, 2026 uploads must be built with Xcode 26 / the iOS 26 SDK. EAS's default image for SDK 57 does this; builds 5 and 6 were accepted. |
-| Screenshots | Being captured by `.github/workflows/screenshots.yml` (section 5). |
-| Current build | **Build 27** (Dec 9, 2026, commit 9ef9245): the new Home (one card at a time, To try with covers, Your places filter), search only on the Map (no search button on Home), first run's Bring one friend with a small skip (3.2.2: invites are never required). Auto-submitted to TestFlight. It doesn't have the To try page (commit 86d4289); a build 28 from the hub would. |
-| Privacy policy | Updated Dec 15: Places from your photos, Save to Pinky (TikTok captions), Beli import, invites, photos shared with everyone, what a place is like, sends, list and plan links, notifications. The terms and support page match. **Not deployed yet**: `npx eas-cli@latest deploy --prod --export-dir ../site` from app/, with Robert's OK. |
+| Screenshots | Taken by `.github/workflows/screenshots.yml` (section 5), then framed and shown to Robert before upload. Both iPhone sizes are required. |
+| Current build | **Build 28** (Dec 15, 2026, commit b5c3906): adds the To try page and swipe back. In TestFlight and attached to version 1.0. |
+| Privacy policy | Updated Dec 15: Places from your photos, Save to Pinky (TikTok captions), Beli import, invites, photos shared with everyone, what a place is like, sends, list and plan links, notifications. The terms and support page match. **Deployed Dec 15** (`npx eas-cli@latest deploy --prod --export-dir ../site` from app/). |
 
 ## 1. Only Robert can do these
 
@@ -49,7 +49,7 @@ In order of what blocks submission:
 | Subtitle (30) | **Places worth remembering** |
 | Primary category | **Lifestyle** |
 | Secondary category | **Food & Drink** |
-| Content rights | Contains third-party content, with the rights: Foursquare Open Source Places (Apache 2.0) and OpenStreetMap names (ODbL, credited on the support page and in the terms). |
+| Content rights | Contains third-party content, with the rights: Foursquare Open Source Places (Apache 2.0) and OpenStreetMap names (ODbL, credited on the support page and in the terms). **Not answered yet:** place cards also show photos from venues' own websites, so Robert decides this one. |
 | Copyright | 2026 Robert Carrington |
 | Support URL | https://pinky.expo.app/support/ |
 | Marketing URL | https://pinky.expo.app/ |
@@ -179,7 +179,7 @@ From the code and schema (`supabase/migrations`, `app/src/data/live`), v1 with P
 | Location > Coarse Location | No | Search uses the map's position for that request only |
 | Search History | No | Searches aren't stored |
 | Photos metadata (where photos were taken) | No | Read on the phone for Places from your photos; only a spot goes to the place lookup for that request, nothing stored |
-| Contacts | No | "Find friends from your contacts" sends one-way hashes, matches them and keeps nothing (only the time, for the rate limit), so not collected under Apple's definition. The policy discloses it |
+| Contacts | Yes: App Functionality, linked, not tracking | Apple counts a social graph as Contacts, and Pinky stores who follows whom. The address book itself is still not kept: "Find friends from your contacts" sends one-way hashes and stores only the time |
 | Health, Financial, Browsing, Purchases, Diagnostics, Usage Data, Sensitive Info, Other | No | |
 
 **For 1.1 (Pinky+):** add **Purchases > Purchase History** (App Functionality) and the AI's memory (short facts you tell it) under **Other User Content**. Questions and the map summary go to Anthropic only to answer and aren't stored, so they're not "collected" under Apple's definition, but the consent screen and policy disclose them (5.1.2(i)).

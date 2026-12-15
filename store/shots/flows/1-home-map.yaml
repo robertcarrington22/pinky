@@ -17,7 +17,9 @@ appId: com.robertcarrington.places
 - tapOn: { text: "Williamsburg +[0-9]+.*", optional: true }
 - tapOn: { text: "Greenpoint +[0-9]+.*", optional: true }
 - takeScreenshot: home-filtered
-- scrollUntilVisible: { element: { text: "Show .*on the map" }, direction: DOWN, timeout: 20000 }
+- tapOn: "Filter, 1 set"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: home-filter-closed
 - tapOn: "Show .*on the map"
 - waitForAnimationToEnd: { timeout: 10000 }
 - takeScreenshot: map-filtered

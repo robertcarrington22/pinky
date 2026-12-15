@@ -5,6 +5,8 @@ APP="$1"; OUT="$2"; HERE="$(cd "$(dirname "$0")" && pwd)"; ID=com.robertcarringt
 mkdir -p "$OUT"
 xcrun simctl list runtimes | tee "$OUT/runtimes.txt"
 
+run() { (cd "$3" && maestro --device "$1" test "$2" --debug-output "$4" --flatten-debug-output); } # <device> <flow> <dir> <debug>
+
 shoot() { # <folder> <device type>
   local dir="$OUT/$1" udid db flow name
   mkdir -p "$dir"
@@ -12,9 +14,12 @@ shoot() { # <folder> <device type>
   xcrun simctl boot "$udid" && xcrun simctl bootstatus "$udid" -b
   xcrun simctl ui "$udid" appearance light
   xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 --operatorName ''
-  xcrun simctl location "$udid" set 40.7146,-73.9613
+  # iOS's "slide to type" tip otherwise covers the first search.
+  xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
   for flow in "$HERE"/flows/*.yaml; do
     name=$(basename "$flow" .yaml)
+    # With no fix the map stays on the whole city, which is the wide shot; otherwise Williamsburg.
+    if [ "$name" = 0-city ]; then xcrun simctl location "$udid" clear; else xcrun simctl location "$udid" set 40.7146,-73.9613; fi
     xcrun simctl uninstall "$udid" "$ID" 2>/dev/null
     xcrun simctl install "$udid" "$APP"
     xcrun simctl privacy "$udid" grant location "$ID"
@@ -25,7 +30,10 @@ shoot() { # <folder> <device type>
     for key in places.onboarded places.mapGuide places.holdHint; do
       sqlite3 "$db" "insert or replace into storage(key, value) values('$key', '1');"
     done
-    (cd "$dir" && maestro --device "$udid" test "$flow" --debug-output "$dir/debug-$name" --flatten-debug-output) || echo "::warning::$1 $name stopped early"
+    run "$udid" "$flow" "$dir" "$dir/debug-$name" && continue
+    # No picture at all means Maestro never reached the simulator; that's worth one more try.
+    [ -n "$(find "$dir/debug-$name" -path '*takeScreenshot*' -name '*.png')" ] || { sleep 15; run "$udid" "$flow" "$dir" "$dir/debug-$name" && continue; }
+    echo "::warning::$1 $name stopped early"
   done
   xcrun simctl shutdown "$udid"
 }

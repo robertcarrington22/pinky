@@ -5,7 +5,7 @@ appId: com.robertcarrington.places
 - tapOn: "Friends"
 - waitForAnimationToEnd: { timeout: 4000 }
 - takeScreenshot: friends
-- tapOn: { text: "Mo.*", index: 0 }
+- tapOn: { text: "M, Mo, .*" }
 - waitForAnimationToEnd: { timeout: 4000 }
 - takeScreenshot: friend
 - tapOn: "See Mo.s map"

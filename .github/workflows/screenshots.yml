@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: Pinky.app
-          key: shots-app-${{ hashFiles('app/src/**', 'app/assets/**', 'app/app.json', 'app/package-lock.json', 'store/shots/no-venue-photos.js') }}
+          key: shots-app-${{ hashFiles('app/src/**', 'app/assets/**', 'app/app.json', 'app/package-lock.json', 'store/shots/demo-build.js') }}
 
       - if: steps.app.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
@@ -55,7 +55,7 @@ jobs:
         run: |
           set -eo pipefail
           npm ci
-          node ../store/shots/no-venue-photos.js
+          node ../store/shots/demo-build.js
           npx expo prebuild --platform ios --clean
           xcodebuild -workspace ios/*.xcworkspace -scheme Pinky -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
