@@ -1,0 +1,26 @@
+appId: com.robertcarrington.places
+---
+- launchApp: { stopApp: true }
+- waitForAnimationToEnd: { timeout: 8000 }
+- tapOn: { text: "Not now", optional: true }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: home-top
+- scroll
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: home-feed
+- scrollUntilVisible: { element: { text: "Filter" }, direction: DOWN, timeout: 30000, centerElement: true }
+- takeScreenshot: home-places
+- tapOn: "Filter"
+- tapOn: "Neighborhood: any"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: home-filter
+- tapOn: { text: "Williamsburg +[0-9]+.*", optional: true }
+- tapOn: { text: "Greenpoint +[0-9]+.*", optional: true }
+- takeScreenshot: home-filtered
+- scrollUntilVisible: { element: { text: "Show .*on the map" }, direction: DOWN, timeout: 20000 }
+- tapOn: "Show .*on the map"
+- waitForAnimationToEnd: { timeout: 10000 }
+- takeScreenshot: map-filtered
+- tapOn: { text: "Showing the places you filtered.*", optional: true }
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: map-all

@@ -1,0 +1,18 @@
+appId: com.robertcarrington.places
+---
+- launchApp: { stopApp: true }
+- waitForAnimationToEnd: { timeout: 8000 }
+- tapOn: "Map"
+- waitForAnimationToEnd: { timeout: 10000 }
+- takeScreenshot: map-street
+- tapOn: "Search"
+- waitForAnimationToEnd: { timeout: 3000 }
+- inputText: "lilia"
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: search
+- tapOn: { text: "Lilia.*", index: 0 }
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: card
+- swipe: { start: "50%,60%", end: "50%,15%" }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: card-up

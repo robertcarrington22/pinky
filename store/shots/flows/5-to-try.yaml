@@ -1,0 +1,11 @@
+appId: com.robertcarrington.places
+---
+- launchApp: { stopApp: true }
+- waitForAnimationToEnd: { timeout: 8000 }
+- tapOn: { text: "Not now", optional: true }
+- tapOn: { text: "See all.*", index: 0 }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: to-try
+- swipe: { start: "1%,50%", end: "85%,50%", duration: 350 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: to-try-swiped-back
