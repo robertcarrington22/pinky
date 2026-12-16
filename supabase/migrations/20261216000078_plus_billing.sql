@@ -30,4 +30,4 @@ $$;
 revoke execute on function public.plus_set_from_store(uuid, timestamptz, boolean) from public, anon, authenticated;
 grant execute on function public.plus_set_from_store(uuid, timestamptz, boolean) to service_role;
 
-drop function public.plus_start_trial();
+drop function if exists public.plus_start_trial();
