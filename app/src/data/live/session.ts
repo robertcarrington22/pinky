@@ -56,7 +56,7 @@ async function settle() {
   startSync();
   // Notifications already allowed (data/live/push): keep this phone's token current.
   void registerPush().catch(() => undefined);
-  void plus.refresh();
+  void plus.signIn(user.id);
 }
 
 if (LIVE) {
@@ -66,6 +66,7 @@ if (LIVE) {
     if (event === 'SIGNED_OUT') {
       remote.clear();
       replaceState(EMPTY);
+      void plus.signOut();
       set({ status: 'signedOut', email: null });
     }
   });

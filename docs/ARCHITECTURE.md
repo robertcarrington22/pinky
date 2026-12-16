@@ -31,11 +31,15 @@ and [SECURITY.md](SECURITY.md) in the same change. Last checked against the live
    assistant   checks the user's JWT, then calls ai_* with p_user = that user
    account     checks the user's JWT, deletes their storage, rows, auth user
    review-login  no JWT; checks one fixed review account's code hash
+   plus-billing  RevenueCat's webhook (shared Authorization secret) or the user's JWT ("sync
+                 me"); either way re-reads RevenueCat with the secret key and sets only
+                 private.plus.active_until (plus_set_from_store, service role only)
         │
  ═══════╪═══════════════════════════  boundary 4: third parties
         ▼
  Anthropic API (the planner; web_search / web_fetch run on Anthropic's side)
  Apple (Sign in with Apple token revoke on deletion)
+RevenueCat (App Store subscriptions; the app has the public appl_ key, the function the secret)
 ```
 
 Rules that hold across the boundaries:
