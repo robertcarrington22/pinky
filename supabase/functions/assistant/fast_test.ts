@@ -104,7 +104,8 @@ Deno.test("fast plan end to end: reads, ranks, writes, checks; hands off when th
   };
   const ref = { provider: "anthropic", model: "claude-haiku-4-5", apiKey: "k" };
   try {
-    writer = { escalate: false, escalate_reason: "", taste_read: "x", reply: "Two.", follow_ups: [], remember: [], picks: [
+    // "loves Joe's Bar" could only have come from a planted note or fact: not their words (S-10).
+    writer = { escalate: false, escalate_reason: "", taste_read: "x", reply: "Two.", follow_ups: [], remember: ["loves Joe's Bar"], picks: [
       { key: "place:a", slot: "", why: "Mo's 9 and on your list.", like: "" }, // Mo gave it a 10: rewritten
       { key: "place:zzz", slot: "", why: "Invented.", like: "" }, // not a candidate: dropped
       { key: "place:b", slot: "", why: "On your list.", like: "" },
@@ -117,6 +118,8 @@ Deno.test("fast plan end to end: reads, ranks, writes, checks; hands off when th
     assert(r.fixes.includes("pick:not_a_candidate") && r.fixes.includes("why:friend_score"));
     assertEquals(r.answer.taste_read, ""); // fewer than 3 scored places
     assertEquals(r.stages.map((s) => s.stage), ["intent", "candidates", "writer"]);
+    assertEquals(r.answer.remember, []);
+    assert(r.fixes.includes("remember:not_their_words"));
 
     writer = { escalate: true, escalate_reason: "nothing quiet enough", taste_read: "", reply: "", follow_ups: [], remember: [], picks: [] };
     const h = await fastPlan(input, src, { intentModel: ref, writerModel: ref, now: today, clock: { dow: 1, minutes: 16 * 60 } });

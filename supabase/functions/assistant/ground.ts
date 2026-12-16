@@ -166,3 +166,29 @@ const VISITORS = /\b(parents|mom|dad|family|visiting|visitors?|in town|show (the
 export function wantsFamiliar(question: string, occasion?: string | null): boolean {
   return FAMILIAR.test(question) || VISITORS.test(question) || (!!occasion && VISITORS.test(occasion));
 }
+
+// Memory comes only from the person's own words (docs/SECURITY.md S-10). A friend's note or a
+// web page can't plant a line: the model may propose "loves Joe's Bar" after reading one, but
+// a line is kept only when most of its words are words the person used in this conversation.
+const FILLER = new Set(
+  "the a an and or but to of in on at for with from by is are was be been being i im i'm me my mine you your they them their he she it its this that these those not no don't doesn't dont doesnt do does did very really just so too also always never usually prefer prefers likes like love loves want wants hate hates".split(" "),
+);
+const stem = (w: string) => w.replace(/(['’]s|ing|ed|es|s)$/, "");
+const words = (s: string) =>
+  s.toLowerCase().replace(/[’]/g, "'").split(/[^a-z0-9']+/).map((w) => w.replace(/^'+|'+$/g, "")).filter((w) => w && !FILLER.has(w) && (w.length > 2 || /\d/.test(w)));
+const sameWord = (a: string, b: string) => {
+  const x = stem(a), y = stem(b);
+  return x === y || (x.length >= 4 && y.length >= 4 && (x.startsWith(y) || y.startsWith(x)));
+};
+
+/** The `remember` lines whose words the person said (at least half of each line's content words). */
+export function ownWords(lines: string[], said: string[]): { kept: string[]; dropped: number } {
+  const theirs = said.flatMap(words);
+  const kept = lines.filter((line) => {
+    const ws = words(line);
+    if (!ws.length) return false;
+    const hits = ws.filter((w) => theirs.some((t) => sameWord(w, t))).length;
+    return hits * 2 >= ws.length;
+  });
+  return { kept, dropped: lines.length - kept.length };
+}
