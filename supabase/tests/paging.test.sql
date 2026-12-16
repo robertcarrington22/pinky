@@ -1,4 +1,4 @@
--- pgTAP: paged sync (migration 20261019000035_sync_paging; finding S-13 in docs/SECURITY.md).
+-- pgTAP: paged sync (migration 20261216000075_sync_paging; finding S-13 in docs/SECURITY.md).
 -- Run with `supabase test db` (needs Docker). Before the fix the only reads were sync_visits /
 -- sync_thoughts, one response each, which the API cuts at its row cap (default 1,000): here
 -- Ben can see 1,203 of Ana's places, so his map would have lost 203 of them without a word.

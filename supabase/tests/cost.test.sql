@@ -1,4 +1,4 @@
--- pgTAP: cost guards (migration 20261019000036_cost_guards; finding S-11 in docs/SECURITY.md).
+-- pgTAP: cost guards (migration 20261216000076_cost_guards; finding S-11 in docs/SECURITY.md).
 -- Run with `supabase test db` (needs Docker). Before the fix, checks 1-4 and 9 failed: any
 -- signed-in account started a 7-day unlimited trial from the API, and nothing capped AI
 -- requests across everyone.

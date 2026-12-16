@@ -23,6 +23,8 @@ hygiene.
 
 ## Findings register
 
+S-09 to S-14 and S-16 were merged into `claude/live-backend` on Dec 16 (still not live; the rows below say *branch* until they are).
+
 Status: **fixed (live)** = applied to the live project and re-tested there; **fixed (branch)** = on a branch, tested (inside rolled-back transactions on live where it touches the database), not live; **proposed** = written up, waiting on Robert's product call; **open** = not started.
 
 | ID | Sev | Effect on a person | Evidence | Fix | Status |
@@ -71,12 +73,14 @@ Status: **fixed (live)** = applied to the live project and re-tested there; **fi
 ## Rolling out the branch fixes
 
 1. ~~Apply `20261019000033_privacy_fixes`~~ Applied Oct 19 with Robert's OK. Afterwards: the 27 checks that don't depend on 034 passed on live, the original probes on @anatest/@bentest/@camtest all came back closed, and every call the current build makes still worked.
-2. Apply `20261019000035_sync_paging` (new functions only), `20261019000036_cost_guards`
+2. Apply `20261216000075_sync_paging` (new functions only), `20261216000076_cost_guards`
    (trial closed, daily AI cap; the current build hides Pinky+) and
-   `20261019000037_review_login_per_email`. All three are safe for builds already out. The
-   next build reads through them, so it must be live first. By file name they sort before
-   the `040`–`073` migrations already live, but they depend on none of them and none of those
-   touch what they change, so apply them as they are (the MCP tool, or `db push --include-all`).
+   `20261216000077_review_login_per_email`. All three are safe for builds already out. The
+   next build reads through them, so it must be live first. They were written Oct 19 as
+   `035`–`037` and renumbered Dec 16 to sort after the trunk's newest (`074`); none of
+   `040`–`074` touch what they change, so they apply cleanly on top. Live records its own
+   version stamps (S-21), so apply them by file through the MCP tool, in order. Checked Dec 16:
+   none of the three is on live yet.
 3. Ship the app build with the new `sync.ts` / `remote.ts`.
 4. ~~Apply `20261019000034_hide_exact_times`~~ Applied Oct 21 (live builds read through
    `sync_visits` / `sync_thoughts`, which stay).

@@ -1,4 +1,4 @@
--- pgTAP: the App Review sign-in check (migration 20261019000037_review_login_per_email;
+-- pgTAP: the App Review sign-in check (migration 20261216000077_review_login_per_email;
 -- finding S-12 in docs/SECURITY.md). Run with `supabase test db` (needs Docker). Before the
 -- fix, check 1 failed: ten wrong tries on any other address locked the review account out.
 begin;
