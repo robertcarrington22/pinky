@@ -5,6 +5,8 @@
 import { AppState } from 'react-native';
 
 import { KINDS, kindFromName, type Kind } from '@/lib/kinds';
+import { LINK_SECONDS, isLocal, toSign, type Link } from '@/lib/links';
+import { PAGE, readAll, readChunks } from '@/lib/paging';
 import { neighborhoodAt } from '@/lib/neighborhoods';
 import type { Category, Person, Place, PlaceList, Plan, Send, Thought, Visit } from '@/lib/types';
 
@@ -18,7 +20,7 @@ export type SyncResult = 'ok' | 'offline' | 'signedOut' | 'noProfile';
 export type ProfileRow = { id: string; handle: string; display_name: string; color: number; avatar_url?: string | null; moved_in_on?: string | null };
 export const PROFILE_COLUMNS = 'id, handle, display_name, color, avatar_url';
 
-/** sync_visits and sync_thoughts rows (supabase/migrations/*_privacy_fixes.sql). */
+/** sync_visits_page and sync_thoughts_page rows (supabase/migrations/*_privacy_fixes.sql, *_sync_paging.sql). */
 type VisitRow = {
   user_id: string;
   place_id: string;
@@ -53,22 +55,29 @@ type SendRow = {
 };
 type ThoughtRow = { id: string; user_id: string; place_id: string; visited_on: string; body: string; shared: boolean; photo_path: string | null; created_at: string };
 
-const PHOTO_LINK_SECONDS = 60 * 60 * 24 * 7;
+// Signed links by storage path, one map per bucket. They last a day and are re-signed once
+// under half that (lib/links, docs/SECURITY.md S-09), so a link someone kept stops working
+// soon after a block or unshare, and a friend's photo never goes stale on screen.
+const photoLinks = new Map<string, Link>();
+const avatarLinks = new Map<string, Link>();
 
-// Profile pictures: storage path -> a signed link (or, right after you pick one, the photo
-// on this phone). Kept for the session; links last a week.
-const avatarLinks = new Map<string, string>();
+async function sign(bucket: 'photos' | 'avatars', links: Map<string, Link>, paths: (string | null | undefined)[]) {
+  const now = Date.now();
+  const need = toSign(paths, links, now);
+  if (!need.length) return;
+  const { data } = await supabase.storage.from(bucket).createSignedUrls(need, LINK_SECONDS);
+  for (const s of data ?? []) if (s.path && s.signedUrl) links.set(s.path, { url: s.signedUrl, expiresAt: now + LINK_SECONDS * 1000 });
+}
+
+/** Right after you pick a profile picture: show the one on this phone. */
 export function rememberAvatar(path: string, uri: string) {
-  avatarLinks.set(path, uri);
+  avatarLinks.set(path, { url: uri, expiresAt: Infinity });
 }
 export async function signAvatars(rows: ProfileRow[]) {
-  const need = [...new Set(rows.map((r) => r.avatar_url).filter((p): p is string => !!p && !avatarLinks.has(p)))];
-  if (!need.length) return;
-  const { data } = await supabase.storage.from('avatars').createSignedUrls(need, PHOTO_LINK_SECONDS);
-  for (const s of data ?? []) if (s.path && s.signedUrl) avatarLinks.set(s.path, s.signedUrl);
+  await sign('avatars', avatarLinks, rows.map((r) => r.avatar_url));
 }
 export const toPerson = (r: ProfileRow): Person => {
-  const photo = r.avatar_url ? avatarLinks.get(r.avatar_url) : undefined;
+  const photo = r.avatar_url ? avatarLinks.get(r.avatar_url)?.url : undefined;
   return { id: r.id, handle: r.handle, name: r.display_name, color: r.color, ...(photo ? { photo } : {}) };
 };
 
@@ -84,21 +93,30 @@ export async function refresh(): Promise<SyncResult> {
   if (prof.error) return 'offline';
   if (!prof.data) return 'noProfile';
 
-  const edges = await supabase.from('follows').select('follower_id, followee_id, status');
+  // Everything below is read in pages or chunks: one response stops at the API's row cap,
+  // and past it friends' places would go missing without a word (lib/paging, S-13).
+  let from = 0;
+  const edges = await readAll<{ follower_id: string; followee_id: string; status: string }>(async () => {
+    const r = await supabase.from('follows').select('follower_id, followee_id, status').order('follower_id').order('followee_id').range(from, from + PAGE - 1);
+    from += PAGE;
+    return r;
+  });
   if (edges.error) return 'offline';
-  const rows = edges.data ?? [];
+  const rows = edges.data;
   const following = rows.filter((r) => r.follower_id === me && r.status === 'accepted').map((r) => r.followee_id as string);
   const requested = rows.filter((r) => r.follower_id === me && r.status === 'pending').map((r) => r.followee_id as string);
   const askers = rows.filter((r) => r.followee_id === me && r.status === 'pending').map((r) => r.follower_id as string);
   const ids = [me, ...following];
   const others = [...new Set([...following, ...askers])];
 
-  // Visits and notes come through sync_visits / sync_thoughts: the same row rules, and other
-  // people's dates only to the week (their exact dates aren't readable; docs/SECURITY.md S-06).
+  // Visits and notes come through sync_visits_page / sync_thoughts_page: the same row rules,
+  // and other people's dates only to the week (their exact dates aren't readable; S-06).
   const [profs, visitRows, thoughtRows, sendRows, listRows, itemRows, planRows, optionRows, mineRows] = await Promise.all([
-    others.length ? supabase.from('profiles').select(PROFILE_COLUMNS).in('id', others) : Promise.resolve({ data: [] as ProfileRow[], error: null }),
-    supabase.rpc('sync_visits', { p_users: ids }),
-    supabase.rpc('sync_thoughts', { p_users: ids }),
+    readChunks(others, 100, (chunk) => supabase.from('profiles').select(PROFILE_COLUMNS).in('id', chunk)),
+    readAll<VisitRow>((after) =>
+      supabase.rpc('sync_visits_page', { p_users: ids, p_after_user: after?.user_id ?? null, p_after_place: after?.place_id ?? null, p_limit: PAGE }),
+    ),
+    readAll<ThoughtRow>((after) => supabase.rpc('sync_thoughts_page', { p_users: ids, p_after: after?.id ?? null, p_limit: PAGE })),
     supabase.rpc('my_sends'),
     // Your lists (row rules: only yours).
     supabase.from('lists').select('id, title, slug, created_at').eq('user_id', me).order('created_at', { ascending: false }),
@@ -112,8 +130,8 @@ export async function refresh(): Promise<SyncResult> {
   if (profs.error || visitRows.error || thoughtRows.error) return 'offline';
   // Sends are new (Oct 20, 2026): if the server doesn't have them yet, the rest still syncs.
   const srows = (sendRows.error ? [] : (sendRows.data ?? [])) as SendRow[];
-  const vrows = (visitRows.data ?? []) as VisitRow[];
-  const trows = (thoughtRows.data ?? []) as ThoughtRow[];
+  const vrows = visitRows.data;
+  const trows = thoughtRows.data;
   // Lists are new (Oct 21, 2026): if the server doesn't have them yet, the rest still syncs.
   const lrows = (listRows.error ? [] : (listRows.data ?? [])) as { id: string; title: string; slug: string; created_at: string }[];
   const irows = (itemRows.error ? [] : (itemRows.data ?? [])) as { list_id: string; place_id: string }[];
@@ -124,7 +142,7 @@ export async function refresh(): Promise<SyncResult> {
   const publicPhotos = new Set(crows.flatMap((c) => c.public_photo_ids ?? []));
 
   const placeIds = [...new Set([...vrows.map((v) => v.place_id), ...trows.map((t) => t.place_id), ...irows.map((i) => i.place_id), ...orows.map((o) => o.place_id)])];
-  const info = placeIds.length ? await supabase.rpc('places_info', { p_ids: placeIds }) : { data: [], error: null };
+  const info = await readChunks(placeIds, PAGE, (chunk) => supabase.rpc('places_info', { p_ids: chunk }));
   if (info.error) return 'offline';
 
   const places = new Map<string, Place>();
@@ -167,18 +185,13 @@ export async function refresh(): Promise<SyncResult> {
         : {}),
     }));
 
-  // Photos: keep the copy already on this phone; otherwise a private link that lasts a week.
-  const before = new Map(getState().thoughts.map((t) => [t.id, t.photo]));
-  const needLinks = trows.filter((t) => t.photo_path && !before.get(t.id)).map((t) => t.photo_path!);
-  const links = new Map<string, string>();
-  if (needLinks.length) {
-    const signed = await supabase.storage.from('photos').createSignedUrls(needLinks, PHOTO_LINK_SECONDS);
-    for (const s of signed.data ?? []) if (s.path && s.signedUrl) links.set(s.path, s.signedUrl);
-  }
+  // Photos: keep the copy already on this phone; otherwise a short private link (above).
+  const local = new Map(getState().thoughts.flatMap((t) => (t.photo && isLocal(t.photo) ? [[t.id, t.photo] as const] : [])));
+  await sign('photos', photoLinks, trows.filter((t) => !local.has(t.id)).map((t) => t.photo_path));
   const thoughts: Thought[] = trows
     .filter((t) => places.has(t.place_id))
     .map((t) => {
-      const photo = before.get(t.id) ?? (t.photo_path ? links.get(t.photo_path) : undefined);
+      const photo = local.get(t.id) ?? (t.photo_path ? photoLinks.get(t.photo_path)?.url : undefined);
       return { id: t.id, userId: t.user_id, placeId: t.place_id, visitedOn: t.visited_on, body: t.body, shared: t.shared, ...(photo ? { photo } : {}), ...(publicPhotos.has(t.id) ? { photoPublic: true } : {}) };
     });
 

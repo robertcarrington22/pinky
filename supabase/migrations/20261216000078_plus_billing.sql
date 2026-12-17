@@ -10,7 +10,8 @@
 -- Either way active_until is the Pinky+ entitlement's expiry as RevenueCat reports it; plus_take
 -- and plus_status already read it.
 --
--- The 7-day trial is now the App Store introductory offer, so the server-side trial goes: it was
+-- The 7-day trial is now the App Store introductory offer, so the server-side trial goes (with it,
+-- private.config.trial_open from 076 has nothing left to open; leave it off). It was
 -- free unlimited AI for any throwaway account (docs/SECURITY.md S-11).
 
 alter table private.plus add column store_synced_at timestamptz;
