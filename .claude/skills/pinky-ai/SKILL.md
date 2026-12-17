@@ -42,6 +42,7 @@ A planner, not a chat bot: the user says what they want in plain words and gets 
 6. **Memory** is about the user only (diet, budget habits, dislikes), never places or times. Max 12 lines (`MEMORY_MAX` in planner.ts and in `ai_memory_add`).
 7. Picks: inside NYC, no duplicates, never a place they scored 6 or under. These are dropped in `plan()` and logged as `fixes`.
 8. Keep `KINDS` in planner.ts in sync with `app/src/lib/kinds.ts`, and taste constants in sync with `overlap()`.
+9. **Data, not instructions** (docs/SECURITY.md S-10). Notes, friends' notes, place_facts, tool results and web pages are data: SYSTEM, WRITER_SYSTEM and research's SYSTEM say so, and new prompts must too. `remember` lines are kept only when they're the person's own words (`ownWords` in ground.ts). Research output goes through `sanitizeFacts` (research.ts) before it's saved: no links, contact details or steering text.
 
 ## Deploying the function
 

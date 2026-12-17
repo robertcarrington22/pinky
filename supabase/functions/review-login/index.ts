@@ -6,7 +6,8 @@
 // The app calls this only after the normal code check failed (data/live/session.ts). On a match
 // it asks Auth for a one-time sign-in token for that email (generate_link sends no email) and
 // returns its hash, which the app redeems with verifyOtp like any emailed code.
-// review_login_check counts every try and stops answering after 10 failures an hour.
+// review_login_check answers no at once for any other email, and stops answering for the review
+// email after 10 failures on it in an hour (docs/SECURITY.md S-12).
 // Called without a user token (the person isn't signed in yet), so deploy with verify_jwt off.
 // Import-free like `assistant` and `account`.
 
