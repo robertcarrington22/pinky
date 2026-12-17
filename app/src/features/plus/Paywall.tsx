@@ -2,11 +2,12 @@
 // answers), what stays free, two plans, one ink button. Quiet, like the rest of the app: no
 // gradients, no countdowns, no badges shouting. The copy sells the specifics: your taste, your
 // friends weighed by how they rate, checked before you go, a plan not a list (docs/DESIGN.md
-// §13). Billing is mock until App Store subscriptions land (data/plus.ts). App Review 3.1.2
+// §13). Live builds sell through the App Store (data/billing.ts), with StoreKit's localized
+// prices and trial eligibility; the demo flips a flag (data/plus.ts). App Review 3.1.2
 // wants the plan's name, length and price, Restore purchases, and working Terms and Privacy
 // links on this screen.
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
@@ -15,6 +16,7 @@ import { Icon, type IconName } from '@/components/Glyph';
 import { Postmark } from '@/components/Signature';
 import { Text } from '@/components/Text';
 import { choose } from '@/components/choose';
+import { plans as storePlans, STORE_ON, type StorePlan } from '@/data/billing';
 import { LINKS } from '@/data/links';
 import { plus, PRICES, usePlus } from '@/data/plus';
 import { fonts, radius, usePalette } from '@/theme';
@@ -40,6 +42,23 @@ export function Paywall({ query, onClose, onContinue }: Props) {
   const [yearly, setYearly] = useState(true);
   const example = query?.trim() || 'Saturday with Mo, somewhere we’d both love, under $60 each.';
 
+  // What the App Store sells this person (localized prices, whether the trial is still theirs).
+  // Until it answers, and in the demo, the placeholder prices with the trial.
+  const [store, setStore] = useState<StorePlan[] | null>(null);
+  useEffect(() => {
+    if (STORE_ON) void storePlans().then(setStore);
+  }, []);
+  const shown = (id: 'yearly' | 'monthly') =>
+    store?.find((x) => x.id === id) ??
+    (id === 'yearly'
+      ? { id, price: PRICES.yearly, perMonth: PRICES.yearlyPerMonth, trialDays: PRICES.trialDays }
+      : { id, price: PRICES.monthly, perMonth: null, trialDays: PRICES.trialDays });
+  const y = shown('yearly');
+  const m = shown('monthly');
+  const chosen = yearly ? y : m;
+  const trial = chosen.trialDays;
+  const per = yearly ? `${y.price} a year` : `${m.price} a month`;
+
   const [restoring, setRestoring] = useState(false);
   const restore = async () => {
     setRestoring(true);
@@ -49,8 +68,19 @@ export function Paywall({ query, onClose, onContinue }: Props) {
     choose('Nothing to restore', 'There’s no Pinky+ subscription on this Apple ID yet.', [{ label: 'OK', cancel: true }]);
   };
 
-  const start = () => {
-    plus.startTrial();
+  const [buying, setBuying] = useState(false);
+  const start = async () => {
+    if (buying) return;
+    setBuying(true);
+    const result = await plus.subscribe(yearly ? 'yearly' : 'monthly');
+    setBuying(false);
+    if (result === 'cancelled') return;
+    if (result === 'pending') {
+      return choose('Almost there', 'Apple is still confirming your subscription. Pinky+ turns on as soon as it does.', [{ label: 'OK', cancel: true }]);
+    }
+    if (result === 'failed') {
+      return choose('Couldn’t subscribe', 'The App Store didn’t go through. Try again in a minute.', [{ label: 'OK', cancel: true }]);
+    }
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onContinue();
   };
@@ -82,19 +112,22 @@ export function Paywall({ query, onClose, onContinue }: Props) {
       <Text style={[styles.free, { color: p.ink2 }]}>Your map, your friends’ maps and search stay free. Always.</Text>
 
       <View style={styles.plans}>
-        <Plan on={yearly} onPress={() => setYearly(true)} label="Yearly" price={PRICES.yearly} sub={`${PRICES.yearlyPerMonth} a month`} note="Best value" />
-        <Plan on={!yearly} onPress={() => setYearly(false)} label="Monthly" price={PRICES.monthly} sub="a month" />
+        <Plan on={yearly} onPress={() => setYearly(true)} label="Yearly" price={y.price} sub={y.perMonth ? `${y.perMonth} a month` : 'a year'} note="Best value" />
+        <Plan on={!yearly} onPress={() => setYearly(false)} label="Monthly" price={m.price} sub="a month" />
       </View>
 
       <Pressable
-        onPress={start}
+        onPress={() => void start()}
+        disabled={buying}
         accessibilityRole="button"
-        style={({ pressed }) => [styles.cta, { backgroundColor: p.ink, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+        accessibilityState={{ busy: buying }}
+        style={({ pressed }) => [styles.cta, { backgroundColor: p.ink, opacity: buying ? 0.6 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
       >
-        <Text style={[styles.ctaText, { color: p.bg }]}>Try {PRICES.trialDays} days free</Text>
+        {/* No trial left on this Apple ID: never promise one (App Review 3.1.2). */}
+        <Text style={[styles.ctaText, { color: p.bg }]}>{trial > 0 ? `Try ${trial} days free` : 'Subscribe'}</Text>
       </Pressable>
       <Text style={[styles.fine, { color: p.ink3 }]}>
-        Pinky+ {yearly ? 'Yearly' : 'Monthly'}: {PRICES.trialDays} days free, then {yearly ? `${PRICES.yearly} a year` : `${PRICES.monthly} a month`}. Renews
+        Pinky+ {yearly ? 'Yearly' : 'Monthly'}: {trial > 0 ? `${trial} days free, then ${per}` : per}. Renews
         automatically until you cancel, at least a day before it renews, in Settings.
       </Text>
 

@@ -4,13 +4,13 @@
 //
 // Live app: the server is the truth. plus_status says whether you're subscribed and how many
 // free plans are left; the assistant function takes a free plan (or says "paywall") before it
-// runs; "Try 7 days free" starts a one-time trial on the server (plus_start_trial), standing
-// in for the App Store introductory offer. What's here is only what the screens show.
-// Demo app (mock): a flag on this device.
-// TODO(billing): App Store subscriptions (StoreKit via RevenueCat or expo-iap) and restore
-// purchases; receipts then set private.plus.active_until through a webhook.
+// runs. You subscribe with the App Store through RevenueCat (data/billing.ts); the 7-day trial
+// is the App Store introductory offer. RevenueCat's answer reaches private.plus.active_until
+// only through the plus-billing edge function. What's here is only what the screens show.
+// Demo app (mock, and the web preview): a flag on this device.
 import { useSyncExternalStore } from 'react';
 
+import * as billing from './billing';
 import { supabase } from './live/client';
 import { LIVE } from './live/config';
 import { storage } from './storage';
@@ -20,12 +20,12 @@ import { storage } from './storage';
  * the production profile sets EXPO_PUBLIC_PLUS=0 until App Store subscriptions are wired, so
  * Ask Pinky, the paywall, Home's Pinky+ card and "Plan it" don't appear. Dev and preview keep it.
  */
-export const PLUS_ON = process.env.EXPO_PUBLIC_PLUS !== '0';
+export const PLUS_ON = process.env.EXPO_PUBLIC_PLUS !== '0' && (!LIVE || billing.STORE_ON);
 /** The AI tools are behind Pinky+ (paywall after the free plans). */
 export const PAYWALL_ON = true;
 /** Keep in sync with supabase/migrations/*_pinky_plus.sql (3 free tries per account). */
 export const FREE_PLANS = 3;
-/** Placeholder prices until the App Store products exist. */
+/** The demo's prices, and the paywall's until StoreKit answers (billing.plans() has the real, localized ones). */
 export const PRICES = { yearly: '$39.99', yearlyPerMonth: '$3.33', monthly: '$5.99', trialDays: 7 } as const;
 
 const KEY_ACTIVE = 'places.plus';
@@ -64,15 +64,31 @@ export const plus = {
     storage.set(KEY_USED, String(FREE_PLANS - state.freeLeft + 1));
     emit();
   },
-  /** Start the 7-day trial. Live: once per account, on the server. Demo: a flag on this device. */
-  async startTrial() {
+  /**
+   * Subscribe (with the App Store's free trial when this Apple ID can still get it).
+   * Live: the App Store sheet, then the server re-reads RevenueCat. Demo: a flag on this device.
+   */
+  async subscribe(plan: billing.PlanId): Promise<billing.BuyResult> {
     if (LIVE) {
-      await supabase.rpc('plus_start_trial');
+      const result = await billing.buy(plan);
       await plus.refresh();
-      return;
+      // Bought, but the server hasn't seen it yet (a slow webhook): say so rather than pretend.
+      return result === 'bought' && !state.active ? 'pending' : result;
     }
     storage.set(KEY_ACTIVE, '1');
     emit();
+    return 'bought';
+  },
+  /** After sign-in: tie App Store purchases to this account, then ask where you stand. */
+  async signIn(userId: string) {
+    await billing.identify(userId);
+    await plus.refresh();
+  },
+  /** After sign-out: forget this account's store user and state. */
+  async signOut() {
+    server = { active: false, freeLeft: FREE_PLANS };
+    emit();
+    await billing.forget();
   },
   /** Live: ask the server where you stand (after sign-in, after each plan). */
   async refresh() {
@@ -84,12 +100,9 @@ export const plus = {
       emit();
     }
   },
-  /**
-   * Restore purchases. Today: ask the server again (a trial or subscription on this account).
-   * TODO(billing): with StoreKit, restore the App Store transactions first (RevenueCat
-   * restorePurchases), which updates private.plus through the webhook, then refresh.
-   */
+  /** Restore purchases: the App Store's transactions onto this account, then ask the server. */
   async restore(): Promise<boolean> {
+    if (LIVE) await billing.restore();
     await plus.refresh();
     return state.active;
   },

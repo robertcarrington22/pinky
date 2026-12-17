@@ -82,8 +82,8 @@ Shipped in `app/src/features/plus/Paywall.tsx`:
 ## Before submitting (App Review 3.1.2)
 
 - [ ] Terms of Use (Apple's standard EULA is fine) and Privacy Policy links **on the paywall** and in the App Store metadata. The paywall doesn't have them yet: there are no URLs.
-- [ ] Real StoreKit products (RevenueCat or expo-iap); "Restore purchases" wired; receipts set `private.plus.active_until` through a webhook with the service key (`TODO(billing)` in `app/src/data/plus.ts`). Until then, "Try 7 days free" starts a server-side trial.
-- [ ] The paywall's price strings come from StoreKit (localized), not `PRICES`.
+- [x] StoreKit through RevenueCat; "Restore purchases" wired; RevenueCat's webhook and the app's sync set `private.plus.active_until` through the `plus-billing` function (Dec 16, 2026). The trial is the App Store intro offer; the server-side trial is gone. Setup left: docs/APP_STORE.md §14.
+- [x] The paywall's price strings come from StoreKit (localized); `PRICES` is only the demo's and the placeholder while StoreKit answers. Without trial eligibility the button says "Subscribe" (waiting on Robert's OK).
 - [ ] `ANTHROPIC_API_KEY` set on the `assistant` function, or Pinky+ has nothing to sell.
 - [ ] Decide: do founding subscribers keep their first price?
 
